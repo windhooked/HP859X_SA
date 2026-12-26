@@ -39,16 +39,16 @@ package device
 //   - LONGWORD B (from 0xFFF77C/F77E into 0xFFBF2A) holds option-fitted bits
 //     that are active low: 0 means fitted. The firmware's option list (ROM
 //     0x27B9C-0x27F00) tests bit 13 fast ADC path, 16 CARD, 17 FADC, 18 TV,
-//     19 QPD, 24 DRTS, 25 GATE and 26 NBW. Only DRTS is marked absent here;
-//     the rest still read as fitted although their hardware is not modelled.
+//     19 QPD, 24 DRTS, 25 GATE and 26 NBW. Only DRTS is marked absent here.
+//     The other cards are modelled; see HP8593AMMIO.
 //
 //   - The 114+ DLP `HAVE(BANDS|CNT|GATE|NBW|...)` queries route through a
 //     SEPARATE chain that reads CalNVRAM-derived RAM cells. Wiring SystemID
 //     correctly only fixes IDNUM; HAVE(*) results stay wrong until CalNVRAM
 //     is also populated with option flags.
 //
-// In a future revision: replace the hardcoded constants with a structured
-// Strap field that callers can set per (model, options) tuple, and add a
+// HP8593AMMIO.SystemID starts with these values and can be changed before reset
+// to fit other options. In a future revision: make it structured, and add a
 // CalNVRAM option-flag population pass to complete the option-detection
 // chain end-to-end.
 // ───────────────────────────────────────────────────────────────────────────

@@ -69,7 +69,7 @@ func main() {
 	// where the firmware actually spends time (is it in the operating loop /
 	// display-update at all?).
 	d := m.MMIO.Display
-	c0 := [...]int{d.Moves, d.Lines, d.Dots, d.Glyphs, d.Paints, d.PaintWords}
+	c0 := [...]int{d.Moves, d.Lines, d.Dots, d.Glyphs, d.AreaClears}
 	m.MMIO.Display.EnableLineLog()
 	forceGate := os.Getenv("FORCE_GATE") != ""
 	pcHist := map[uint32]int{}
@@ -116,8 +116,8 @@ func main() {
 	rdw := func(a uint32) uint16 { return uint16(m.Bus.Read(a, bus.Word)) }
 	fmt.Printf("trace-draw gate cells: 9fb4=%04X(need>1) b0a0=%04X(need bit11=0) adc4=%04X(bit15) a9a0=%04X(need>=0)\n",
 		rdw(0xFF9FB4), rdw(0xFFB0A0), rdw(0xFFADC4), rdw(0xFFA9A0))
-	c1 := [...]int{d.Moves, d.Lines, d.Dots, d.Glyphs, d.Paints, d.PaintWords}
-	names := [...]string{"Moves", "Lines", "Dots", "Glyphs", "Paints", "PaintWords"}
+	c1 := [...]int{d.Moves, d.Lines, d.Dots, d.Glyphs, d.AreaClears}
+	names := [...]string{"Moves", "Lines", "Dots", "Glyphs", "AreaClears"}
 	fmt.Println("draw-counter deltas over window:")
 	for i := range names {
 		fmt.Printf("  %-10s %d -> %d  (+%d)\n", names[i], c0[i], c1[i], c1[i]-c0[i])

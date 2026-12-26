@@ -407,6 +407,11 @@ Experiment tool: cmd/hotloop (branch sweep-cycle-model).
 
 ### TWO-IRQ SWEEP MODEL (2026-06-01) — the sweep is IRQ-driven (IRQ1 step + IRQ6 capture); trace draws
 
+> **Corrected 2026-12-26:** IRQ1 is not a sweep step. Its handler ends the sweep, and
+> raising it per point cut band segments short and caused ADC-TIME FAIL after `IP;`.
+> The model now raises IRQ6 while `0xFFF300` bit 3 is set, and IRQ1 only at the end of a
+> fast-converter sweep. See HARDWARE.md §6.5.
+
 Decisive architecture finding (answering "how is the main loop notified of sweep
 complete?"): **the sweep is fully interrupt-driven by TWO interrupts, both of which
 raise the sweep-done flag the main loop polls — no busy-wait, no flag-forcing:**

@@ -23,9 +23,9 @@ func TestCommandFraming(t *testing.T) {
 		{0x1800, idWPTN, opCountPrefixed, 1},
 		{0x1C00, idRPTN, opFixed, 1},
 		{0x1400, idSCAN, opFixed, 1},
-		{0x5800, idBLKFILL, opFixed, 3},  // manual CLR
-		{0x5C00, idSCLRarea, opFixed, 3}, // SCLR
-		{0x5C02, idSCLRarea, opFixed, 3}, // SCLR logical-op variant
+		{0x5800, idCLR, opFixed, 3},  // manual CLR
+		{0x5C00, idSCLR, opFixed, 3}, // SCLR
+		{0x5C02, idSCLR, opFixed, 3}, // SCLR logical-op variant
 		// Graphic drawing (base opcode + attribute bits).
 		{0x8000, idAMOVE, opFixed, 2},
 		{0x8400, idRMOVE, opFixed, 2},
@@ -51,6 +51,8 @@ func TestCommandFraming(t *testing.T) {
 		{0xCC00, idDOT, opNone, 0},
 		{0xCC01, idDOT, opNone, 0}, // attr variant
 		{0xD000, idPTN, opFixed, 1},
+		{0xDF00, idPTN, opFixed, 1},          // slanted, turned 315°
+		{0x1803, idWPTN, opCountPrefixed, 1}, // from pattern row 3
 	}
 	for _, c := range cases {
 		id, kind, n, ok := cmdSpecOf(c.w)

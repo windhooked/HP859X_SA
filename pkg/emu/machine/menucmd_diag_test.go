@@ -67,7 +67,6 @@ func TestMenuCmdDiag(t *testing.T) {
 	m.driveHPIB(400_000_000, nil)
 	t.Logf("AFTER %q: b070/71=%#06x menu(956a)=%d vtable(9566)=%#x",
 		cmd, rd(0xFFB070, bus.Word), rd(0xFF956A, bus.Word), rd(0xFF9566, bus.Long))
-	chip.SetRenderLive(true)
 	if f, err := os.Create("../../../screens/menucmd.png"); err == nil {
 		png.Encode(f, chip.RenderScanout())
 		f.Close()

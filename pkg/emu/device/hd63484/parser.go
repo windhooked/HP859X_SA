@@ -16,8 +16,8 @@ const (
 	cmdWPRMask = 0xFFE0 // mask to match the WPR family (0x0800..0x081F)
 	cmdRPRBase = 0x0C00 // RPR    — read parameter register (low 5 bits = reg #; 0 args, 1 result)
 	cmdRPRMask = 0xFFE0
-	cmdPTN     = 0xD000 // PTN    — Pattern draw: blit the WPTN-staged pattern-RAM glyph at the pen, sized by SZ (1 arg). The 8593 emits it after every text glyph (was mis-identified as a stub "GCHR").
-	cmdWPTN    = 0x1800 // WPTN   — write pattern RAM (next word = count of pattern words)
+	cmdPTN     = 0xD000 // PTN    — draw a cell of the pattern RAM at the pen (1 arg: SZy,SZx); bits 8-11 turn and slant it
+	cmdWPTN    = 0x1800 // WPTN   — write pattern RAM from the row in the low 4 bits (count-prefixed)
 	cmdRPTN    = 0x1C00 // RPTN   — read pattern RAM (1 arg, returns count words)
 	cmdSCAN    = 0x1400 // SCAN   — scan boundary (rare; 1 arg)
 
@@ -62,30 +62,17 @@ const (
 	cmdPAINT = 0xC800 // PAINT  — flood-fill from pen (0 args + E flag)
 	cmdDOT   = 0xCC00 // DOT    — plot one pixel at the pen (0 args)
 
-	// Block fill (used by the POST display-memory self-test at ROM 0xD6B2).
-	// 0x5800 is the manual's CLR (clear an area); the 8593 uses it to fill a
-	// (dx+1)×(dy+1) region with a pattern word (params = pattern, dx, dy), then
-	// reads it back via RD to verify the RAM. See dmem.
-	cmdBLKFILL = 0x5800 // CLR — (3 args: pattern, dx, dy)
-
-	// NON-STANDARD placeholder opcodes for the legacy area-fill / copy PRIMITIVES
-	// (exercised by crtscreen_test.go). These are NOT the manual's real codes — the
-	// manual's CLR/SCLR are 0x5800 / 0x5C00 (the real ones the 8593 firmware emits,
-	// dispatched above / by the 0x5C00 mask) and CPY/SCPY live in the 0x7xxx range.
-	// The 8593 never emits 0xF0xx, so these only drive the unit-test fill/clear
-	// path; left as-is to keep that scope separate from the graphic-opcode fix.
-	cmdCLR  = 0xF000 // legacy CLR primitive (test-only): clear/fill an area (3 args)
-	cmdSCLR = 0xF400 // legacy SCLR primitive (test-only): screen fill (1 arg)
-	cmdCPY  = 0xF800 // legacy CPY primitive (test-only): area copy (4 args)
-	cmdSCPY = 0xFC00 // legacy SCPY primitive (test-only): screen-area copy (4 args)
+	// Area clears at the read/write pointer (3 args: data, words-1, lines-1).
+	cmdCLR  = 0x5800 // CLR  — fill
+	cmdSCLR = 0x5C00 // SCLR — combine under the mask; the low 2 bits pick the operation
 )
 
-// Glyph packet: a WPTN with count=glyphWPTNCount (10) is the 8593 firmware's text
-// glyph — 2 colour selector words then glyphRows (8) bitmap rows — LOADED into
-// pattern RAM and then blitted by the following PTN command. See execWPTN / wptn.go.
+// The 8593's text is a 10-row WPTN followed by a PTN with SZ=0x0907, an 8×10
+// cell: 2 descender rows below the baseline, then glyphRows body rows.
 const (
+	glyphDescent   = 2
 	glyphRows      = 8
-	glyphWPTNCount = 0x000A
+	glyphWPTNCount = glyphDescent + glyphRows
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -135,11 +122,8 @@ const (
 	idPTN
 	idRD
 	idWT
-	idBLKFILL
-	idSCLRarea
-	idCLRlegacy
-	idSCLRlegacy
-	idCPY
+	idCLR
+	idSCLR
 )
 
 // operandKind tells the collector how to frame a command's operand words.
@@ -168,7 +152,7 @@ func cmdSpecOf(w uint16) (id cmdID, kind operandKind, n int, ok bool) {
 		return idWPR, opFixed, 1, true
 	case w&cmdRPRMask == cmdRPRBase:
 		return idRPR, opNone, 0, true
-	case w == cmdWPTN:
+	case w&0xFFF0 == cmdWPTN:
 		return idWPTN, opCountPrefixed, 1, true
 	case w == cmdRPTN:
 		return idRPTN, opFixed, 1, true
@@ -178,12 +162,15 @@ func cmdSpecOf(w uint16) (id cmdID, kind operandKind, n int, ok bool) {
 		return idRD, opNone, 0, true
 	case w == cmdWT:
 		return idWT, opFixed, 1, true
-	case w == cmdBLKFILL: // 0x5800 — manual CLR
-		return idBLKFILL, opFixed, 3, true
-	case w&0xFFFC == 0x5C00: // SCLR (logical-op in low 2 bits)
-		return idSCLRarea, opFixed, 3, true
+	case w == cmdCLR:
+		return idCLR, opFixed, 3, true
+	case w&0xFFFC == cmdSCLR:
+		return idSCLR, opFixed, 3, true
 	}
 	// Graphic-drawing commands: base = top 6 bits (attribute bits masked off).
+	if w&0xF000 == cmdPTN {
+		return idPTN, opFixed, 1, true
+	}
 	switch w & 0xFC00 {
 	case cmdAMOVE:
 		return idAMOVE, opFixed, 2, true
@@ -225,26 +212,16 @@ func cmdSpecOf(w uint16) (id cmdID, kind operandKind, n int, ok bool) {
 		return idPAINT, opNone, 0, true
 	case cmdDOT:
 		return idDOT, opNone, 0, true
-	case cmdPTN:
-		return idPTN, opFixed, 1, true
-	// legacy test-only placeholders (non-standard; see const note).
-	case cmdCLR: // 0xF000
-		return idCLRlegacy, opFixed, 3, true
-	case cmdSCLR: // 0xF400
-		return idSCLRlegacy, opFixed, 1, true
-	case cmdCPY, cmdSCPY: // 0xF800 / 0xFC00
-		return idCPY, opFixed, 4, true
 	}
 	return 0, 0, 0, false
 }
 
-// decoderState — the table-driven parser has just three states.
+// decoderState — the table-driven parser has just two states.
 type decoderState int
 
 const (
-	stCmd        decoderState = iota // hub: awaiting a command word
-	stCollect                        // collecting operand words for the current command
-	stRasterData                     // streaming a bulk video-RAM raster burst (MAR pair)
+	stCmd     decoderState = iota // hub: awaiting a command word
+	stCollect                     // collecting operand words for the current command
 )
 
 // decoder is the chip's command-FIFO parser. Each WriteData feeds one word; the
@@ -257,10 +234,6 @@ type decoder struct {
 	args         []uint16 // collected operand words (args[0] = count for opCountPrefixed)
 	need         int      // remaining operand words to collect
 	countPending bool     // the next operand word is the count (opCountPrefixed)
-
-	// Raster-burst streaming bookkeeping (feedRaster / handleWPRSideEffect).
-	wptnCount int
-	wptnPos   int
 }
 
 // feed dispatches a single 16-bit word according to the current state.
@@ -270,20 +243,15 @@ func (dec *decoder) feed(c *Chip, w uint16) {
 		dec.dispatchCmd(c, w)
 	case stCollect:
 		dec.collect(c, w)
-	case stRasterData:
-		dec.feedRaster(c, w)
 	}
 }
 
 // dispatchCmd decodes a command word and starts operand collection (or executes
 // immediately for a 0-operand command).
 func (dec *decoder) dispatchCmd(c *Chip, w uint16) {
-	// Tag the command class (by-command colour render) and the AREA-clip flag.
+	// Tag the command class for the by-command colour render.
 	if t := cmdTagOf(w); t != tagNone {
 		c.core.curCmd = t
-		c.areaClip = (t == tagPoly || t == tagRect || t == tagLine || t == tagDot) && w&0x0040 != 0
-	} else {
-		c.areaClip = false
 	}
 	id, kind, n, ok := cmdSpecOf(w)
 	if !ok {
@@ -332,7 +300,7 @@ func (dec *decoder) collect(c *Chip, w uint16) {
 		dec.need += dec.stride * int(w)
 	}
 	if dec.need <= 0 {
-		dec.st = stCmd // default; execCmd may override (WPR → stRasterData)
+		dec.st = stCmd
 		dec.execCmd(c)
 	}
 }
@@ -343,47 +311,27 @@ func (dec *decoder) collect(c *Chip, w uint16) {
 // commands gate (panic unless allowlisted) so an unexpected appearance surfaces.
 func (dec *decoder) execCmd(c *Chip) {
 	a := dec.args
+	c.cr = dec.cmdWord
 	switch dec.curID {
 	case idNOP:
 		// no operation
 
 	case idORG:
-		// ORG_col = (XW % MWR1)*16 + (XD & 0xF); ORG_row = XW / MWR1.
-		xw := int(int16(a[0]))
-		xd := int(a[1] & 0xF)
-		mwr := int(c.dispMWR)
-		if mwr <= 0 {
-			mwr = PaintRowBytes / 2 // 64 words/row default
-		}
-		c.orgCol = (xw%mwr)*16 + xd
-		c.orgRow = xw / mwr
-		c.core.setORG(uint16(xw), a[1]) // faithful core ORG (dpa/dpd/dn)
-		c.regs[0x1F] = uint16(xw)
-		c.OrgLog = append(c.OrgLog, [2]int{xw, int(a[1])})
+		c.core.setORG(a[0], a[1])
+		c.OrgLog = append(c.OrgLog, [2]int{int(a[0]), int(a[1])})
 
 	case idWPR:
-		reg := dec.cmdWord & 0x001F
-		c.writeRegister(reg, a[0])
-		// May transition the parser (MAR pair → stRasterData) — execCmd runs after
-		// dec.st was set to stCmd, so this side effect can override it.
-		dec.handleWPRSideEffect(c, reg, a[0])
+		c.writeRegister(dec.cmdWord&0x1F, a[0])
 	case idRPR:
-		// Read parameter register (read-FIFO not modelled).
-		c.gate("cmd:rpr", "command RPR %#04x (read parameter register; read-FIFO not modelled)", dec.cmdWord)
+		c.readQ = append(c.readQ, c.readRegister(dec.cmdWord&0x1F))
 
 	case idRD:
-		// RD (MAME COMMAND_RD): read display memory at RWP into the data-port
-		// read queue (served by ReadData) and auto-increment RWP.
-		c.readQ = append(c.readQ, c.core.readword(c.core.rwp[c.rwpDn]))
-		c.advanceRWP(1)
-
+		c.readQ = append(c.readQ, c.core.readword(c.core.rwp[c.core.rwpDN]))
+		c.advanceRWP()
 	case idWT:
-		// WT (MAME COMMAND_WT): write the operand word into display memory at
-		// RWP and auto-increment. Reaches the visible display through the core
-		// buffer the register-derived scanout reads — no separate plumbing.
 		c.core.curCmd = tagOther
-		c.core.writeword(c.core.rwp[c.rwpDn], a[0])
-		c.advanceRWP(1)
+		c.core.writeword(c.core.rwp[c.core.rwpDN], a[0])
+		c.advanceRWP()
 
 	case idAMOVE:
 		c.penX, c.penY = int(int16(a[0])), int(int16(a[1]))
@@ -395,29 +343,29 @@ func (dec *decoder) execCmd(c *Chip) {
 
 	case idALINE:
 		ex, ey := int(int16(a[0])), int(int16(a[1]))
-		c.drawLineRouted(c.penX, c.penY, ex, ey)
+		c.drawLine(c.penX, c.penY, ex, ey)
 		c.penX, c.penY = ex, ey
 		c.Lines++
 	case idRLINE:
 		ex, ey := c.penX+int(int16(a[0])), c.penY+int(int16(a[1]))
-		c.drawLineRouted(c.penX, c.penY, ex, ey)
+		c.drawLine(c.penX, c.penY, ex, ey)
 		c.penX, c.penY = ex, ey
 		c.Lines++
 
 	case idARCT:
-		c.drawRect(c.penX, c.penY, int(int16(a[0])), int(int16(a[1])), true)
+		c.drawRect(c.penX, c.penY, int(int16(a[0])), int(int16(a[1])))
 		c.Rects++
 	case idRRCT:
 		ex, ey := c.penX+int(int16(a[0])), c.penY+int(int16(a[1]))
-		c.drawRect(c.penX, c.penY, ex, ey, true)
+		c.drawRect(c.penX, c.penY, ex, ey)
 		c.Rects++
 
 	case idAFRCT:
-		c.drawFilledRect(c.penX, c.penY, int(int16(a[0])), int(int16(a[1])), true)
+		c.drawFilledRect(c.penX, c.penY, int(int16(a[0])), int(int16(a[1])))
 		c.FilledRects++
 	case idRFRCT:
 		ex, ey := c.penX+int(int16(a[0])), c.penY+int(int16(a[1]))
-		c.drawFilledRect(c.penX, c.penY, ex, ey, true)
+		c.drawFilledRect(c.penX, c.penY, ex, ey)
 		c.FilledRects++
 
 	case idAPLL, idRPLL, idAPLG, idRPLG:
@@ -427,10 +375,10 @@ func (dec *decoder) execCmd(c *Chip) {
 		dec.drawPolyline(c)
 
 	case idCRCL:
-		c.drawCircle(c.penX, c.penY, int(int16(a[0])), true)
+		c.drawCircle(c.penX, c.penY, int(int16(a[0])))
 
 	case idDOT:
-		c.drawPenPixel(c.penX, c.penY)
+		c.drawDot()
 		c.Dots++
 		if c.DotLog != nil {
 			c.DotLog = append(c.DotLog, DotRec{c.penX, c.penY})
@@ -441,19 +389,8 @@ func (dec *decoder) execCmd(c *Chip) {
 	case idPTN:
 		c.drawPattern(a[0])
 
-	case idBLKFILL: // 0x5800 — fill (dx+1)*(dy+1) words for the POST RAM test
-		c.blockFill(a[0], (int(a[1])+1)*(int(a[2])+1))
-	case idSCLRarea: // 0x5C00 — RWP-addressed selective area clear/fill
+	case idCLR, idSCLR:
 		c.execClear(dec.cmdWord, a[0], int16(a[1]), int16(a[2]))
-
-	case idSCLRlegacy: // 0xF400 — legacy screen-fill primitive (test-only)
-		c.fillVRAM(a[0])
-		c.ScreenClears++
-	case idCLRlegacy: // 0xF000 — legacy area clear/fill primitive (test-only)
-		dx := int(int16(a[1]))
-		dy := int(int16(a[2]))
-		c.drawFilledRect(c.penX, c.penY, c.penX+dx, c.penY+dy, a[0] != 0)
-		c.AreaClears++
 
 	case idELPS:
 		c.gate("cmd:ellipse", "command ELPS %#04x (ellipse; not modelled)", dec.cmdWord)
@@ -463,8 +400,6 @@ func (dec *decoder) execCmd(c *Chip) {
 		c.gate("cmd:earc", "command EARC %#04x (ellipse arc; not modelled)", dec.cmdWord)
 	case idPAINT:
 		c.gate("cmd:paint", "command PAINT %#04x (flood-fill from pen; not modelled)", dec.cmdWord)
-	case idCPY:
-		c.gate("cmd:cpy", "command CPY/SCPY %#04x (area copy; consumed but not performed)", dec.cmdWord)
 	case idRPTN, idSCAN:
 		c.gate("cmd:rptn-scan", "command %#04x (RPTN/SCAN; not modelled)", dec.cmdWord)
 	}
@@ -472,7 +407,7 @@ func (dec *decoder) execCmd(c *Chip) {
 
 // drawPolyline renders APLL/RPLL/APLG/RPLG: args[0]=N, then N (X,Y) vertices.
 // Relative variants (RPLL/RPLG) accumulate from the pen; polygons (APLG/RPLG)
-// close back to the start. Honours the firmware's line stipple (c.linePattern).
+// close back to the start.
 func (dec *decoder) drawPolyline(c *Chip) {
 	a := dec.args
 	n := int(a[0])
@@ -485,48 +420,25 @@ func (dec *decoder) drawPolyline(c *Chip) {
 		if rel {
 			ex, ey = c.penX+vx, c.penY+vy
 		}
-		if c.APLLUpper {
-			c.core.drawOffset = 0x4000 // experiment hook: APLL → upper memory region
-		}
-		c.drawLine(c.penX, c.penY, ex, ey, true)
-		c.core.drawOffset = 0
+		c.drawLine(c.penX, c.penY, ex, ey)
 		c.Lines++
 		c.penX, c.penY = ex, ey
 	}
 	if poly && n > 0 {
-		c.drawLine(c.penX, c.penY, startX, startY, true) // close the polygon
+		c.drawLine(c.penX, c.penY, startX, startY) // close the polygon
 		c.Lines++
 		c.penX, c.penY = startX, startY
 	}
 }
 
-// execWPTN handles a WPTN: args[0]=count, args[1..]=data. count=glyphWPTNCount
-// (10) is the 8593's text glyph (2 colour words + glyphRows bitmap rows) — STAGED
-// for the following PTN to blit (see drawPattern/wptn.go). Any other count is a
-// pattern-RAM load whose first word also sets the active line stipple.
+// execWPTN loads pattern RAM: args[0]=count, args[1..]=rows, starting at the row
+// in the command's low 4 bits and wrapping after row 15.
 func (dec *decoder) execWPTN(c *Chip) {
-	a := dec.args
-	cnt := int(a[0])
-	if cnt == glyphWPTNCount && len(a) >= 3+glyphRows {
-		c.glyphFG = a[1]
-		c.glyphBG = a[2]
-		for i := 0; i < glyphRows; i++ {
-			c.pendRows[i] = a[3+i]
-		}
-		c.pendGlyph = true
-		if c.glyphLog != nil {
-			c.glyphLog.RecordColours(a[1], a[2])
-			c.glyphLog.Record(c.penX, c.penY, c.pendRows)
-		}
-		return
+	rows := dec.args[1:]
+	for i, w := range rows {
+		c.pattern[(int(dec.cmdWord)+i)&0xF] = w
 	}
-	// Pattern-RAM load.
-	for i := 1; i < len(a); i++ {
-		if i-1 < len(c.pattern) {
-			c.pattern[i-1] = a[i]
-		}
-	}
-	if len(a) > 1 {
-		c.linePattern = a[1] // first pattern word = active line stipple
+	if c.glyphLog != nil && len(rows) == glyphWPTNCount {
+		c.glyphLog.Record(c.penX, c.penY, [glyphRows]uint16(rows[glyphDescent:]))
 	}
 }

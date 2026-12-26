@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
+	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 )
 
 // TestNaturalTracePaints — the CORRECT trace-paints behaviour (2026-07-15).
@@ -53,6 +54,8 @@ func TestNaturalTracePaints(t *testing.T) {
 	// The trace redraws continuously: count polyline lines over a few sweeps.
 	chip := m.MMIO.Display.Chip
 	chip.EnableLineLog()
+	const firstPoint = 0x2FD508 // start of the capture buffer
+	lost, seen := 0, 0          // passes past the first point, and those where it reads 0
 	for phase := 0; phase < 3; phase++ {
 		l0 := len(chip.LineLog)
 		for i := 0; i < 8000; i++ {
@@ -63,15 +66,26 @@ func TestNaturalTracePaints(t *testing.T) {
 				m.CPU.SetIRQ(0)
 			}
 			m.DriveOneSweepChunk()
+			if m.CPU.Reg(cpu.A5) > firstPoint+20 {
+				seen++
+				if m.Bus.Read(firstPoint, bus.Word) == 0 {
+					lost++
+				}
+			}
 		}
 		if len(chip.LineLog)-l0 < 400 {
 			t.Errorf("phase %d: only %d trace lines drawn — trace not redrawing", phase, len(chip.LineLog)-l0)
 		}
 	}
+	// The firmware clears the first point while it sets a sweep up, so a sweep that
+	// starts before it asks for one loses that point and the trace rises from the
+	// bottom of the screen.
+	if seen == 0 || lost > 0 {
+		t.Errorf("first trace point is 0 in %d of %d samples during a sweep", lost, seen)
+	}
 	t.Logf("natural trace: b1c2=%#x b1c5=%#x dispNZ=%d — real amplitude-correct spectrum",
 		b1c2, m.Bus.Read(0xFFB1C5, bus.Byte), dispNZ())
 
-	chip.SetRenderLive(true)
 	if f, err := os.Create("../../../screens/trace_natural.png"); err == nil {
 		png.Encode(f, chip.RenderScanout())
 		f.Close()

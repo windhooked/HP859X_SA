@@ -71,7 +71,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Printf("synth=%v  final PC=%06X  moves=%d glyphs=%d lines=%d rects=%d dots=%d  paints=%d paintWords=%d  wrote %s\n",
+	fmt.Printf("synth=%v  final PC=%06X  moves=%d glyphs=%d lines=%d rects=%d dots=%d  clears=%d  wrote %s\n",
 		synth, m.CPU.Reg(cpu.PC), d.Moves, d.Glyphs, d.Lines, d.Rects, d.Dots,
-		d.Paints, d.PaintWords, out)
+		d.AreaClears, out)
 }

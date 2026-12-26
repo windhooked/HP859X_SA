@@ -78,17 +78,19 @@ const MMIOSize = uint32(0x001000) // 4 KB
 //	Rev L     0xD700                    btst #5, $f5fd.w  — bit 5 ("Area Ready")
 //	Rev L     0xD70E                    btst #2, $f5fd.w  — bit 2
 //
-// All polled bits are asserted via sciStatusReady so the emulator's
-// "instant-complete" hardware model never blocks the firmware.
+// The attached display answers these (hd63484.Chip.ReadStatus); see displayStatus.
 const sciStatusOffset = 0x5FD
 
-// sciStatusReady is the constant value returned by hard-override reads of
-// the SCI status byte. Bits 0, 1, 2, 5 are asserted — covers every
-// polling pattern observed across the 17.12.90 and Rev L firmware builds.
-// Bit 5 on a real HD63484 is "Area Ready" (set after the chip finishes a
-// pattern/area operation); permanently asserting it is consistent with the
-// rest of the stub which treats every operation as instantaneous.
+// sciStatusReady is the status byte when no display is attached: write FIFO empty
+// and ready, read FIFO ready, command end. No polling loop then blocks.
 const sciStatusReady = uint32(0x27)
+
+func (m *HP8593AMMIO) displayStatus() uint32 {
+	if m.Display == nil {
+		return sciStatusReady
+	}
+	return uint32(m.Display.ReadStatus())
+}
 
 // sweepStatusOffset is the word offset of the sweep-status register.
 // The firmware polls bit 12 (0x1000 = "sweep hardware ready") at
@@ -196,6 +198,22 @@ type HP8593AMMIO struct {
 	// they are direct word ports 0xF700 (FM coil), 0xF702 (fine), 0xF704
 	// (main/coarse) landing in the flat backing buffer; see YTOCoilDACs.
 	a7bus a7IOBus
+
+	// Option cards. All are fitted as far as the option straps go; see
+	// systemid.go.
+	Card    *CardReader        // 0x758/0x75A
+	FastADC *FastADC           // 0x750/0x752
+	Gate    *GateCard          // 0x76C/0x76E
+	TV      *TVTriggerCard     // 0x754/0x756
+	QP      *QuasiPeakCard     // 0x760/0x762
+	NBW     *NarrowBandCard    // 0x740
+	TG      *TrackingGenerator // 0x764/0x766
+
+	// SystemID holds the option strap words read at 0x73C, 0x73E, 0x77C and
+	// 0x77E. Change it before the CPU starts.
+	SystemID [4]uint16
+
+	sweepControl uint16 // last word written to 0x300
 
 	// HPIB models the TMS9914A IEEE-488 controller at MMIO offset
 	// 0x600..0x61F. The firmware initialises it during boot then leaves
@@ -364,7 +382,7 @@ func sweepDetector(pt, total int) uint16 {
 // legacy sweepDetector is retained only as a fallback if the engine is nil.
 func (m *HP8593AMMIO) readSweepADC() uint16 {
 	if m.Sweep != nil {
-		return m.Sweep.DetectADC()
+		return m.Sweep.ConvertADC()
 	}
 	v := sweepDetector(m.sweepPoint, m.SweepPoints)
 	m.sweepPoint++
@@ -405,9 +423,57 @@ func (m *HP8593AMMIO) ResetSweep() {
 	}
 }
 
+// sweepRunBit is set in 0x300 by every start mode and cleared to stop.
+const sweepRunBit = 0x08
+
+// SweepRunning reports whether the firmware has a sweep started, or its trigger
+// armed.
+func (m *HP8593AMMIO) SweepRunning() bool { return m.sweepControl&sweepRunBit != 0 }
+
+// writeAnalogControl passes a word write to the sweep model and option cards.
+func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
+	switch addr {
+	case 0x200:
+		m.Sweep.adcInput = v
+	case 0x300:
+		m.sweepControl = v
+	case 0x740:
+		m.NBW.write(v)
+	case 0x750:
+		m.FastADC.writeControl(v)
+	case 0x752:
+		m.FastADC.writeData(v)
+	case 0x754:
+		m.TV.writeData(v)
+	case 0x756:
+		m.TV.writeSelect(v)
+	case 0x758:
+		m.Card.writeData(v)
+	case 0x75A:
+		m.Card.writeSelect(v)
+	case 0x760:
+		m.QP.writeData(v)
+	case 0x762:
+		m.QP.writeSelect(v)
+	case 0x764:
+		m.TG.writeData(v)
+	case 0x766:
+		m.TG.writeSelect(v)
+	case 0x76C:
+		m.Gate.writeData(v)
+	case 0x76E:
+		m.Gate.writeSelect(v)
+	}
+}
+
 // NewHP8593AMMIO returns an initialised MMIO stub with an attached SCIDisplay.
 func NewHP8593AMMIO() *HP8593AMMIO {
-	m := &HP8593AMMIO{Display: NewSCIDisplay(), HPIB: NewTMS9914A(), HPIBChip: NewHPIB9914(), GPIB: NewGPIBController(), Sweep: NewSweepEngine()}
+	m := &HP8593AMMIO{Display: NewSCIDisplay(), HPIB: NewTMS9914A(), HPIBChip: NewHPIB9914(), GPIB: NewGPIBController(), Sweep: NewSweepEngine(),
+		Card: &CardReader{}, FastADC: &FastADC{}, Gate: newGateCard(), TV: &TVTriggerCard{},
+		QP: &QuasiPeakCard{}, NBW: &NarrowBandCard{}, TG: &TrackingGenerator{},
+		SystemID: [4]uint16{SystemIDWord73C, SystemIDWord73E, SystemIDWord77C, SystemIDWord77E}}
+	m.Sweep.gate, m.Sweep.qp, m.Sweep.nbw, m.Sweep.tg = m.Gate, m.QP, m.NBW, m.TG
+	m.FastADC.Video = m.Sweep.FastVideo
 
 	// SCI/display controller: pre-assert all ready bits so every firmware
 	// polling pattern (bits 0, 1, and 2) returns immediately.
@@ -528,13 +594,13 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 	switch sz {
 	case bus.Byte:
 		if addr == sciStatusOffset {
-			return sciStatusReady
+			return m.displayStatus()
 		}
 	case bus.Word:
 		// Word read that covers 0x5FD: override only the low byte (0x5FD
 		// position) so all ready bits are visible to word-width polls too.
 		if addr == 0x5FC {
-			return (v & 0xFF00) | sciStatusReady
+			return (v & 0xFF00) | m.displayStatus()
 		}
 		// Sweep-status register: OR in the "ready" bit regardless of the stored
 		// value so every firmware polling pattern returns immediately. Flag the
@@ -549,11 +615,8 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 			}
 			return v | sweepStatusReady
 		}
-		// Display data port (0x5FE): return the chip's block-read word. The
-		// POST display-RAM self-test (ROM 0xD6B2) fills a region via the
-		// 0x5800 command then reads it back here word-by-word to verify it —
-		// see hd63484.Chip.ReadData. Before any block fill this returns 0
-		// (the firmware reads the data port nowhere else at runtime).
+		// Display data port (0x5FE): the read FIFO, filled by RD (the POST
+		// display-RAM test at ROM 0xD6B2) and RPR (the trace pattern pointer).
 		if addr == 0x5FE && m.Display != nil {
 			return uint32(m.Display.ReadData())
 		}
@@ -580,13 +643,19 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 		// NEEDS-FURTHER-INVESTIGATION notes on option bits beyond the model.
 		switch addr {
 		case 0x73C:
-			return uint32(SystemIDWord73C)
+			return uint32(m.SystemID[0])
 		case 0x73E:
-			return uint32(SystemIDWord73E)
+			return uint32(m.SystemID[1])
 		case 0x77C:
-			return uint32(SystemIDWord77C)
+			return uint32(m.SystemID[2])
 		case 0x77E:
-			return uint32(SystemIDWord77E)
+			return uint32(m.SystemID[3])
+		case 0x752:
+			return uint32(m.FastADC.readData())
+		case 0x758:
+			return uint32(m.Card.readData())
+		case 0x764:
+			return uint32(m.TG.readData())
 		}
 	}
 
@@ -642,6 +711,10 @@ func (m *HP8593AMMIO) Write(addr uint32, sz bus.Size, val uint32) {
 		case a7DataOffset:
 			m.a7bus.writeData(uint16(val))
 		}
+	}
+
+	if sz == bus.Word {
+		m.writeAnalogControl(addr, uint16(val))
 	}
 
 	// TMS9914A HP-IB controller writes (byte-only).

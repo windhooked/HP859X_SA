@@ -54,17 +54,16 @@ func regionOf(x, y int) int {
 // RenderDebug composes a side-by-side diagnostic: the MAIN rendered view on the
 // left, and a tiled view of the unified core memory on the right — the whole flat
 // buffer laid out as MWR1-word rasters (1024 px × 512 rows), scaled to fit, with
-// the displayed window and the content/grid page boundary marked. This makes it
+// the displayed window marked. This makes it
 // obvious where each element actually lives in the frame buffer (why garbage
-// above the graph, where the 0x4400 grid page sits, whether content wraps, etc.).
+// above the graph, whether content wraps, etc.).
 //
 // Layout:
 //
-//	[ main view 544×384 ] | [ core memory 256×512→scaled, rows 0..511 ]
+//	[ main view 512×384 ] | [ core memory 256×512→scaled, rows 0..511 ]
 //
 // The right panel's full height maps core rows 0..511; a brighter band marks the
-// displayed window (rows 0..VisibleHeight) and a divider marks row 256 (the grid
-// page base, MAR 0x4000).
+// displayed window (rows 0..VisibleHeight) and a divider marks row 256.
 func (c *Chip) RenderDebug() *image.RGBA {
 	main := c.RenderFrame()
 
@@ -108,7 +107,7 @@ func (c *Chip) RenderDebug() *image.RGBA {
 			out.Pix[o+3] = 0xFF
 		}
 	}
-	// Divider line at the content/grid page boundary (core row 256 = MAR 0x4000).
+	// Divider line below the displayed window (core row 256).
 	dy := VisibleHeight * DisplayHeight / PaintHeight
 	for px := 0; px < memW; px++ {
 		o := dy*out.Stride + (x0+px)*4
@@ -280,9 +279,9 @@ func cmdTagOf(w uint16) uint8 {
 	switch {
 	case w&0xFFFC == 0x5C00:
 		return tagSCLR
-	case w&0xFFFE == 0xF000:
+	case w == cmdCLR:
 		return tagCLR
-	case w&0xFFFE == 0x1800:
+	case w&0xF000 == cmdPTN:
 		return tagGlyph
 	}
 	return tagNone
@@ -298,7 +297,7 @@ var cmdTagColors = [tagOther + 1]color.RGBA{
 	tagLine:   {0x00, 0xFF, 0xFF, 0xFF}, // cyan  — ALINE/RLINE
 	tagDot:    {0xFF, 0xFF, 0x00, 0xFF}, // yellow— DOT
 	tagGlyph:  {0xFF, 0xFF, 0xFF, 0xFF}, // white — glyphs
-	tagRaster: {0x20, 0xC0, 0x40, 0xFF}, // green — 0x4400 raster pattern
+	tagRaster: {0x20, 0xC0, 0x40, 0xFF}, // unused
 	tagOther:  {0x80, 0x80, 0x00, 0xFF},
 }
 

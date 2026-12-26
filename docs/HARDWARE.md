@@ -65,7 +65,7 @@ Autovectored IRQs; handler addresses are ROM longwords at offsets `0x60–0x7C`.
 
 | Level | Vector → handler | Role | Notes |
 |---|---|---|---|
-| IRQ1 | `0x002AB8` | sweep update | writes f200/f300/f400; loads sample via `jsr` to RAM 0xCA |
+| IRQ1 | `0x002AB8` | sweep stopped | sets `befa` bit 13, writes "stop" to f300, resets f200/f70a; ends fast-converter sweeps (§6.5) |
 | IRQ2 | `0x003A94` | rte-only (noop) | |
 | IRQ3 | `0x002B1E` | front-panel | key/RPG event; sets RAM `bc67.0` / `bd77.0` |
 | IRQ4 | `0x002642` | HP-IB | TMS9914A service |
@@ -194,8 +194,10 @@ write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/loc
 |---|---|---|---|
 | `0x73C` | `SystemIDWord73C` | `0x0018` → board_id 3 → **IDNUM 0x2191 (8593)** | MODELED (IDNUM only) |
 | `0x73E` | `SystemIDWord73E` | `0x0000` | MODELED |
-| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 9 (GATE) and 10 (NBW) still read as fitted | PARTIAL |
-| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 gates the ADC calibration path (ROM `0x5ECA2`), reads as fitted | STUB |
+| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 7 (TG), 9 (GATE) and 10 (NBW) read as fitted and are modelled, see §6.7 | MODELED |
+| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 = fast converter on the CPU board (tested at ROM `0x5ECA2`), reads as fitted | MODELED |
+
+`HP8593AMMIO.SystemID` holds the four words; change it before reset to fit or remove an option.
 
 **GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
 `0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
@@ -287,7 +289,9 @@ Full Set-2 table (`atSet2`) + `ATKey` enum (A-Z, 0-9, punctuation, F1-F12, arrow
 See memory `keyboard-dual-path`.
 
 ### 6.5 SweepEngine — video-ADC sweep model (`sweepengine.go`, `NewSweepEngine()`)
-Feeds `0xFFF200` (when `SweepActive`). Faithful semi-physical analog via `pkg/emu/analog`
+Feeds `0xFFF200` (when `SweepActive`). Readings are 12-bit. Writes to `0xFFF200` select the converter input: bit 8 = ground,
+bit 0 = +2 V reference, bits 8 and 9 = halfway, none = video. The firmware measures these at boot to
+scale the trace, so they must be right for levels to read correctly. Faithful semi-physical analog via `pkg/emu/analog`
 (`SpectrumModel` = thermal noise + 300 MHz CAL + injected tones; `Detector` = dBm→count).
 Defaults: span **0..2.9 GHz**, **401 points**, ref **0 dBm**, **1 MHz RBW**, CAL on, full-scale
 `videoADCFull = 0x1FF`.
@@ -299,16 +303,46 @@ Defaults: span **0..2.9 GHz**, **401 points**, ref **0 dBm**, **1 MHz RBW**, CAL
   baseline. The model's true −90 dBm floor is unchanged; grass is a display layer.
 - **`SetSignals([]Signal)`** — signal boundary/limit guard: drops tones outside the span
   `[StartHz,StopHz]`, clamps amplitudes to `[RefLevel−80, RefLevel]`; returns dropped count.
-All **MODELED**. The firmware now draws the trace for real via the **two-IRQ sweep model**
-(`Machine.BootToOperatingWithSweep` / `driveSweepCycle`): fires IRQ1 (sweep step) + IRQ6 (capture)
-while a sweep is armed (`bf34∈{0x40B8,0x410A}`, `A5<bf30`), paced ~2300 cycles/point ≈ 58 ms/sweep.
-The firmware's own IRQ6 end-of-sweep handler raises `befa` bit13 — no flag-forcing. See
-docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL" + memory `sweep-trace-path`.
+All **MODELED**. `Machine.BootToOperatingWithSweep` / `driveSweepCycle` raise IRQ6 (capture) while
+the firmware has a sweep running (`0xFFF300` bit 3 set, `bf34` = `0x40B8` or `0x410A`) and the
+buffer is not full (`A5<bf30`). The IRQ6 handler ends the sweep itself: it sets `befa` bit 13 and
+writes "stop" to `0xFFF300`. A span that crosses bands is swept in segments; the firmware moves
+`bf30` to the end of each one. Points are paced by the sweep time in `b0a2`, but slow sweeps are
+capped at 2300 cycles per point (about 58 ms in all) and so finish sooner than on the real unit.
+
+IRQ1 (`0x2AB8`) also ends a running sweep. The model raises it once, at the end of the sweep time,
+for sweeps taken by a fast converter (`a9a0` >= 0): those fill the converter's own memory and get no
+IRQ6. That it marks the end of the ramp is inferred from the firmware.
 
 ### 6.6 SystemID — strap constants (`systemid.go`)
 Four `uint16` constants read at `0x73C/73E/77C/77E` (§5.6). MODELED for IDNUM=8593. The I/O-board
 descriptor at `0x110`/`0x11E` (HP-IB/RS-232 option) is now modeled via `MMIO.InstallHPIB()` (§5.3,
 default OFF). Other option bits not separately wired.
+
+### 6.7 Option cards
+
+The firmware sees all of these as fitted (§5.6). Each is a field of `HP8593AMMIO`, and by
+default none of them changes the trace. "Select" registers marked *low* pick a register by the
+one bit that is 0. Register meanings come from the ROM drivers and from recording what the
+firmware writes for each command; the hardware itself has not been measured.
+
+| Card (option) | Select / data | Field, source | What it does |
+|---|---|---|---|
+| Memory card (003) | `0x75A` / `0x758` | `Card`, `memcard.go` | 2 = address low, 3 = address high, 4 = read, 5 = write (both advance the address), 8 = status in the high byte (bit 0 ready, 1 write-protected, 2 present). Insert one with `Card.Insert(NewMemoryCard(size))`. |
+| Tracking generator (010) | `0x766` / `0x764` | `TG`, `trackinggen.go` | 0 = level (bits 12–14: 8 dB attenuator steps, bits 0–11: DAC, 267.6 counts/dB), 5 = control (bit 7 output on), 6 = status (non-zero shows `TG UNLVL`). Set `TG.Through` to connect it to the input. |
+| Fast ADC (101) | `0x750` / `0x752` | `FastADC`, `fastadc.go` | 8-bit, 16K sample ring. Sample period = (256 − code) × 50 ns. |
+| TV trigger (102) | `0x756` *low* / `0x754` | `TV`, `tvtrigger.go` | Bit 0 = control (standard, field, sync polarity), bit 2 = line and mode: `0x1000`, `0x5000`, `0x7000` re-arm it for each sweep and `0xA000` turns it off. Give it a signal with `TV.Signal`; without one an armed sweep never starts. |
+| Quasi-peak (103) | `0x762` *low* / `0x760` | `QP`, `quasipeak.go` | Bit 0 = control (`0x0D` in the low byte puts it in circuit), bit 2 = CISPR band and ×10 gain. |
+| Time gate (105) | `0x76E` *low* / `0x76C` | `Gate`, `gatecard.go` | Bit 0 = control (bypass, level/edge, polarity), bit 1 = delay in µs, bit 2 = length in µs. Set the trigger input with `Gate.Input`. |
+| Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. |
+
+Limits:
+
+- With the straps as they are, the firmware uses the fast converter on the CPU board (`0x75C`/`0x75E`)
+  and only initialises the fast ADC card. Set `MMIO.SystemID[3] = 0x2000` before reset to use the card.
+- The FM demodulator and audio registers of the TV and quasi-peak cards are latched only.
+- The firmware's default tracking generator calibration limits the DAC, so levels in the upper part
+  of each attenuator step come out up to about 4 dB low, and 0 dBm gives −6.7 dBm.
 
 ---
 
@@ -350,11 +384,11 @@ IS the HD63484 command set.
 `0x5FD`=Byte-R only, `0x5FE`=Word-R/Word-W only):**
 - **Command `0x5FC` (Word-W)** → `Display.WriteCmd` (Address-Register load; AR=0 selects the
   command FIFO, AR≠0 selects a control register).
-- **Status `0x5FD` (Byte-R)** = constant `0x27` (bits 0,1,2,5 ready) — STUB (instant-complete
-  chip; the real controller asserts ready asynchronously). This is the one deliberate
-  MMIO-port model.
-- **Data `0x5FE` (Word-R/W)** → `Display.WriteData` / `Display.ReadData` (FIFO command words on
-  write; block read-back on read).
+- **Status `0x5FD` (Byte-R)** → `Display.ReadStatus`: always done and ready for a word
+  (bits 0, 1, 5), with bit 2 set while the read FIFO holds one. The real controller takes
+  time over each command; the model finishes at once.
+- **Data `0x5FE` (Word-R/W)** → `Display.WriteData` / `Display.ReadData` (command FIFO on
+  write, read FIFO on read).
 - A **boundary guard** (`mmio.guardDisplayPort`) panics on any non-word access to `0x5FC`/`0x5FE`
   — those would bypass the word-forwarding and be silently absorbed by the backing store.
 
@@ -364,59 +398,26 @@ deterministically**. The only escape is the explicit, justified **allowlist** (`
 — store-only control registers and framed-but-unrendered commands, each with a written reason.
 Keys: `cmd:<op>`, `ar:<0xNN>`, `wpr:<0xNN>`, `mmio:<0xNNN>`.
 
-**Command FIFO (AR=0)** parsed by `decoder` (`parser.go`) — a state machine. Commands:
-
-| Opcode | Cmd | Params | Status |
-|---|---|---|---|
-| `0x0000` | NOP | 0 | MODELED (FIFO padding) |
-| `0x0400` | ORG (origin) | 2 | parsed; coord-transform **not applied** (GAP) |
-| `0x08RR` | WPR (write param reg RR) | 1 | MODELED |
-| `0x0CRR` | RPR (read param reg) | 0 | allowlisted `cmd:rpr` (read-FIFO not modeled) |
-| `0x1800` | WPTN — glyph (count `0x000A`=10 words) or pattern-RAM | 2+10 / 1+N | MODELED (glyph blit) |
-| `0xD000` | per-glyph attribute/terminator | 1 | allowlisted `cmd:0xd000` (framed; no visible effect) |
-| `0x8000/0x8400` | AMOVE/RMOVE | 2 | MODELED |
-| `0x8800/0x8C00` | ALINE/RLINE | 2 | MODELED (Bresenham + stipple) |
-| `0x9000/0x9400` | ARCT/RRCT | 2 | MODELED (outline) |
-| `0xA000/0xA400` | AFRCT/RFRCT | 2 | MODELED (filled) |
-| `0x9800/0x9C00` | APLL/RPLL (polyline) | **1+2N** (count-prefixed) | allowlisted `cmd:apll/rpll` (framed; drawing needs ORG — GAP) |
-| `0x5800` | block-fill (POST RAM test) | 3 | MODELED (`dmem` fill) |
-| `0x5C00` | SCLR (selective area-clear) | 3 | allowlisted `cmd:sclr-area` (framed; needs ORG — GAP) |
-| `0xCC00` | DOT | 0 | MODELED |
-| `0xC000` | CRCL | 1 | MODELED |
-| `0xF000/0xF400` | CLR/SCLR | 3/1 | MODELED |
-| `0xE000` | PAINT | 1 | gated `cmd:paint` (not allowlisted → panics if hit) |
-| `0xF800/0xFC00` | CPY/SCPY | 4 | gated `cmd:cpy` (not allowlisted → panics if hit) |
-| `0x1C00/0x1400` | RPTN/SCAN | — | gated `cmd:rptn-scan` (panics if hit) |
-| other | unknown | — | **PANIC** (faithfulness gate) |
-
-  The boot stream is now **clean through the command parser** — zero unknown opcodes reach
-  command position. The former ~73/boot residual desync was a glyph-framing bug: WPTN count=10
-  is exactly 10 data words, but the parser consumed a blind 4-word "trailer" afterward, mis-framing
-  the post-glyph commands (`0x0805` WPR5, `0xD000`+arg). It also mislabelled ORG as `0x0000` (really
-  NOP); ORG is `0x0400` per the datasheet. Both fixed.
+**Command FIFO (AR=0)** parsed by `decoder` (`parser.go`). The commands, and how a
+pixel is drawn, are in [HD63484_DRAWING_COMMANDS.md](HD63484_DRAWING_COMMANDS.md). All
+commands the firmware uses are MODELED. ELPS, arcs, PAINT, RPTN, SCAN, area copies and
+unknown opcodes **panic**.
 
 **Control registers (AR≠0)** decoded by `writeControlReg` (`strict.go`): display-address set
 (`0xC8` RAR1, `0xCA` MWR1, `0xCC/0xCE` SAR1) drive display-start/page-flip; all other control
 registers (`0x02` CCR, `0x04` OMR, `0x06` DCR, `0x82–0x8a` raster timing, `0x92–0x9c` window/cursor,
 `0xe0–0xea` cursor/zoom) are **store-only latches**, each allowlisted with a reason (no observable
-effect on the 1bpp monochrome output). Any un-allowlisted control register **panics**.
+effect on the picture). Any un-allowlisted control register **panics**.
 
-- **Block read-back (`0x5FE` read):** the POST display-RAM test (ROM `0xD6B2`) block-fills VRAM
-  (`0x5800`), rewinds the read pointer (MAR `0x4000/0x0000`), then issues RD commands and reads
-  `0x5FE` to verify. Modeled by `dmem` (32768-word display memory) + `blockFill` + `ReadData` —
-  this closes the 16th POST bit (`f612.7`). **MODELED.**
+- **Read FIFO (`0x5FE` read)** — MODELED. RD and RPR put words in it; status bit 2 is set
+  while it holds any. The POST display-RAM test (ROM `0xD6B2`) fills the frame buffer
+  with CLR and reads it back with RD (POST bit `f612.7`).
 
-### 7.3 Rendering (`render.go`, `draw.go`, `wptn.go`) — MODELED
-- `vram` (foreground: graticule, glyphs, dots) + `bgVram` (background `0x4400` dot texture, routed
-  off-screen). `RenderFrame()` samples the 512×256 visible window, ×1.5 vertical stretch → 512×384
-  RGBA. Lit = amber `fgColor`; background dim.
-- **GAP:** the per-command **ORG drawing-origin is parsed but not applied** (only the global
-  `drawXOrigin`/`drawYOrigin` are). One visible consequence: the firmware blits a lone **"7" at
-  origin (0,0) early in boot** (it draws boot-screen scratch relative to ORG into what it treats as
-  off-screen) and never clears it — its only clear, `SCLR`-area, is a patterned dither-FILL, not a
-  clear-to-dark. We **suppress that single origin glyph** in `blitGlyph` (targeted; the corner is
-  never a real text position) so it doesn't show as a stray "7"; the deeper fix is full ORG /
-  page-buffer modeling. The **spectrum trace is also not drawn** (firmware DLP-blocked — §8).
+### 7.3 Rendering (`scanout.go`, `render.go`) — MODELED
+- `RenderScanout()` is the raster the display registers describe: `SP1` lines of `MWR1`
+  words from `SAR1`+1, 512×256 at 2 bits per pixel. `RenderFrame()` stretches it to
+  512×384, the CRT's 4:3 shape. The one word added is the board's pipeline delay.
+- Both planes are drawn in one amber; their real brightness is unknown.
 
 ---
 
@@ -424,8 +425,8 @@ effect on the 1bpp monochrome output). Any un-allowlisted control register **pan
 
 | Area | Status | Note |
 |---|---|---|
-| Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` drives the two-IRQ sweep cycle (IRQ1 step + IRQ6 capture) → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
-| ADC +2VREF cal / ADC-TIME | GAP | ADC-TIME FAIL is the auto-cal verdict (`0x94e4==0xd2d2`, written only by the auto-cal sweep 0x5F046 which doesn't run at boot) — NOT NVRAM-restorable; coupled to the measurement flow. Cosmetic. |
+| Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` raises IRQ6 for each reading → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
+| ADC-TIME / ADC-GND / ADC-2V FAIL | **MODELED** | Preset measures ground and +2 V with timed sweeps (`0x4E602`–`0x4E730`). ADC-TIME FAIL means a sweep overran its timeout (`0x17484`); GND must read `0x005`–`0x08C` and +2 V `0xBA4`–`0xFDF`. |
 | A25 Counterlock freq | GAP | `a7IOBus` non-status registers are latches only → FREQ-related status approximate. |
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
 | HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |

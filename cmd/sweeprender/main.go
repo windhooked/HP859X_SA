@@ -108,7 +108,7 @@ func main() {
 
 	d := m.MMIO.Display
 	preMoves, preGlyphs, preLines, preDots := d.Moves, d.Glyphs, d.Lines, d.Dots
-	prePaints := d.Paints
+	preClears := d.AreaClears
 
 	fmt.Printf("\nPRE-TICK:\n")
 	fmt.Printf("  PC=%06X  bf30=%08X bf34=%08X befa=%04X  A5=%08X\n",
@@ -117,8 +117,8 @@ func main() {
 		m.CPU.Reg(cpu.A5))
 	fmt.Printf("  sweep-done flag set? befa.13=%v\n",
 		rdw(0xFFBEFA)&(1<<13) != 0)
-	fmt.Printf("  IRQ6 ticks=%d  draw: moves=%d glyphs=%d lines=%d dots=%d paints=%d\n",
-		irq6Count, preMoves, preGlyphs, preLines, preDots, prePaints)
+	fmt.Printf("  IRQ6 ticks=%d  draw: moves=%d glyphs=%d lines=%d dots=%d clears=%d\n",
+		irq6Count, preMoves, preGlyphs, preLines, preDots, preClears)
 
 	fmt.Printf("\n>>> Driving operating tick (deep-block + pre-arm; 20M cycles) <<<\n")
 	endPC := m.DriveOperatingTick(20_000_000)
@@ -129,8 +129,8 @@ func main() {
 		m.Bus.Read(0xFFBF30, bus.Long), rdBF34(), rdw(0xFFBEFA))
 	fmt.Printf("  sweep-done flag still set? befa.13=%v\n",
 		rdw(0xFFBEFA)&(1<<13) != 0)
-	fmt.Printf("  draw delta: moves=%+d glyphs=%+d lines=%+d dots=%+d paints=%+d\n",
-		d.Moves-preMoves, d.Glyphs-preGlyphs, d.Lines-preLines, d.Dots-preDots, d.Paints-prePaints)
+	fmt.Printf("  draw delta: moves=%+d glyphs=%+d lines=%+d dots=%+d clears=%+d\n",
+		d.Moves-preMoves, d.Glyphs-preGlyphs, d.Lines-preLines, d.Dots-preDots, d.AreaClears-preClears)
 
 	if err := os.MkdirAll("screens", 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -235,8 +235,8 @@ func main() {
 	fmt.Printf("  $ac9e (active annunciators): % 02x\n", annun)
 	fmt.Printf("  cal vars: 94da=%04X 94dc=%04X 94dd=%04X 94e4=%04X 94e6=%04X 94e8=%04X\n",
 		rdw(0xFF94DA), rdw(0xFF94DC), rdw(0xFF94DD), rdw(0xFF94E4), rdw(0xFF94E6), rdw(0xFF94E8))
-	fmt.Printf("  draw counts: moves=%d glyphs=%d lines=%d rects=%d dots=%d paints=%d paintWords=%d\n",
-		d.Moves, d.Glyphs, d.Lines, d.Rects, d.Dots, d.Paints, d.PaintWords)
+	fmt.Printf("  draw counts: moves=%d glyphs=%d lines=%d rects=%d dots=%d clears=%d\n",
+		d.Moves, d.Glyphs, d.Lines, d.Rects, d.Dots, d.AreaClears)
 	// Frame-buffer pattern check: dump 12 words of three adjacent rows. If
 	// identical → uniform background fill renders as vertical stripes; if they
 	// differ → a row-varying (dot) pattern. Reads the core via the register-

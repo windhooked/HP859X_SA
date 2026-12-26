@@ -292,16 +292,10 @@ func (g *game) sampleBeam() {
 
 // renderDisplay returns the current display image: the beam-integrated amber
 // CRT view (with optional phosphor persistence), or the by-command coloured
-// diagnostic (stable snapshot, with legend).
+// diagnostic (with legend).
 func (g *game) renderDisplay() *image.RGBA {
 	if g.byCmd {
-		// Diagnostic view: read the stable frame snapshot for a complete,
-		// flicker-free attribution image.
-		chip := g.m.MMIO.Display.Chip
-		chip.SetRenderLive(false)
-		img := chip.RenderScanoutByCmd()
-		chip.SetRenderLive(true)
-		return img
+		return g.m.MMIO.Display.Chip.RenderScanoutByCmd()
 	}
 	return g.compositeCRT()
 }
@@ -512,11 +506,6 @@ func main() {
 	// stream (e.g. the CAL DISP; cal-display render) next to the screenshot, for
 	// offline decoding of which clear/draw commands the firmware issues.
 	m.MMIO.Display.Chip.EnableCmdTrace(16384)
-
-	// The CRT scans the LIVE frame buffer, always — mid-redraw states are
-	// smoothed by the phosphor model, exactly as on the real instrument. (The
-	// former snapshot/live switching is gone.)
-	m.MMIO.Display.Chip.SetRenderLive(true)
 
 	g := &game{
 		m:        m,

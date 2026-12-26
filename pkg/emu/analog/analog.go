@@ -91,6 +91,18 @@ type SpectrumModel struct {
 	RBWHz float64
 }
 
+// Tones returns the frequencies of every signal present.
+func (s *SpectrumModel) Tones() []float64 {
+	var f []float64
+	if s.CalSignalOn {
+		f = append(f, calSignalHz)
+	}
+	for _, sig := range s.Signals {
+		f = append(f, sig.Hz)
+	}
+	return f
+}
+
 // Signal is an injected CW tone.
 type Signal struct {
 	Hz  float64

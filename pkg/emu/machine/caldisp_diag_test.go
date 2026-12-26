@@ -95,9 +95,6 @@ func TestCalDispRootCause(t *testing.T) {
 	}
 
 	save := func(name string) {
-		// Mirror the GUI: stable snapshot while sweeping (grid stays), live while
-		// idle (CAL DISP / menus refresh). See Machine.SweepIdle + cmd/gui.
-		chip.SetRenderLive(m.SweepIdle())
 		out, e := os.Create("../../../screens/" + name + ".png")
 		if e != nil {
 			t.Fatal(e)

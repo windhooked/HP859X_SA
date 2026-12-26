@@ -1,110 +1,56 @@
 package hd63484
 
-// Parameter register slots. The HD63484 has 32 16-bit parameter registers
-// (PR0..PR31) accessed via the WPR/RPR commands. Names and meanings follow
-// the chip's User's Manual (1985, Hitachi U75). The 8593 firmware writes a
-// small subset; the slots it doesn't touch keep their reset value of 0.
-//
-// Reading any unset slot returns 0 (the chip's default after reset). Slots
-// the model doesn't yet act on are still stored faithfully so register-
-// readback round-trips work — the only behavioural sites are those the
-// drawing engine actually consults.
+// Drawing parameter registers (User's Manual §5.10), written with WPR and read
+// with RPR. Slots the drawing engine does not use are stored so that they read
+// back.
 const (
-	// Block 0 — Operation Mode + Display Control
-	PROpMode     = 0x00 // operation mode (graphic/character, RAM cfg)
-	PRDisplayCtl = 0x01 // display control (sync, interlace, screen on/off)
-	PRDisplayRX  = 0x02 // display Raster X (horizontal sync)
-	PRDisplayRY  = 0x03 // display Raster Y (vertical sync)
-
-	// Block 1 — Memory address & width
-	PRMemWidth = 0x04 // memory address width (raster bytes per line)
-	PRMARLow   = 0x0C // memory access register (low) — write address
-	PRMARHigh  = 0x0D // memory access register (high) — write address
-
-	// Block 2 — Pen / drawing
-	PRColor   = 0x05 // colour register (foreground colour for line / fill)
-	PRPenX    = 0x06 // current pen X (R/W; auto-updates after draw cmds)
-	PRPenY    = 0x07 // current pen Y
-	PRPattern = 0x08 // pattern selector (which pattern RAM slot)
-	PRPatLow  = 0x09 // pattern X register
-	PRPatHigh = 0x0A // pattern Y register
-	PRArea    = 0x0B // area definition / clipping
-
-	// Block 3 — Pattern RAM access
-	PRPatRAMAddr = 0x0E // pattern RAM address (for WPTN/RPTN)
-	PRPatRAMCnt  = 0x0F // pattern RAM count
-
-	// Block 4 — Cursor / scroll
-	PRCursorX     = 0x10
-	PRCursorY     = 0x11
-	PRUpperBase   = 0x12 // upper screen base address
-	PRUpperWidth  = 0x13
-	PRBaseBase    = 0x14
-	PRBaseWidth   = 0x15
-	PRLowerBase   = 0x16
-	PRLowerWidth  = 0x17
-	PRWindowBase  = 0x18
-	PRWindowWidth = 0x19
-	PRBlinkCtl    = 0x1A
-	PRHorzScroll  = 0x1B
-	PRVertScroll  = 0x1C
-
-	// Block 5 — Light pen
-	PRLightPenX = 0x1D
-	PRLightPenY = 0x1E
-	PRReserved  = 0x1F
+	PRColor0     = 0x00 // CL0: colour for pattern bits that are 0
+	PRColor1     = 0x01 // CL1: colour for pattern bits that are 1
+	PRColorCmp   = 0x02 // CCMP: colour compared by OPM 100 and 101
+	PREdgeColor  = 0x03 // EDG: boundary colour for PAINT
+	PRMask       = 0x04 // MASK: bits SCLR, SCPY, MOD and DMOD may change
+	PRPatPointer = 0x05 // PRC: PPY, PZCY, PPX, PZCX
+	PRPatStart   = 0x06 // PRC: PSY, PSX
+	PRPatEnd     = 0x07 // PRC: PEY, PZY, PEX, PZX
+	PRAreaXMin   = 0x08 // ADR
+	PRAreaYMin   = 0x09
+	PRAreaXMax   = 0x0A
+	PRAreaYMax   = 0x0B
+	PRRWPHigh    = 0x0C // RWP: screen number and address bits 19-12
+	PRRWPLow     = 0x0D // RWP: address bits 11-0 in the top 12 bits
+	PRPointerX   = 0x12 // CP: current pointer, read only
+	PRPointerY   = 0x13
 )
 
-// Register names for debugging / unknown-command diagnostics. Index = slot
-// number (0..31). Helps logging when a probe dumps "unknown WPR" events.
-var RegisterNames = [32]string{
-	"OPMODE", "DISPCTL", "DISPRX", "DISPRY",
-	"MEMWIDTH", "COLOR", "PENX", "PENY",
-	"PATTERN", "PATLOW", "PATHIGH", "AREA",
-	"MARLOW", "MARHIGH", "PATRAMADDR", "PATRAMCNT",
-	"CURSORX", "CURSORY", "UPPERBASE", "UPPERWIDTH",
-	"BASEBASE", "BASEWIDTH", "LOWERBASE", "LOWERWIDTH",
-	"WINDOWBASE", "WINDOWWIDTH", "BLINKCTL", "HORZSCROLL",
-	"VERTSCROLL", "LIGHTPENX", "LIGHTPENY", "RESERVED",
-}
-
-// writeRegister stores a value into the parameter register file and applies
-// any side effects on the drawing state. The MAR pair side-effect (priming
-// raster mode at the byte address derived from PRMARLow/PRMARHigh) lives
-// in `handleWPRSideEffect` (wptn.go) where it can also drive parser state
-// transitions; this function only mutates the register file and
-// drawing-state mirrors.
+// writeRegister is WPR.
 func (c *Chip) writeRegister(reg, value uint16) {
-	if int(reg) >= len(c.regs) {
-		return
-	}
-	c.regs[reg] = value
+	c.regs[reg&0x1F] = value
 	switch reg {
-	case PRPenX:
-		c.penX = int(int16(value))
-	case PRPenY:
-		c.penY = int(int16(value))
-	case PRColor:
-		c.colorReg = value
-	case PRMemWidth: // 0x04 — really the area-op MASK register (MAME: WPR 0x04)
-		c.maskReg = value
-		c.core.mask = value // faithful core (Phase 3)
-	case PRMARLow: // 0x0C — Read/Write Pointer High: bank select + high byte
-		c.rwpDn = int((value & 0xc000) >> 14)
-		c.rwp[c.rwpDn] = (c.rwp[c.rwpDn] & 0x00fff) | ((uint32(value) & 0x00ff) << 12)
-		c.core.rwpDN = c.rwpDn
-		c.core.rwp[c.rwpDn] = c.rwp[c.rwpDn] // faithful core (Phase 3)
-	case PRMARHigh: // 0x0D — Read/Write Pointer Low: low 12 bits
-		c.rwp[c.rwpDn] = (c.rwp[c.rwpDn] & 0xff000) | ((uint32(value) & 0xfff0) >> 4)
-		c.core.rwp[c.rwpDn] = c.rwp[c.rwpDn] // faithful core (Phase 3)
+	case PRMask:
+		c.core.mask = value
+	case PRRWPHigh:
+		c.core.rwpDN = int(value >> 14)
+		p := &c.core.rwp[c.core.rwpDN]
+		*p = *p&0x00fff | uint32(value&0x00ff)<<12
+	case PRRWPLow:
+		p := &c.core.rwp[c.core.rwpDN]
+		*p = *p&0xff000 | uint32(value)>>4
 	}
 }
 
-// readRegister returns the stored value for a register, or 0 for indices
-// outside the 32-slot file.
+// readRegister is RPR. The pointers move as commands execute, so they are
+// rebuilt from the live state.
 func (c *Chip) readRegister(reg uint16) uint16 {
-	if int(reg) >= len(c.regs) {
-		return 0
+	rwp := c.core.rwp[c.core.rwpDN]
+	switch reg {
+	case PRRWPHigh:
+		return uint16(c.core.rwpDN)<<14 | uint16(rwp>>12)
+	case PRRWPLow:
+		return uint16(rwp << 4)
+	case PRPointerX:
+		return uint16(c.penX)
+	case PRPointerY:
+		return uint16(c.penY)
 	}
-	return c.regs[reg]
+	return c.regs[reg&0x1F]
 }
