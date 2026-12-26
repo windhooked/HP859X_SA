@@ -194,8 +194,8 @@ write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/loc
 |---|---|---|---|
 | `0x73C` | `SystemIDWord73C` | `0x0018` → board_id 3 → **IDNUM 0x2191 (8593)** | MODELED (IDNUM only) |
 | `0x73E` | `SystemIDWord73E` | `0x0000` | MODELED |
-| `0x77C` | `SystemIDWord77C` | `0x0000` (LONGWORD B; option bits untraced) | STUB |
-| `0x77E` | `SystemIDWord77E` | `0x0000` | STUB |
+| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 9 (GATE) and 10 (NBW) still read as fitted | PARTIAL |
+| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 gates the ADC calibration path (ROM `0x5ECA2`), reads as fitted | STUB |
 
 **GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
 `0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
@@ -247,6 +247,10 @@ and reads A7/A25 status. Select word `(reg<<8 & 0x0FFF) | ($AD7C & 0xF000)`; reg
 - Full RE: [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md).
 
 ### 6.3 TMS9914A — HP-IB controller (`tms9914a.go`, `NewTMS9914A()`)
+
+> **Corrected 2026-12-26:** the HP-IB chip is at `0xFFF120–0xFFF12E`, modelled in
+> `hpib9914.go`, not at `0x600`. See [HPIB_9914.md](HPIB_9914.md). The text below
+> describes the earlier `0x600` model.
 8 registers (`wregs[8]`/`rregs[8]`), `inputBuf`. **MODELED:** input drain (`DIR`/offset `0x60E`
 pops one byte, clears IS0.BI), `Push([]byte)` (sets IS0.BI), `PendingInput()`, `IRQAsserted()`
 = `(IS0&IMR0)|(IS1&IMR1) != 0`. **AUXCR** (offset `0x604`): only `swrst` (cmd 0, set bit) honored
@@ -424,7 +428,7 @@ effect on the 1bpp monochrome output). Any un-allowlisted control register **pan
 | ADC +2VREF cal / ADC-TIME | GAP | ADC-TIME FAIL is the auto-cal verdict (`0x94e4==0xd2d2`, written only by the auto-cal sweep 0x5F046 which doesn't run at boot) — NOT NVRAM-restorable; coupled to the measurement flow. Cosmetic. |
 | A25 Counterlock freq | GAP | `a7IOBus` non-status registers are latches only → FREQ-related status approximate. |
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
-| HP-IB bus protocol | GAP | TMS9914A is input-drain only; no talker/listener state machine. Firmware HP-IB TX is via `0x122` (hooked, but responses not generated). |
+| HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |
 | Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs pending probe (cmd/keymatrix). |
 | PIT / PPI / sweep DAC regs | STUB | Backing-store only; enough to pass boot polls. |
 | Display ORG | GAP | Drawing-origin (ORG command) not applied; minor left-margin X offset. |

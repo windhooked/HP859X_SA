@@ -36,9 +36,11 @@ package device
 //     condition; other bits in LONGWORD A may need to be set for OPTION
 //     026/027 / OPTION 041 / OPTION 043 to be recognised as installed.
 //
-//   - LONGWORD B (from 0xFFF77C/F77E into 0xFFBF2A) hasn't been traced.
-//     If the firmware uses it to encode further option state, returning
-//     0 here will keep those options marked as absent.
+//   - LONGWORD B (from 0xFFF77C/F77E into 0xFFBF2A) holds option-fitted bits
+//     that are active low: 0 means fitted. The firmware's option list (ROM
+//     0x27B9C-0x27F00) tests bit 13 fast ADC path, 16 CARD, 17 FADC, 18 TV,
+//     19 QPD, 24 DRTS, 25 GATE and 26 NBW. Only DRTS is marked absent here;
+//     the rest still read as fitted although their hardware is not modelled.
 //
 //   - The 114+ DLP `HAVE(BANDS|CNT|GATE|NBW|...)` queries route through a
 //     SEPARATE chain that reads CalNVRAM-derived RAM cells. Wiring SystemID
@@ -57,6 +59,9 @@ package device
 const (
 	SystemIDWord73C = uint16(0x0018) // bits 19-21 of LONGWORD A = 0b011 → board_id=3
 	SystemIDWord73E = uint16(0x0000)
-	SystemIDWord77C = uint16(0x0000) // LONGWORD B — needs further investigation
+	// High word of LONGWORD B. Bit 8 (LONGWORD B bit 24) set means the DRTS
+	// card is absent. The firmware otherwise waits forever for the card's
+	// counter chips at 0xFFF768/76A (ROM 0x5E090).
+	SystemIDWord77C = uint16(0x0100)
 	SystemIDWord77E = uint16(0x0000)
 )

@@ -1,5 +1,10 @@
 package device
 
+// SUPERSEDED for HP-IB traffic by HPIB9914 (hpib9914.go). The firmware's IRQ4
+// handler shows that 0xFFF120-0xFFF12E is the HP-IB chip, while the 0xFFF140
+// input this model feeds is the KEYBOARD queue (0xBC12). It is kept because
+// InstallHPIB still uses it to get through the option-board boot handshake.
+
 // GPIBController models the HP 8593 Option 041 "GPIB + Parallel" I/O board — a
 // *smart I/O microcontroller* (not a flat register file) mapped at MMIO offsets
 // 0xFFF100–0xFFF160. It is the option that makes HP-IB available; the firmware
