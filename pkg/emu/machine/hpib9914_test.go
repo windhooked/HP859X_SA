@@ -15,6 +15,7 @@ func TestHPIBQueryRoundTrip(t *testing.T) {
 	const budget = 120_000_000
 	for _, c := range []struct{ set, query, want string }{
 		{"", "ID?;", "HP8593E\r\n"},
+		{"", "EVNTCNT?;", "0\r\n"}, // needs an option card that is not fitted
 		{"", "REV?;", "980615\r\n"},
 		{"", "CF?;", "1450000000\r\n"},
 		{"CF 300MZ;", "CF?;", "300000000\r\n"},

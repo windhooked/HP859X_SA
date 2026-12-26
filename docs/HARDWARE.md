@@ -194,8 +194,8 @@ write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/loc
 |---|---|---|---|
 | `0x73C` | `SystemIDWord73C` | `0x0018` → board_id 3 → **IDNUM 0x2191 (8593)** | MODELED (IDNUM only) |
 | `0x73E` | `SystemIDWord73E` | `0x0000` | MODELED |
-| `0x77C` | `SystemIDWord77C` | `0x0000` (LONGWORD B; option bits untraced) | STUB |
-| `0x77E` | `SystemIDWord77E` | `0x0000` | STUB |
+| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 9 (GATE) and 10 (NBW) still read as fitted | PARTIAL |
+| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 gates the ADC calibration path (ROM `0x5ECA2`), reads as fitted | STUB |
 
 **GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
 `0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
