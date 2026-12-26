@@ -1,5 +1,8 @@
 # CRT-driver geometry diagnosis (HD63484)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 **Date:** 2026-05-31 · **Status:** diagnosis only (no rendering changes) · **Tool:** `cmd/crtdiag`
 **Ground truth:** the real 8593E boot photo (`docs/8593E_disp.jpeg`).
 

@@ -30,7 +30,7 @@ var adcDebugN = func() int {
 // captures the SELECT and dispatches reads / writes based on it, so each
 // select can have its own semantics (status, ADC, DAC byte, control reg).
 //
-// Selects observed via cmd/abusprobe (Rev L boot + 100M op-loop cycles);
+// Selects observed (Rev L boot + 100M op-loop cycles);
 // see docs/rom_annotations.md "A16 analog-bus select map" for the full
 // table. The ones with semantic effect in our model are:
 //
@@ -156,8 +156,7 @@ const (
 // unit timeout — into running every wait to full timeout, starving the
 // operating loop ~8×. The feared "ready-every-read collapses the render"
 // regression does NOT occur with this conversion state machine (measured: the
-// vector count is unchanged — see the cadence A/B in oploop_diag_test.go's
-// history and docs/TRACE_DISPLAY_PATH.md).
+// vector count is unchanged — see docs/TRACE_DISPLAY_PATH.md).
 
 // convReadsToEOC: a triggered conversion completes (EOC asserts) after this
 // many sel=0x9A status reads — models the U47 conversion time so a poll that

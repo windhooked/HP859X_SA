@@ -1,77 +1,63 @@
-# Diagnostic and instrumentation tools
+# Tools
 
-This directory contains every cmd/ binary that ships with the emulator.
-Most are throwaway probes built during RE; a few are general-purpose.
-Tools are grouped by what they help you do.
+Run a tool with `go run ./cmd/<name>` from the repo root, or build them all into
+`bin/` with `make tools`. Each one loads the ROM from `hp8593a_eeproms/`. The
+usage is in the comment at the top of each `main.go`.
 
-All commands assume the working directory is the repo root and that
-`hp8593a_eeproms/` is present.
+To check something new, prefer a Go test or a watchpoint in the GDB server
+(`make gdb`, [docs/DEBUGGING.md](../docs/DEBUGGING.md)) over another tool here.
 
-## Run / render
-
-| Tool | What it does |
-|------|--------------|
-| [renderframe](renderframe/main.go) | Boots, renders the display to PNG. The fastest way to see the current screen output. `go run ./cmd/renderframe/ [cycles] [out.png] [--synth]` |
-| [bootnatural](bootnatural/main.go) | Boots without the LoopBreaker — validates the firmware's own RAM/ROM tests pass against the real model. |
-| [sweeprun](sweeprun/main.go) | Boots with IRQ6 sample injection once the sweep is armed. Useful for testing the sweep-capture pipeline. |
-| [sweeprender](sweeprender/main.go) | Like sweeprun, but calls `Machine.DriveOperatingTick` after the pre-tick budget to drive the operating tick into its trace-render path. Produces the actual spectrum-on-screen demo. |
-| [runlevel](runlevel/main.go) | Runs the firmware to its operating loop and reports run-level state. |
-
-## Disassemble
+## Run
 
 | Tool | What it does |
-|------|--------------|
-| [disasm](disasm/main.go) | Range disassembly of the ROM image at any PC. `go run ./cmd/disasm/ FROM TO` (hex). |
-| [dispatch](dispatch/main.go) | Resolves any firmware dispatch-table slot to its target + first three instructions. Use this whenever you see `jsr $XXX.w` in disassembly. `go run ./cmd/dispatch/ SLOT_HEX [END_SLOT_HEX]`. |
-| [findref](findref/main.go) | Finds and disassembles ROM sites that reference a 16-bit value (an MMIO address, a constant, etc). |
+|---|---|
+| [gui](gui/main.go) | The live instrument in a window (`make gui`). Keys: [docs/KEYBOARD_MAP.md](../docs/KEYBOARD_MAP.md). |
+| [gdbserver](gdbserver/main.go) | The running firmware as a GDB target, with watchpoints (`make gdb`). |
+| [renderframe](renderframe/main.go) | Boots and saves the screen as a PNG (`make render`). |
+| [tracedemo](tracedemo/main.go) | Draws a modelled spectrum on the firmware screen for a chosen centre frequency, span and signal. |
 
-## Probe MMIO / display
-
-| Tool | What it does |
-|------|--------------|
-| [displayprobe](displayprobe/main.go) | Records every MMIO write during a run, histogrammed by address + value. The first stop for finding which MMIO offset a peripheral lives at. |
-| [abusprobe](abusprobe/main.go) | Specialised tracer for the A16 analog-bus pair (0xFFF75C select / 0xFFF75E data). Captures boot + operating-loop accesses, grouped by `(phase, PC, select)`. Built the analog-bus model. |
-| [scianalyze](scianalyze/main.go) | Decodes the SCI / HD63484 command stream emitted to 0xFFF5FC/E. |
-| [hwprobe](hwprobe/main.go) | Generic hardware-port reads/writes scan during boot. |
-
-## Probe analog / sweep
+## Read the ROM (no emulation)
 
 | Tool | What it does |
-|------|--------------|
-| [adcprobe](adcprobe/main.go) | Captures ADC-related accesses (0xFFF200 sweep ADC + the analog-bus). |
-| [sweepprobe](sweepprobe/main.go) | Captures sweep-state register activity (0xFFF200/300/400/634, FFBF34, etc). |
-| [sweepdrive](sweepdrive/main.go) | Drives a synthesised sweep trigger; useful when investigating where the firmware reads sweep data. |
+|---|---|
+| [dumprom](dumprom/main.go) | Writes the 1 MB ROM image for rizin, Ghidra and others (`make rom`). |
+| [disasm](disasm/main.go) | Disassembles an address range: `disasm 7340 7440`. |
+| [findref](findref/main.go) | Finds code that uses a 16-bit value, such as an MMIO address: `findref 0600`. |
+| [dispatch](dispatch/main.go) | Shows where a dispatch-table slot goes: `dispatch 69A`. |
+| [jumptable](jumptable/main.go) | Lists the dispatch tables and the parser names they serve. |
+| [cmdref](cmdref/main.go) | Regenerates the GPIB/DLP command reference (`make cmdref`). |
+| [softkeys](softkeys/main.go) | Lists the softkey labels. |
+| [romscan](romscan/main.go) | Sorts ROM regions by kind of data. |
+| [modulemap](modulemap/main.go) | Groups functions into likely source files, from `docs/rom.asm`. |
 
-## Probe key / front panel
-
-| Tool | What it does |
-|------|--------------|
-| [keyprobe](keyprobe/main.go) | Reads the front-panel μC at 0xEF4000 and dumps its state. |
-| [keystate](keystate/main.go) | Wraps the main RAM with a tracer so every write to bf03 / bf0a / bc67 / befd / befe is recorded with the PC that issued it. Built the key-consumer-chain investigation. |
-| [keyfifo](keyfifo/main.go) | Dumps the key FIFO at `$bba6` (read-idx = bbba, write-idx = bbbc). Experiments with manually pushing entries to test the dispatcher's path A vs path B. |
-
-## Probe boot / cal
+## Watch the hardware
 
 | Tool | What it does |
-|------|--------------|
-| [tracestall](tracestall/main.go) | Boots and dumps the PC ranges where the firmware spends most time + disassembles IRQ handlers. |
-| [caltrace](caltrace/main.go) | Instruments `CalNVRAM.Trace` to record every cal-NVRAM offset read/written during boot. Built the "Rev L has no boot-time cal gate byte" finding. |
-| [tickflags](tickflags/main.go) | Dumps every RAM state flag that `fcn.18568` (the operating tick) tests in its early branches. Pre-arms flags + force-runs the tick + reports how deep PC reaches. Built the `Machine.DriveOperatingTick` primitive. |
-| [dumprom](dumprom/main.go) | Writes the 1 MB Rev L ROM image from the four `*.HEX` dumps. Output is `/tmp/rom_gold.bin` by default; used as input to external tools (rizin, etc). |
+|---|---|
+| [hwprobe](hwprobe/main.go) | Every hardware register touched from reset through the self-test. |
+| [displayprobe](displayprobe/main.go) | Histogram of MMIO writes, by address and value. |
+| [scianalyze](scianalyze/main.go) | The command stream sent to the HD63484 display chip. |
+| [unmapped](unmapped/main.go) | Accesses to hardware that is not modelled. |
 
-## Quick-pick by question
+## Follow the boot
 
-- "What does this firmware do at PC 0x1234?" → `cmd/disasm 1230 1260` (or `cmd/dispatch 1234` if you suspect a slot)
-- "Where is MMIO offset 0x600 used in ROM?" → `cmd/findref 0600`
-- "What's on screen right now?" → `cmd/renderframe`
-- "Is the sweep firing? How many samples?" → `cmd/sweeprun` then look at the IRQ6 count
-- "Does my analog-bus change affect anything?" → `cmd/abusprobe` before and after
-- "Why isn't the operating tick reaching PC 0x18F42?" → `cmd/tickflags` to see which state-flag branch routes execution away
-- "Can I actually get the trace on screen?" → `cmd/sweeprender` (uses `DriveOperatingTick`)
+| Tool | What it does |
+|---|---|
+| [tracestall](tracestall/main.go) | Runs a while, then disassembles where the firmware ended up. |
+| [post](post/main.go) | The power-on self-test: its registers and results. |
+| [failcode](failcode/main.go) | Where a `FAIL:` code on the boot screen comes from. |
+| [naturalkey](naturalkey/main.go) | Long unforced run with a key press. `-dlptrace` follows the DLP interpreter. |
+| [rendertrace](rendertrace/main.go) | Call tree of the boot status screen, through the dispatch table. |
 
-## Naming convention
+## Removed tools
 
-- `*probe` — captures a stream of accesses, dumps a histogram
-- `*run` — runs the emulator with periodic IRQ injection, produces an output PNG
-- `*state` / `*flags` — dumps and possibly pre-arms RAM state
-- `disasm` / `dispatch` / `findref` / `dumprom` — static ROM tools, don't run the emulator
+61 one-off probes were deleted on 2026-12-26, along with the `DIAG=1` tests in
+`pkg/emu/machine`. Older notes in `docs/` still name them. The last commit that has
+them is `0c478d2`:
+
+```bash
+git show 0c478d2:cmd/<name>/main.go          # read one
+git checkout 0c478d2 -- cmd/<name>           # bring one back
+```
+
+`abusprobe`, `adcprobe`, `annbits`, `anncodemap`, `anndesc`, `annunc`, `annunchunt`, `annuncode`, `annunctest`, `annunctrace`, `befprobe`, `bf05probe`, `bootnatural`, `calgate`, `calreach`, `calstep`, `caltrace`, `clockprobe`, `crtdiag`, `dispstream`, `dlpfresh`, `dlpsched`, `exectitle`, `hotloop`, `hpibascii`, `hpibkeyprobe`, `hpibstep`, `hpibtrace`, `keyfifo`, `keymatrix`, `keymatrix2`, `keymatrix3`, `keyprobe`, `keystate`, `keysweep`, `layer2`, `linecheck`, `liveloop`, `longrun`, `looptrace`, `looptrace2`, `menudump`, `optprobe`, `probeoptions`, `reinittrace`, `ringprobe`, `rtcprobe`, `runlevel`, `specmode`, `sweepdrive`, `sweepengine`, `sweepprobe`, `sweeprender`, `sweeprun`, `sweeprun2`, `sweepstate`, `sweepstep`, `tickflags`, `tickprobe`, `tracedraw`, `tracehunt`.

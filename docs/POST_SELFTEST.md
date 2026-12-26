@@ -1,5 +1,8 @@
 # A16 Power-On Self-Test (POST) — the "FAIL: xxxx" display
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 Cracked 2026-05-31 using the new GDB watchpoint debugger (`pkg/emu/gdb`,
 `cmd/gdbserver`) + `cmd/failcode` + `cmd/post`.
 

@@ -1,5 +1,8 @@
 # Source Recovery — Best-Effort Reconstruction
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 This document captures what we can responsibly say about the HP 8593A
 firmware's **likely original source organization**, based on the
 machine-code patterns we've observed. It's not a full decompilation —

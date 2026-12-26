@@ -48,11 +48,11 @@ was also a sweep fault, not a display one: see [POST_SELFTEST.md](POST_SELFTEST.
 ## Sweep-sync anchor: the horizontal trace drift (2026-07-24, SOLVED)
 - Symptom (GUI): the whole spectrum slid horizontally, continuously, rate
   proportional to emulated-cycle rate. NOT the frequency window: the YTO coil
-  DACs are STATIC during natural runs (TestDACDriftDiag — no ramp, no walk).
+  DACs are STATIC during natural runs (no ramp, no walk).
 - Root: BOTH sample paths used free-running counters. DetectADC advanced its
   index on EVERY 0xFFF200 read, but the IRQ1 handler + background polls also
   read f200 — measured ~3.2x faster than the store pointer A5 advanced
-  (TestPollSyncDiag) → the served spectrum position walked relative to the
+  → the served spectrum position walked relative to the
   buffer slot being stored → horizontal slide. The polled-video hook had the
   same shape (polledReads/spp modulo counter).
 - Fix: SweepEngine.PosFunc — the machine serves f200 reads by the FIRMWARE'S

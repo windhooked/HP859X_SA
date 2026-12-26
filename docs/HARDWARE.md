@@ -93,11 +93,11 @@ HEX chip dumps MSB/LSB per bank → 1 MB image). Writes dropped.
   even/odd-byte checksum anchors (Σ even ≡ 1, Σ odd ≡ 1 mod 256) that satisfy the Rev L
   startup checksum sweep at ROM `0x454A`, clearing "CAL: USING DEFAULTS". **GAP:** real
   per-band correction tables are all-zero (defaults substituted).
-- **Boot access pattern (faithful, measured by `cmd/caltrace`):** firmware reads all 65536
+- **Boot access pattern (faithful, measured):** firmware reads all 65536
   bytes once (checksum sweep) + reads offset 0 three more times as a longword (CPU integrity
   test ROM `0x44AA–0x44B8`); offset 0 is the only byte written. **No magic gate byte** —
   Rev L validity is checksum-based.
-- **`Trace` hook:** `TraceFunc(off,sz,val,write)` on every access (diagnostic; `cmd/caltrace`).
+- **`Trace` hook:** `TraceFunc(off,sz,val,write)` on every access (diagnostic).
 
 ### CalRAM `0x2FC000–0x2FFFFF`, DLPRAM, TestRAM, RAM — `bus.RAM`, MODELED
 Plain big-endian RAM. CalRAM is the cal-data working buffer (the firmware copies cal NVRAM
@@ -201,7 +201,7 @@ write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/loc
 
 **GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
 `0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
-See [option-detection memory note] / `cmd/optprobe`.
+See [option-detection memory note].
 
 ### 5.7 POST / self-test hardware models
 
@@ -430,7 +430,7 @@ effect on the picture). Any un-allowlisted control register **panics**.
 | A25 Counterlock freq | GAP | `a7IOBus` non-status registers are latches only → FREQ-related status approximate. |
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
 | HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |
-| Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs pending probe (cmd/keymatrix). |
+| Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs. |
 | PIT / PPI / sweep DAC regs | STUB | Backing-store only; enough to pass boot polls. |
 | Display ORG | GAP | Drawing-origin (ORG command) not applied; minor left-margin X offset. |
 | Dotted grid | MODELED | Per-line WPTN stipple applied in drawLine (0x1111 dotted minor lines, frame solid). |

@@ -150,11 +150,11 @@ func tms9914RegFromOffset(off uint32) int {
 	return idx
 }
 
-// ReadByte returns the byte at the given chip-local offset (0..0x1F).
+// ReadReg returns the byte at the given chip-local offset (0..0x1F).
 // Reads at odd offsets and at offsets above 0x0F return 0. A read of
 // DIR (offset 0xE / register 7) drains one byte from the input buffer;
 // when the buffer becomes empty IS0.BI is cleared automatically.
-func (t *TMS9914A) ReadByte(off uint32) byte {
+func (t *TMS9914A) ReadReg(off uint32) byte {
 	idx := tms9914RegFromOffset(off)
 	if idx < 0 {
 		return 0
@@ -172,7 +172,7 @@ func (t *TMS9914A) ReadByte(off uint32) byte {
 	return t.rregs[idx]
 }
 
-// WriteByte stores `val` into the chip's write-side register selected
+// WriteReg stores `val` into the chip's write-side register selected
 // by `off`. Writes at odd offsets and at offsets above 0x0F are dropped.
 // Side effects: a write to AUXCR (offset 4) is interpreted as an
 // auxiliary command — the minimal model handles the "Software Reset"
@@ -180,7 +180,7 @@ func (t *TMS9914A) ReadByte(off uint32) byte {
 // the byte for inspection by future code. The full set of auxiliary
 // commands (tcs, tca, gts, rtl, rhdf, lon, ton, dai, fget, rls, etc.)
 // is not modelled.
-func (t *TMS9914A) WriteByte(off uint32, val byte) {
+func (t *TMS9914A) WriteReg(off uint32, val byte) {
 	idx := tms9914RegFromOffset(off)
 	if idx < 0 {
 		return
@@ -240,7 +240,7 @@ func (t *TMS9914A) SetIS1(bits byte) {
 // Push queues `bytes` for the firmware to read via the DIR register.
 // On the first push to an empty buffer the chip asserts IS0.BI (Byte
 // In available); subsequent reads of DIR drain bytes one at a time
-// (see ReadByte). A real bus would clock bytes in one at a time; for
+// (see ReadReg). A real bus would clock bytes in one at a time; for
 // the minimal model we batch them so callers can push a whole command
 // string in one call.
 //

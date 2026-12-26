@@ -1,5 +1,8 @@
 # 0xFFF728 / 0xFFF72A — the A7 Analog-Interface "I/O bus" (subsystem research, 2026-05-31)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 ## Question
 
 The post-boot measurement state machine freezes in a loop at `0x22532–0x22826`
@@ -100,7 +103,7 @@ by reg-2 ← `0xE2`; see the register map.**
 Derived this session from the driver module (`0x22270–0x22960`), the tune/servo
 functions (`0x23128–0x24780`), the service-diag menu template (ROM `0x7cc30`), and
 the service guide's Ch.13 DAC inventory (`pdftotext` works on
-`docs/Agilent-HP_8592D - Service Guide.pdf` = `08590-90316.pdf`, same file).
+`docs/08590-90316.pdf`).
 Method: 4 parallel disasm agents + direct reads; every claim PC-cited in the
 per-function notes below. Tags: **[V]** = verified by two independent reads or
 direct disasm; **[M]** = medium confidence (single decode, semantics inferred);

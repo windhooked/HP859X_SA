@@ -1,5 +1,8 @@
 # Rev L ROM annotations — PC → meaning
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 This file is the **canonical map of identified Rev L PCs**. Built incrementally
 from emulator probes (`cmd/displayprobe`, `cmd/caltrace`, `cmd/keystate`,
 `cmd/abusprobe`, …) plus targeted disassembly via `cmd/disasm` and the full

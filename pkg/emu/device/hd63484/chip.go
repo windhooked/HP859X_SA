@@ -111,7 +111,7 @@ type Chip struct {
 	// used to locate a dot-drawn spectrum trace. Enable with EnableDotLog().
 	DotLog []DotRec
 
-	// OrgLog records the parameters of every ORG command, for cmd/crtdiag.
+	// OrgLog records the parameters of every ORG command, for debugging.
 	OrgLog [][2]int
 
 	// cmdRing is a fixed-size circular log of the last cmdRingCap command-FIFO

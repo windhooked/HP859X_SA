@@ -21,7 +21,7 @@ import (
 // forwards to the controller. A byte/long access to either would bypass the
 // word-forwarding and be silently absorbed by the backing store, so surface it
 // deterministically instead. (Measured over a full 200M-cycle boot: 0x5FC=Word-W
-// only, 0x5FD=Byte-R only, 0x5FE=Word-R/Word-W only — see cmd/dispstream.) The
+// only, 0x5FD=Byte-R only, 0x5FE=Word-R/Word-W only.) The
 // 0x5FD status byte is intentionally byte-accessed and modelled by the
 // sciStatusReady override, so it is not constrained here.
 func (m *HP8593AMMIO) guardDisplayPort(addr uint32, sz bus.Size, isWrite bool) {
@@ -532,7 +532,7 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 	// 2-byte stride). Byte reads route to the chip; reads outside that
 	// window fall through to the backing-store value.
 	if addr >= 0x600 && addr <= 0x60F && sz == bus.Byte {
-		return uint32(m.HPIB.ReadByte(addr - 0x600))
+		return uint32(m.HPIB.ReadReg(addr - 0x600))
 	}
 
 	if m.hpibChipSelected(addr, sz) {
@@ -582,7 +582,7 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 				}
 				return 0
 			case 0x140:
-				return uint32(m.HPIB.ReadByte(0xE))
+				return uint32(m.HPIB.ReadReg(0xE))
 			}
 		}
 	}
@@ -719,7 +719,7 @@ func (m *HP8593AMMIO) Write(addr uint32, sz bus.Size, val uint32) {
 
 	// TMS9914A HP-IB controller writes (byte-only).
 	if addr >= 0x600 && addr <= 0x60F && sz == bus.Byte {
-		m.HPIB.WriteByte(addr-0x600, byte(val))
+		m.HPIB.WriteReg(addr-0x600, byte(val))
 	}
 
 	if m.hpibChipSelected(addr, sz) {

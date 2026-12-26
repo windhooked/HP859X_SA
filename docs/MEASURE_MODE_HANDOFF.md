@@ -1,5 +1,8 @@
 # Measure-mode / trace-draw blocker — session handoff (2026-06-05)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 > ## ★★★★★★ RESOLVED / CORRECTED (2026-07-15) — THE TRACE DRAWS IN THE NATURAL BOOT
 >
 > **The spectrum trace paints correctly with no forced state.** A sweep-driven

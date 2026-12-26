@@ -69,7 +69,7 @@ import (
 //                  decode of the first nibble pair (10*(4017&F)+(4015&F), range-
 //                  checked vs 87/99). The µC reports BCD/decimal-coded values,
 //                  not just a raw bitmap.
-//   - VERIFIED (TestFrontPanelEntryDiag): under the sweep-driven boot the
+//   - VERIFIED: under the sweep-driven boot the
 //     consume at 0x18F42 IS reached (the old "key consumer never reached" note
 //     was stale, from the broken passive boot). So front-panel ENTRY works; what
 //     remains unmodeled is the semantic encoding (which decimal/bit = which key).
@@ -79,8 +79,7 @@ import (
 // the apparent accumulator 0xbf22 (+= step 0xbf1e at 0x18DBC) is gated on bef9.4
 // / bf22<=0 and bf1e is set by a DLP command handler (0x3B396) — a step/repeat
 // mechanism, not the raw count. A faithful RPG model needs an EMPIRICAL probe
-// (inject frame values, observe the firmware's active-value response), like
-// cmd/keymatrix for keys — see docs and TestFrontPanelEntryDiag.
+// (inject frame values, observe the firmware's active-value response).
 // ───────────────────────────────────────────────────────────────────────────
 
 const (

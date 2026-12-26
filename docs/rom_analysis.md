@@ -1,5 +1,8 @@
 # HP 8593A Firmware — Structural Analysis (M68K)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 > **⚠ STALE — pending Rev L re-analysis (2026-05-28).** This document was
 > written against the **17.12.90** development build (now archived under
 > `hp8593a_eeproms/legacy_17.12.90/`). The canonical firmware is now **Rev L
@@ -331,7 +334,7 @@ The cal-data file format is bounded RE: the firmware reads structured offsets (0
 
 **Firmware ROM facts (from `Firmwares/08590-90324_Firmware Note.pdf`):** datecodes are `DD.MM.YY` for revisions `27.10.92` and earlier, `YYMMDD` after. Listed revisions start at **Rev A = 20.03.90**; **our rev is `17.12.90`, so it predates Rev A — an early development build**. Standard ROM sets are 4×1Mb (our case, U6/U7/U23/U24) or 2×2Mb (later, U7+U24 only).
 
-### From the 08590-90316 service guide (`docs/Agilent-HP_8592D - Service Guide.pdf`)
+### From the 08590-90316 service guide (`docs/08590-90316.pdf`)
 
 - **A16U25 is a service-mode bus jumper, NOT the board-ID source** (p.250 free-run procedure: removing U25 + grounding A16TP1 pin 7 puts the M68K in free-run mode, reading MOVEQ as a NOP and stepping address lines A1..A23). So U25 jumpers data-bus lines for diagnostics; the board-ID/option-config read at `0xFFF618` comes from somewhere else (likely the card-cage IOB bus or a custom HP interface chip such as U106 = `1820-5384`).
 - **A16 ADC input multiplexer channel map (Chapter 9, p.375 — definitive):** the mux on A16 selects:

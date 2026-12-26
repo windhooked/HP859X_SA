@@ -1,5 +1,8 @@
 # DriveOperatingTick — Rev L Verification (skip rationale)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 > ## ✅ 2026-06-02 — CORRECTED: the parser/0x18F3E IS reached; commands DO execute
 >
 > The core claim below — that the operating tick's parser dispatch at PC `0x18F3E`

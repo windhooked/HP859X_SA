@@ -68,10 +68,10 @@ func RunUntilPC(c cpu.CPU, target uint32, maxSteps int) (int, error) {
 //
 // All other PC ranges are left untouched.
 type LoopBreaker struct {
-	counts    map[uint32]int // key: loop-lo; count of in-range chunks
-	outside   int            // consecutive chunks with PC outside all loops
-	thresh    int            // in-range chunks before breaking
-	hysteresis int           // outside chunks before resetting in-range counts
+	counts     map[uint32]int // key: loop-lo; count of in-range chunks
+	outside    int            // consecutive chunks with PC outside all loops
+	thresh     int            // in-range chunks before breaking
+	hysteresis int            // outside chunks before resetting in-range counts
 }
 
 // NewLoopBreaker returns a LoopBreaker that triggers after thresh consecutive
@@ -106,8 +106,8 @@ type loopDef struct {
 //     17.12.90 `0x1F5A` ROM checksum loop.)
 //   - 0x4784–0x47F6: March RAM test. Two sub-loops calling a shared check
 //     body via `jmp (A3)`:
-//         sub-loop 1: A3=0x4786 `not.w (A2)+; cmpa.l A2,A1; bne $4784`
-//         sub-loop 2: A3=0x4796 (same idiom with D0 NOTed)
+//     sub-loop 1: A3=0x4786 `not.w (A2)+; cmpa.l A2,A1; bne $4784`
+//     sub-loop 2: A3=0x4796 (same idiom with D0 NOTed)
 //     The check body at 0x47D8..0x47F6 reads (A2)/(A2+1), compares to D0,
 //     accumulates errors into D1, then jmps back to A3. A1=0xFFC000
 //     (end-of-RAM), A0=0xFEC000 (start). Break value A2=0xFFBFFE=A1-2:

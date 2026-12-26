@@ -19,7 +19,7 @@ import "github.com/windhooked/HP859X_SA/pkg/emu/bus"
 // freshly-constructed CalNVRAM is all zero, behaving like a blank chip, which
 // preserves the existing clean-status-screen boot.
 //
-// Rev L cal-NVRAM access pattern (measured via cmd/caltrace, faithful boot,
+// Rev L cal-NVRAM access pattern (measured, faithful boot,
 // 100M cycles): the firmware reads ALL 65536 bytes exactly once (the
 // byte-checksum sweep at ROM 0x454A) and reads offset 0 three more times as
 // a longword for the CPU integrity test at ROM 0x44AA–0x44B8 (`move.l ($200000).l,
@@ -136,8 +136,8 @@ func (n *CalNVRAM) Image() []byte {
 	return out
 }
 
-// TraceAccess, if set non-nil, is invoked on every Read and Write — used by
-// cmd/caltrace to reverse-engineer which cal offsets the firmware touches.
+// TraceAccess, if set non-nil, is invoked on every Read and Write — used to
+// find out which cal offsets the firmware touches.
 // `write` is true for stores, false for loads; `val` is the value read or
 // written. Setting this on a hot device adds per-op overhead, so leave it nil
 // outside of dedicated tracing runs.
