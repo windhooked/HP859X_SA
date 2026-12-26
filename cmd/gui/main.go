@@ -27,6 +27,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
@@ -480,6 +481,9 @@ func (g *game) Layout(int, int) (int, int) {
 }
 
 func main() {
+	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
+	flag.Parse()
+
 	img, err := romloader.LoadDir("hp8593a_eeproms")
 	if err != nil {
 		log.Fatal(err)
@@ -491,6 +495,18 @@ func main() {
 	m.CPU.Reset()
 	m.SweepDrive = true
 	m.MMIO.SweepActive = true
+
+	if *calPath != "" {
+		dump, err := os.ReadFile(*calPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		// The firmware has to be running to load calibration data.
+		m.BootToOperatingWithSweep(100_000_000)
+		if err := m.LoadCalDump(string(dump)); err != nil {
+			log.Fatalf("%s: %v", *calPath, err)
+		}
+	}
 
 	// Capture the last N HD63484 command-FIFO words so Ctrl+S dumps the live draw
 	// stream (e.g. the CAL DISP; cal-display render) next to the screenshot, for

@@ -117,6 +117,12 @@ func (h *HPIB9914) Clear() {
 	h.advance()
 }
 
+// GoToLocal returns the instrument to front-panel control.
+func (h *HPIB9914) GoToLocal() {
+	h.command(busUNT, busUNL, busMLA|h.addr, busGTL, busUNL)
+	h.advance()
+}
+
 // Received returns the bytes read since StartRead and whether EOI ended them.
 func (h *HPIB9914) Received() ([]byte, bool) { return h.rx, h.rxDone }
 

@@ -31,6 +31,14 @@ func (m *Machine) HPIBWrite(msg string, maxCycles int) bool {
 	return m.RunHPIB(maxCycles, func() bool { return c.Pending() == 0 })
 }
 
+// HPIBLocal returns the instrument to front-panel control, which any HP-IB
+// message takes away.
+func (m *Machine) HPIBLocal(maxCycles int) bool {
+	c := m.MMIO.HPIBChip
+	c.GoToLocal()
+	return m.RunHPIB(maxCycles, func() bool { return c.Pending() == 0 && !c.IRQ() })
+}
+
 // HPIBQuery sends a query, addresses the instrument to talk, and returns its
 // reply. ok is true when the instrument ended the reply with EOI.
 func (m *Machine) HPIBQuery(query string, maxCycles int) (reply []byte, ok bool) {
