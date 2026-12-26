@@ -155,7 +155,7 @@ Update this as facts change. If a theory is in "DISPROVEN", do not raise it agai
   the live paint/erase pass (fcn.6C3C, erase column + plot per point, reached
   via the IRQ1 → RAM-0xCA resident routine) only runs for idx 0..~200 —
   EXACTLY HALF — then goes silent until the next sweep (TestColEraseDiag
-  correlation; TestArmCheckDiag). Its x math is full-range (x = idx+40 px,
+  correlation; TestArmCheckDiag; scratch test since removed, last in f29fcb0). Its x math is full-range (x = idx+40 px,
   RWP-L = 2·x); the b07a.7 skip-gate stays 0. The 0x410A capture handler is a
   max-peak-detect with a BF3C/BF3E decimation countdown (1:1 at BF3C=1).
 - ADDENDUM (same day): **BF3C = 3** — the 0x410A handler max-peak-detects
@@ -165,7 +165,7 @@ Update this as facts change. If a theory is in "DISPROVEN", do not raise it agai
   halts at slot ~200 REGARDLESS — a fixed bound, not throughput. (A9A2=1,
   A9A4=0 at runtime.)
 - **SOLVED (2026-07-25): the "~200 bound" was OUR BUG — 1bpp-era clip math in
-  execClear.** A steady-state FIFO capture (TestSegCapDiag + decode) proved the
+  execClear.** A steady-state FIFO capture (TestSegCapDiag + decode; scratch test since removed, last in f29fcb0) proved the
   firmware emits the flying erase + 8-point APLL segments EVENLY ACROSS THE
   FULL 0..400 px — but execClear's firmware-coordinate reconstruction used a
   hard-coded 16 px/word (`xfw = word×16`), doubling the true x at 2bpp: every
