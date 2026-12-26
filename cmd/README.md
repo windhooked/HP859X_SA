@@ -13,6 +13,7 @@ To check something new, prefer a Go test or a watchpoint in the GDB server
 |---|---|
 | [gui](gui/main.go) | The live instrument in a window (`make gui`). Keys: [docs/KEYBOARD_MAP.md](../docs/KEYBOARD_MAP.md). |
 | [gdbserver](gdbserver/main.go) | The running firmware as a GDB target, with watchpoints (`make gdb`). |
+| [gpibserver](gpibserver/main.go) | The emulator without a window, with its HP-IB connector on a network port. [trace859x.py](../pkg/859x/trace859x.py) uses it. |
 | [renderframe](renderframe/main.go) | Boots and saves the screen as a PNG (`make render`). |
 | [tracedemo](tracedemo/main.go) | Draws a modelled spectrum on the firmware screen for a chosen centre frequency, span and signal. |
 

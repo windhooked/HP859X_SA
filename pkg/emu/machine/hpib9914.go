@@ -1,7 +1,7 @@
 package machine
 
-// serviceHPIBChip delivers IRQ4 while the HP-IB chip asserts its interrupt.
-func (m *Machine) serviceHPIBChip() {
+// ServiceHPIB delivers IRQ4 while the HP-IB chip asserts its interrupt.
+func (m *Machine) ServiceHPIB() {
 	for i := 0; i < 8 && m.MMIO.HPIBChip.IRQ(); i++ {
 		m.CPU.SetIRQ(4)
 		m.CPU.Run(bootIRQServiceCost)
@@ -14,7 +14,7 @@ func (m *Machine) serviceHPIBChip() {
 func (m *Machine) RunHPIB(maxCycles int, done func() bool) bool {
 	for ran := 0; ran < maxCycles; ran += bootChunkCycles {
 		m.pumpTimer(m.CPU.Run(bootChunkCycles))
-		m.serviceHPIBChip()
+		m.ServiceHPIB()
 		m.DriveOneSweepChunk()
 		if done != nil && done() {
 			return true

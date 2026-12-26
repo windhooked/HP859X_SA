@@ -14,6 +14,7 @@ UNITS   := go list ./... | grep -v '/pkg/emu/machine$$'
 # Override on the command line, e.g. `make render OUT=screens/now.png`.
 SHARDS  ?= 4
 CAL     ?=
+GPIB    ?=
 OUT     ?= screens/frame.png
 CYCLES  ?= 100000000
 ADDR    ?= :3333
@@ -21,8 +22,8 @@ ROM     ?= $(BIN)/rom_gold.bin
 ROM_ASM ?= docs/rom.asm
 
 .DEFAULT_GOAL := all
-.PHONY: all help build tools gui render gdb rom \
-        test test-units test-machine test-short test-fast test-one \
+.PHONY: all help build tools gui trace render gdb rom \
+        test test-units test-machine test-bench test-short test-fast test-one \
         fmt vet check cmdref golden rom-asm clean
 
 all: build tools ## Build everything (the default)
@@ -43,8 +44,11 @@ tools: ## Compile every cmd/<name> into bin/
 
 ## Run
 
-gui: ## Open the live instrument (CAL=<CAL DUMP file> loads calibration data)
-	go run ./cmd/gui $(if $(CAL),-cal "$(CAL)")
+gui: ## Open the live instrument (CAL=<CAL DUMP file>, GPIB=127.0.0.1:1234)
+	go run ./cmd/gui $(if $(CAL),-cal "$(CAL)") $(if $(GPIB),-gpib "$(GPIB)")
+
+trace: ## Save the emulator's trace in traces/ (GPIB=127.0.0.1:1234 for a running one)
+	python3 pkg/859x/trace859x.py --emulator $(GPIB)
 
 render: ## Boot and save the screen as a PNG (OUT=, CYCLES=)
 	go run ./cmd/renderframe $(CYCLES) "$(OUT)"
@@ -58,7 +62,7 @@ rom: ## Write the 1 MB ROM image (ROM=bin/rom_gold.bin)
 
 ## Test
 
-test: test-units test-machine ## Run every test (SHARDS=4 processes for the machine)
+test: test-units test-machine test-bench ## Run every test (SHARDS=4 processes for the machine)
 
 test-units: ## Run every package except the machine
 	$(DYLD) go test $$($(UNITS))
@@ -66,7 +70,10 @@ test-units: ## Run every package except the machine
 test-machine: ## Run only the machine tests
 	scripts/test-machine.sh $(SHARDS)
 
-test-short: test-units ## Run every package, skipping the long boots
+test-bench: ## Test the Python tool for the real instrument
+	python3 -m unittest discover -s pkg/859x
+
+test-short: test-units test-bench ## Run every package, skipping the long boots
 	scripts/test-machine.sh $(SHARDS) -test.short
 
 test-fast: ## Like test-short, for a computer without the Unicorn library
