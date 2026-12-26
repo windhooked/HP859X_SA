@@ -118,12 +118,11 @@ type Machine struct {
 	RAM        *bus.RAM
 	MMIO       *device.HP8593AMMIO
 
-	// SweepDrive, when true, makes the boot loop fire the sweep interrupts
-	// (IRQ1 step + IRQ6 capture) autonomously while the firmware has a sweep
-	// armed — modelling the analog sweep board that raises those IRQs as its
-	// ramp advances. Off by default so BootToOperating (and the golden screen
+	// SweepDrive, when true, makes the boot loop fire the sweep interrupt
+	// (IRQ6 capture) autonomously while the firmware has a sweep running —
+	// modelling the converter, which raises it for every reading. Off by default so BootToOperating (and the golden screen
 	// test) are unaffected; enabled by BootToOperatingWithSweep. See
-	// driveSweepCycle and docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL".
+	// driveSweepCycle.
 	SweepDrive bool
 	sweepAccum int // cycle accumulator that paces sweep points (see driveSweepCycle)
 	// SweepCyclesPerPoint overrides the sweep-point pacing (default
@@ -132,7 +131,7 @@ type Machine struct {
 	// polledReads counts CPU-polled sweep samples served through the indirect-ADC
 	// video hook (ROM 0x5f88x loops — see New8593A's SetVideoSample closure);
 	// lastPolledReads is driveSweepCycle's previous observation: when the counter
-	// advanced since the last chunk, the polled path owns the sweep and the IRQ1/
+	// advanced since the last chunk, the polled path owns the sweep and the
 	// IRQ6 injection stands down (both paths writing the trace buffer mixes their
 	// units and corrupts the trace).
 	polledReads     int
@@ -275,7 +274,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 
 	// Sweep-sync anchor: serve 0xFFF200 detector reads by the firmware's OWN
 	// trace-buffer store index (capture pointer A5), not a free-running
-	// counter — extra f200 reads (IRQ1 handler, background polls) otherwise
+	// counter — extra f200 reads (background polls) otherwise
 	// walk the counter ~3x faster than the store pointer and the spectrum
 	// slides horizontally. See SweepEngine.PosFunc.
 	mmio.Sweep.PosFunc = func() (int, bool) { return m.traceBufIndex() }
@@ -344,7 +343,7 @@ const (
 	bootIRQPeriod       = 5    // inject an IRQ5 timer tick every N chunks
 	bootIRQServiceCost  = 400  // cycles allowed for the IRQ5 handler to run
 	sweepCyclesPerPoint = 2300 // pace: one sweep point per ~2300 cycles ⇒ ~58 ms / 401-pt sweep
-	sweepStepCost       = 400  // cycles allowed for the IRQ1 sweep-step handler to run
+	sweepStopCost       = 400  // cycles allowed for the IRQ1 sweep-stop handler to run
 	sweepCaptureCost    = 250  // cycles allowed for the IRQ6 capture handler to run
 	// sweepHoldChunks is how many driveSweepCycle chunks the sweep injection keeps
 	// free-running after each sweep-wait poll. It must bridge the gap between the
@@ -421,8 +420,7 @@ func (m *Machine) BootToOperatingFaithful(maxCycles int) {
 
 // BootToOperatingWithSweep boots like BootToOperating but ALSO drives the analog
 // sweep: it enables the SweepEngine detector model (SweepActive) and fires the
-// sweep interrupts (IRQ1 step + IRQ6 capture) whenever the firmware has a sweep
-// armed (see driveSweepCycle). This lets the firmware run real sweep cycles —
+// capture interrupt (IRQ6) whenever the firmware has a sweep running (see driveSweepCycle). This lets the firmware run real sweep cycles —
 // capturing the modelled spectrum into the trace buffer, completing sweeps via its
 // own IRQ handlers, and drawing the trace + advancing the operating loop. Use this
 // (not BootToOperating) when you want a live, sweeping instrument; it is kept
@@ -450,15 +448,6 @@ func (m *Machine) bootLoop(maxCycles int, lb *emutest.LoopBreaker) {
 	}
 }
 
-// driveSweepCycle models the analog sweep board: while the firmware has the
-// trace-capture handler armed (bf34 = 0x40B8 store / 0x410A peak-detect) and the
-// trace buffer isn't full (A5 < bf30), it fires IRQ1 (sweep update/step — advances
-// the ramp and reprograms the f200/f300/f400 sweep DACs) then a burst of IRQ6
-// (sample capture). The firmware's own IRQ handlers raise befa bit13 (sweep-done)
-// when the buffer fills (IRQ6 end-of-sweep 0x40C2) — so the sweep completes, the
-// trace processes and draws, and the operating loop advances, the faithful way
-// (no flag-forcing). Data comes from m.MMIO.Sweep via SweepActive. See
-// docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL".
 // SweepIdle reports whether the firmware is NOT currently sweeping — i.e. the
 // sweep-wait hold has fully decayed (no sweep-wait poll for ~1 frame). CAL DISP and
 // menus that replace the spectrum leave it so.
@@ -475,6 +464,12 @@ func (m *Machine) DriveOneSweepChunk() {
 	}
 }
 
+// driveSweepCycle models the converter during a sweep: while the firmware has a
+// sweep running and a capture handler armed (bf34 = 0x40B8 store / 0x410A
+// peak-detect), it raises IRQ6 for each reading until the buffer is full
+// (A5 >= bf30). The capture handler then sets the sweep-done flag (befa bit 13)
+// itself. The readings come from m.MMIO.Sweep. A sweep taken by a fast converter
+// gets one IRQ1 instead, when its time is up.
 func (m *Machine) driveSweepCycle() {
 	// Faithful trigger: only inject a sweep while the firmware is in its sweep
 	// code. It reads the sweep-status register (0xFFF300) from a sweep-wait region
@@ -496,10 +491,6 @@ func (m *Machine) driveSweepCycle() {
 	if m.sweepHold == 0 {
 		return
 	}
-	bf34 := m.Bus.Read(0xFFBF34, bus.Long)
-	if bf34 != 0x40B8 && bf34 != 0x410A {
-		return
-	}
 	// Polled-sweep ownership: while the firmware's CPU-polled sweep loops are
 	// consuming video samples (the indirect-ADC hook counter is advancing),
 	// stand down — injecting IRQ6 as well would double-write the trace buffer
@@ -508,59 +499,57 @@ func (m *Machine) driveSweepCycle() {
 		m.lastPolledReads = m.polledReads
 		return
 	}
-	// A sweep starts only once the firmware has started it, or armed its trigger.
-	// Points delivered sooner would be lost: it is still setting up, and clears the
-	// first one (ROM 0x89DC).
+	// Deliver points only while the firmware has the sweep running. Between the
+	// segments of a multi-band sweep it stops, retunes and moves the buffer end
+	// (bf30), and it clears the first point of each segment (ROM 0x1724E).
 	m.MMIO.TV.Advance(float64(bootChunkCycles) / cpuClockHz)
-	if m.CPU.Reg(cpu.A5) > traceBufStart {
-		m.MMIO.SweepStarted = false
-	} else if !m.MMIO.SweepStarted || m.tvTriggered() && m.MMIO.TV.Waiting() {
+	if !m.MMIO.SweepRunning() || m.tvTriggered() && m.MMIO.TV.Waiting() {
+		m.sweepAccum = 0
 		return
 	}
 	m.syncSweepTune()
-	// Pace to real sweep time: accumulate elapsed boot-chunk cycles and emit one
-	// sweep point (IRQ1 step + IRQ6 capture) per sweepCyclesPerPoint, so a
-	// 401-point sweep spans ~58 ms rather than completing in a single burst.
+	// The fast converters fill their own memory, so the end of the ramp stops
+	// their sweeps: IRQ1 (ROM 0x2AB8).
+	if m.fastSweep() {
+		m.sweepAccum += bootChunkCycles
+		if float64(m.sweepAccum) >= m.MMIO.Sweep.SweepTime()*cpuClockHz {
+			m.sweepAccum = 0
+			m.CPU.SetIRQ(1)
+			m.CPU.Run(sweepStopCost)
+			m.CPU.SetIRQ(0)
+		}
+		return
+	}
+	bf34 := m.Bus.Read(0xFFBF34, bus.Long)
+	if bf34 != 0x40B8 && bf34 != 0x410A {
+		return
+	}
+	// Pace the points by the sweep time the firmware set, because it times sweeps:
+	// a preset shows ADC-TIME FAIL when one overruns (ROM 0x17484), and the ADC
+	// reference measurements wait only the nominal time. Slow sweeps are capped at
+	// sweepCyclesPerPoint so they finish sooner than on the real instrument.
 	m.sweepAccum += bootChunkCycles
 	bf30 := m.Bus.Read(0xFFBF30, bus.Long)
 	pace := m.SweepCyclesPerPoint
 	if pace <= 0 {
-		pace = sweepCyclesPerPoint
-	}
-	// The firmware waits only the nominal sweep time when it measures the ADC
-	// references, so a slower sweep would leave old points in the average.
-	if m.MMIO.Sweep.MeasuringReference() {
 		pace = int(m.MMIO.Sweep.SweepTime() * cpuClockHz / float64(m.MMIO.Sweep.Points))
-		pace = min(max(pace, sweepStepCost+sweepCaptureCost), sweepCyclesPerPoint)
+		pace = min(max(pace, sweepCaptureCost), sweepCyclesPerPoint)
 	}
-	// IRQ1:IRQ6 ratio — the firmware's capture handler (0x410A) max-peak-detects
-	// BF3C conversions per buffer slot, and its ramp/live-paint x advances per
-	// IRQ1. One ramp step must therefore deliver BF3C conversions (IRQ6s), or
-	// the ramp runs off the graph edge before the buffer fills: at the former
-	// 1:1 ratio the firmware's x counter hit its 400-px limit at slot ~200 and
-	// the live paint/erase pass went silent for the right half of every sweep
-	// (the right-half pile-up; masked pre-2bpp because 26 erase columns then
-	// happened to span the whole 1bpp-mapped graph).
-	spb := int(m.Bus.Read(0xFFBF3C, bus.Word))
-	if spb <= 0 || spb > maxConversionsPerPoint {
-		spb = 1
+	// The peak detector (ROM 0x410A) takes BF3C conversions per point; the plain
+	// capture handler (ROM 0x40B8) stores every one.
+	spb := 1
+	if n := int(m.Bus.Read(0xFFBF3C, bus.Word)); bf34 == 0x410A && n > 0 && n <= maxConversionsPerPoint {
+		spb = n
 	}
+	// The capture handler ends the sweep itself when the buffer is full (ROM
+	// 0x40C2), so IRQ1 is not needed here. It would cut the sweep short.
 	for m.sweepAccum >= pace && m.CPU.Reg(cpu.A5) < bf30 {
 		m.sweepAccum -= pace
-		m.CPU.SetIRQ(1) // sweep step: advance the ramp, reprogram the sweep DACs
-		m.CPU.Run(sweepStepCost)
-		m.CPU.SetIRQ(0)
 		for k := 0; k < spb && m.CPU.Reg(cpu.A5) < bf30; k++ {
-			m.CPU.SetIRQ(6) // capture one conversion (BF3C per slot, max-detected)
+			m.CPU.SetIRQ(6)
 			m.CPU.Run(sweepCaptureCost)
 			m.CPU.SetIRQ(0)
 		}
-	}
-	// Don't let the accumulator run away while the buffer is full (between a
-	// completed sweep and the firmware's re-arm) — that would burst-fire the next
-	// sweep's first points and break the pacing.
-	if m.CPU.Reg(cpu.A5) >= bf30 && m.sweepAccum > sweepCyclesPerPoint {
-		m.sweepAccum = sweepCyclesPerPoint
 	}
 }
 

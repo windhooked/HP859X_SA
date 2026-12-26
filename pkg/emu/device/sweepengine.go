@@ -211,8 +211,8 @@ func (s *SweepEngine) levelToADC(dBm float64) uint16 {
 // PosFunc, when set, provides the AUTHORITATIVE sweep position for DetectADC —
 // the firmware's own trace-buffer store index (derived from the capture pointer
 // A5 by the machine layer). This is the sweep-sync anchor: the former
-// free-running s.pos counter advanced on EVERY 0xFFF200 read, but the IRQ1
-// handler and background polls also read that register, so the counter walked
+// free-running s.pos counter advanced on EVERY 0xFFF200 read, but
+// background polls also read that register, so the counter walked
 // ~3x faster than the store pointer and the whole spectrum slid horizontally
 // at a rate proportional to the cycle rate (the "trace drifts" symptom).
 // With PosFunc the served sample always matches the buffer slot the IRQ6
@@ -357,12 +357,6 @@ const (
 	adcGround = 0x010
 	adcRef    = 0xFC0
 )
-
-// MeasuringReference reports whether the converter input is a reference voltage
-// instead of the video signal.
-func (s *SweepEngine) MeasuringReference() bool {
-	return s.adcInput&(adcInputMid|adcInputRef) != 0
-}
 
 // ConvertADC returns the main converter's 12-bit reading.
 func (s *SweepEngine) ConvertADC() uint16 {

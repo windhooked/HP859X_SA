@@ -5,16 +5,15 @@ import (
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
+	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 )
 
 // TestBootToOperatingWithSweep verifies the analog-sweep-driven boot. With the
-// sweep interrupts driven (IRQ1 step + IRQ6 capture), the firmware runs real sweep
+// capture interrupt (IRQ6) driven, the firmware runs real sweep
 // cycles: it captures the modelled spectrum into the trace buffer, completes a
 // sweep the faithful way (its own IRQ6 end-of-sweep handler sets befa bit13), and
 // draws the trace. This is distinct from the plain BootToOperating, which never
 // fires the sweep IRQs so the buffer stays empty and no trace draws.
-//
-// See docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL".
 func TestBootToOperatingWithSweep(t *testing.T) {
 	if testing.Short() {
 		t.Skip("250M-cycle sweep boot is slow; skipped under -short")
@@ -81,5 +80,38 @@ func TestBootWithHPIBOption(t *testing.T) {
 	// screen (Lines=0) stuck in the f148 handshake. >10k vectors confirms the UI.
 	if lines := m.MMIO.Display.Chip.Lines; lines < 10000 {
 		t.Errorf("only %d vectors drawn with HP-IB installed — boot regressed (handshake hang?)", lines)
+	}
+}
+
+// TestPresetSweepsBeatTheirTimeout presets the instrument. A preset takes sweeps
+// with a timeout, and the firmware shows ADC-TIME FAIL when one overruns. It
+// sweeps the full span in segments, each ending at its own point in the buffer.
+func TestPresetSweepsBeatTheirTimeout(t *testing.T) {
+	b := newBench(t, nil)
+	const (
+		timedOut  = 0x17484 // about to show ADC-TIME FAIL
+		ended     = 0x1748A
+		fastSweep = 0xFFA9A0 // negative unless the fast converter takes the sweep
+		bufferEnd = 0xFFBF30
+	)
+	var sweeps, fails, short int
+	b.Bus.OnRead = func(addr uint32, _ bus.Size, _ uint32) {
+		switch addr {
+		case timedOut:
+			fails++
+		case ended:
+			if int16(b.Bus.Read(fastSweep, bus.Word)) >= 0 {
+				return
+			}
+			sweeps++
+			if b.CPU.Reg(cpu.A5) < b.Bus.Read(bufferEnd, bus.Long) {
+				short++
+			}
+		}
+	}
+	b.send("IP;")
+	b.Bus.OnRead = nil
+	if sweeps == 0 || fails > 0 || short > 0 {
+		t.Errorf("%d sweeps: %d timed out, %d ended early", sweeps, fails, short)
 	}
 }

@@ -216,7 +216,12 @@ func TestTVTriggerCard(t *testing.T) {
 			continue
 		}
 		c.Advance(1e-3)
-		arm(tc.control, tc.line)
+		for _, mode := range []uint16{0x1000, 0x5000, 0x7000} { // as before each sweep
+			write(0xFFFB, mode|tc.line)
+			if !c.Waiting() {
+				t.Errorf("%s: mode %#x does not hold off the sweep", tc.name, mode)
+			}
+		}
 		near(t, tc.name+": period", wait()+1e-3, tc.period, 30e-6)
 	}
 	write(0xFFFB, 0xA000)
@@ -363,7 +368,7 @@ func TestConverterReferences(t *testing.T) {
 		main, fast uint16
 	}{{0x4182, adcGround, 0}, {0x4083, adcRef, 0x3FF}, {0x4382, (adcGround + adcRef) / 2, 0}} {
 		m.Write(0x200, bus.Word, c.input)
-		if got := uint16(m.Read(0x200, bus.Word)); got != c.main || !s.MeasuringReference() {
+		if got := uint16(m.Read(0x200, bus.Word)); got != c.main {
 			t.Errorf("input %#x reads %#x, want %#x", c.input, got, c.main)
 		}
 		if got := s.FastVideo(0, 0); got != c.fast {
@@ -372,7 +377,7 @@ func TestConverterReferences(t *testing.T) {
 	}
 	m.Write(0x200, bus.Word, 0xD082)
 	s.PosFunc = func() (int, bool) { return 200, true }
-	if got := uint16(m.Read(0x200, bus.Word)); got != adcRef || s.MeasuringReference() {
+	if got := uint16(m.Read(0x200, bus.Word)); got != adcRef {
 		t.Errorf("full-scale video reads %#x, want %#x", got, adcRef)
 	}
 	if got := s.FastVideo(0, 0); got < 0x3FC {
@@ -380,19 +385,15 @@ func TestConverterReferences(t *testing.T) {
 	}
 }
 
-func TestSweepStarted(t *testing.T) {
+func TestSweepRunning(t *testing.T) {
 	m := NewHP8593AMMIO()
-	m.Write(0x300, bus.Word, 0x4)
-	if m.SweepStarted {
-		t.Error("started without the start bit")
-	}
-	m.Write(0x300, bus.Word, 0x8)
-	if !m.SweepStarted {
-		t.Error("not started by the start bit")
-	}
-	m.SweepStarted = false
-	m.Write(0x300, bus.Word, 0x8)
-	if m.SweepStarted {
-		t.Error("started again without a new edge")
+	for _, c := range []struct {
+		v    uint32
+		want bool
+	}{{0x4, false}, {0x8, true}, {0xE, true}, {0x4, false}} {
+		m.Write(0x300, bus.Word, c.v)
+		if got := m.SweepRunning(); got != c.want {
+			t.Errorf("control %#x: running = %v, want %v", c.v, got, c.want)
+		}
 	}
 }

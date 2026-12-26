@@ -41,6 +41,7 @@ const (
 const (
 	tvModeMask  = 0xF000
 	tvModeOff   = 0xA000
+	tvModeArmed = 0x7000 // the firmware writes 0x1000, 0x5000, then this for each sweep
 	tvFieldMask = 0x0C00
 	tvFieldEven = 0x0400
 	tvFieldOdd  = 0x0800
@@ -76,7 +77,7 @@ func (c *TVTriggerCard) writeData(v uint16) {
 	}
 	c.regs[i] = v
 	if i == tvLine {
-		arm := v&tvModeMask != tvModeOff
+		arm := v&tvModeMask == tvModeArmed
 		if arm && !c.armed {
 			c.elapsed = 0
 		}
@@ -106,9 +107,14 @@ func (c *TVTriggerCard) Advance(dt float64) {
 	}
 }
 
-// Waiting reports whether the card is armed and holding off the sweep.
+// Waiting reports whether the card is on and holding off the sweep.
 func (c *TVTriggerCard) Waiting() bool {
-	return c.armed && !c.passedLine()
+	return c.on() && !(c.armed && c.passedLine())
+}
+
+func (c *TVTriggerCard) on() bool {
+	mode := c.regs[tvLine] & tvModeMask
+	return mode != 0 && mode != tvModeOff
 }
 
 // passedLine reports whether the selected line has begun since arming.

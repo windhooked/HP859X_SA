@@ -65,7 +65,7 @@ Autovectored IRQs; handler addresses are ROM longwords at offsets `0x60–0x7C`.
 
 | Level | Vector → handler | Role | Notes |
 |---|---|---|---|
-| IRQ1 | `0x002AB8` | sweep update | writes f200/f300/f400; loads sample via `jsr` to RAM 0xCA |
+| IRQ1 | `0x002AB8` | sweep stopped | sets `befa` bit 13, writes "stop" to f300, resets f200/f70a; ends fast-converter sweeps (§6.5) |
 | IRQ2 | `0x003A94` | rte-only (noop) | |
 | IRQ3 | `0x002B1E` | front-panel | key/RPG event; sets RAM `bc67.0` / `bd77.0` |
 | IRQ4 | `0x002642` | HP-IB | TMS9914A service |
@@ -303,11 +303,16 @@ Defaults: span **0..2.9 GHz**, **401 points**, ref **0 dBm**, **1 MHz RBW**, CAL
   baseline. The model's true −90 dBm floor is unchanged; grass is a display layer.
 - **`SetSignals([]Signal)`** — signal boundary/limit guard: drops tones outside the span
   `[StartHz,StopHz]`, clamps amplitudes to `[RefLevel−80, RefLevel]`; returns dropped count.
-All **MODELED**. The firmware now draws the trace for real via the **two-IRQ sweep model**
-(`Machine.BootToOperatingWithSweep` / `driveSweepCycle`): fires IRQ1 (sweep step) + IRQ6 (capture)
-while a sweep is armed (`bf34∈{0x40B8,0x410A}`, `A5<bf30`), paced ~2300 cycles/point ≈ 58 ms/sweep.
-The firmware's own IRQ6 end-of-sweep handler raises `befa` bit13 — no flag-forcing. See
-docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL" + memory `sweep-trace-path`.
+All **MODELED**. `Machine.BootToOperatingWithSweep` / `driveSweepCycle` raise IRQ6 (capture) while
+the firmware has a sweep running (`0xFFF300` bit 3 set, `bf34` = `0x40B8` or `0x410A`) and the
+buffer is not full (`A5<bf30`). The IRQ6 handler ends the sweep itself: it sets `befa` bit 13 and
+writes "stop" to `0xFFF300`. A span that crosses bands is swept in segments; the firmware moves
+`bf30` to the end of each one. Points are paced by the sweep time in `b0a2`, but slow sweeps are
+capped at 2300 cycles per point (about 58 ms in all) and so finish sooner than on the real unit.
+
+IRQ1 (`0x2AB8`) also ends a running sweep. The model raises it once, at the end of the sweep time,
+for sweeps taken by a fast converter (`a9a0` >= 0): those fill the converter's own memory and get no
+IRQ6. That it marks the end of the ramp is inferred from the firmware.
 
 ### 6.6 SystemID — strap constants (`systemid.go`)
 Four `uint16` constants read at `0x73C/73E/77C/77E` (§5.6). MODELED for IDNUM=8593. The I/O-board
@@ -326,7 +331,7 @@ firmware writes for each command; the hardware itself has not been measured.
 | Memory card (003) | `0x75A` / `0x758` | `Card`, `memcard.go` | 2 = address low, 3 = address high, 4 = read, 5 = write (both advance the address), 8 = status in the high byte (bit 0 ready, 1 write-protected, 2 present). Insert one with `Card.Insert(NewMemoryCard(size))`. |
 | Tracking generator (010) | `0x766` / `0x764` | `TG`, `trackinggen.go` | 0 = level (bits 12–14: 8 dB attenuator steps, bits 0–11: DAC, 267.6 counts/dB), 5 = control (bit 7 output on), 6 = status (non-zero shows `TG UNLVL`). Set `TG.Through` to connect it to the input. |
 | Fast ADC (101) | `0x750` / `0x752` | `FastADC`, `fastadc.go` | 8-bit, 16K sample ring. Sample period = (256 − code) × 50 ns. |
-| TV trigger (102) | `0x756` *low* / `0x754` | `TV`, `tvtrigger.go` | Bit 0 = control (standard, field, sync polarity), bit 2 = line and arming; `0xA000` turns it off. Give it a signal with `TV.Signal`; without one an armed sweep never starts. |
+| TV trigger (102) | `0x756` *low* / `0x754` | `TV`, `tvtrigger.go` | Bit 0 = control (standard, field, sync polarity), bit 2 = line and mode: `0x1000`, `0x5000`, `0x7000` re-arm it for each sweep and `0xA000` turns it off. Give it a signal with `TV.Signal`; without one an armed sweep never starts. |
 | Quasi-peak (103) | `0x762` *low* / `0x760` | `QP`, `quasipeak.go` | Bit 0 = control (`0x0D` in the low byte puts it in circuit), bit 2 = CISPR band and ×10 gain. |
 | Time gate (105) | `0x76E` *low* / `0x76C` | `Gate`, `gatecard.go` | Bit 0 = control (bypass, level/edge, polarity), bit 1 = delay in µs, bit 2 = length in µs. Set the trigger input with `Gate.Input`. |
 | Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. |
@@ -420,8 +425,8 @@ effect on the picture). Any un-allowlisted control register **panics**.
 
 | Area | Status | Note |
 |---|---|---|
-| Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` drives the two-IRQ sweep cycle (IRQ1 step + IRQ6 capture) → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
-| ADC +2VREF cal / ADC-TIME | GAP | ADC-TIME FAIL is the auto-cal verdict (`0x94e4==0xd2d2`, written only by the auto-cal sweep 0x5F046 which doesn't run at boot) — NOT NVRAM-restorable; coupled to the measurement flow. Cosmetic. |
+| Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` raises IRQ6 for each reading → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
+| ADC-TIME / ADC-GND / ADC-2V FAIL | **MODELED** | Preset measures ground and +2 V with timed sweeps (`0x4E602`–`0x4E730`). ADC-TIME FAIL means a sweep overran its timeout (`0x17484`); GND must read `0x005`–`0x08C` and +2 V `0xBA4`–`0xFDF`. |
 | A25 Counterlock freq | GAP | `a7IOBus` non-status registers are latches only → FREQ-related status approximate. |
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
 | HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |

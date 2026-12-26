@@ -20,7 +20,7 @@ detail (parameters, callers, observed behaviour, gates).
 |--------|---------|-------------------------------------------------------|
 | Reset SP | `0x00FF948A` | Initial stack pointer |
 | Reset PC | `0x00001B34` | Reset entry — `movea.l 0.w, A7; bra 0x3998` |
-| IRQ1   | `0x002AB8` | Sweep update — writes f200/f300/f400 |
+| IRQ1   | `0x002AB8` | Sweep stopped — sets befa bit 13, writes f200/f300/f400 |
 | IRQ2   | `0x003A94` | Noop (rte only) |
 | IRQ3   | `0x002B1E` | Front-panel key event — `bset #0, $bc67.w` (key-available flag) |
 | IRQ4   | `0x002642` | HP-IB (TMS9914A) — dispatches to fcn.1D58 path |

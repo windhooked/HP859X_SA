@@ -21,6 +21,8 @@ them and how modelable they are.
   (which A-assemblies are installed), *not* oven/reference. The honest model
   (per docs/rom_analysis.md) is `0xFFF618` as a serial board-ID/option register
   returning the correct config word.
+- **Corrected 2026-12-26:** ADC-TIME FAIL is a preset sweep that overran its timeout;
+  see POST_SELFTEST.md. All three now pass in the emulator.
 - **ADC-TIME / ADC-GND / ADC-2V FAIL** are **actively-evaluated cal results**,
   sensitive to **sweep timing** (rom_analysis.md): `ADC-TIME` clears when the
   sweep is driven (IRQ1 step + IRQ6 sample with detector data on `0xFFF200`);

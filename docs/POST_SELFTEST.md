@@ -298,7 +298,24 @@ oven timer/state, REF UNLOCK the A9 ref-lock. The hard RE (architecture, code
 map, both systems) is done; what remains is genuinely analog-subsystem modelling.
 Verified tools: cmd/anndesc, cmd/anncodemap, cmd/annbits.
 
-### CRACKED (2026-06-01): ADC-TIME FAIL = ADC-cal-validity verdict; the cal sweep never runs at boot
+### ADC-TIME FAIL is a sweep timeout (2026-12-26)
+
+The preset takes timed sweeps (`0x17346`, called from `0x4E602`–`0x4E730`) while it
+measures ground and +2 V. It starts a countdown (`0x2BEA`) and waits for the
+sweep-done flag (`befa` bit 13). If the countdown ends first (`befb` bit 7), ROM
+`0x17484` shows annunciator `0x18`, ADC-TIME FAIL. The service guide says the same:
+the time between readings is over the test limit. ADC-GND FAIL is `0x19` and ADC-2V
+FAIL is `0x1A`, both shown by the same preset code.
+
+The emulator failed this test after `IP;` because it raised IRQ1 for every point.
+That handler ends the sweep, so each band segment ended after a few points and the
+last one started with a full buffer and never finished.
+Test: `TestPresetSweepsBeatTheirTimeout`.
+
+### SUPERSEDED: ADC-TIME FAIL = ADC-cal-validity verdict; the cal sweep never runs at boot
+
+The section below describes a different check, the `0x94E4` signature of the
+automatic ADC calibration. It does not control this annunciator.
 
 Chased ADC-TIME (code 0x28) to its actual source: the **ADC self-calibration
 validity check**, NOT a conversion-timing measurement. The chain, fully RE'd

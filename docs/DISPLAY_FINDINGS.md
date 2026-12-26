@@ -28,8 +28,8 @@ chip's pixel rules. They went when `draw.go` was rewritten to those rules:
 One fault was not in the display. The trace rose from the bottom of the screen at
 the left edge because the emulated sweep started before the firmware asked for it,
 and the firmware clears the first point while it sets a sweep up. `driveSweepCycle`
-now waits for the start bit in `0xFFF300`. With that, `ADC-TIME FAIL` no longer
-appears after boot, but an instrument preset (`IP;`) still brings it up.
+now runs a sweep only while the run bit (3) in `0xFFF300` is set. `ADC-TIME FAIL`
+was also a sweep fault, not a display one: see [POST_SELFTEST.md](POST_SELFTEST.md).
 
 ## Established
 

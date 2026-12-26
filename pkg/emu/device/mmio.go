@@ -213,10 +213,7 @@ type HP8593AMMIO struct {
 	// 0x77E. Change it before the CPU starts.
 	SystemID [4]uint16
 
-	// SweepStarted is set when the firmware starts a sweep or arms its trigger.
-	// The sweep driver clears it.
-	SweepStarted bool
-	sweepControl uint16
+	sweepControl uint16 // last word written to 0x300
 
 	// HPIB models the TMS9914A IEEE-488 controller at MMIO offset
 	// 0x600..0x61F. The firmware initialises it during boot then leaves
@@ -426,8 +423,12 @@ func (m *HP8593AMMIO) ResetSweep() {
 	}
 }
 
-// sweepStartBit starts a sweep, or arms its trigger, when it goes high in 0x300.
-const sweepStartBit = 0x08
+// sweepRunBit is set in 0x300 by every start mode and cleared to stop.
+const sweepRunBit = 0x08
+
+// SweepRunning reports whether the firmware has a sweep started, or its trigger
+// armed.
+func (m *HP8593AMMIO) SweepRunning() bool { return m.sweepControl&sweepRunBit != 0 }
 
 // writeAnalogControl passes a word write to the sweep model and option cards.
 func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
@@ -435,9 +436,6 @@ func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
 	case 0x200:
 		m.Sweep.adcInput = v
 	case 0x300:
-		if v&sweepStartBit != 0 && m.sweepControl&sweepStartBit == 0 {
-			m.SweepStarted = true
-		}
 		m.sweepControl = v
 	case 0x740:
 		m.NBW.write(v)
