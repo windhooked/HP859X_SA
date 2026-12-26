@@ -460,13 +460,8 @@ func (m *Machine) bootLoop(maxCycles int, lb *emutest.LoopBreaker) {
 // (no flag-forcing). Data comes from m.MMIO.Sweep via SweepActive. See
 // docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL".
 // SweepIdle reports whether the firmware is NOT currently sweeping — i.e. the
-// sweep-wait hold has fully decayed (no sweep-wait poll for ~1 frame). It is the
-// firmware-display-mode signal the GUI uses to pick its render source: while
-// sweeping (idle=false) render the flicker-free STABLE snapshot so the
-// periodically-repainted graticule grid stays on screen; while idle (idle=true —
-// CAL DISP, menus, the firmware not driving the spectrum) render the LIVE buffer
-// so those non-sweep screens refresh. (The sweep gate keeps the live buffer
-// stable in those modes, since it no longer injects phantom sweeps there.)
+// sweep-wait hold has fully decayed (no sweep-wait poll for ~1 frame). CAL DISP and
+// menus that replace the spectrum leave it so.
 func (m *Machine) SweepIdle() bool { return m.sweepHold == 0 }
 
 // DriveOneSweepChunk fires the sweep IRQs for one boot-chunk's worth of cycles.
@@ -513,11 +508,13 @@ func (m *Machine) driveSweepCycle() {
 		m.lastPolledReads = m.polledReads
 		return
 	}
-	// A triggered sweep starts only when the firmware has armed the trigger.
+	// A sweep starts only once the firmware has started it, or armed its trigger.
+	// Points delivered sooner would be lost: it is still setting up, and clears the
+	// first one (ROM 0x89DC).
 	m.MMIO.TV.Advance(float64(bootChunkCycles) / cpuClockHz)
 	if m.CPU.Reg(cpu.A5) > traceBufStart {
 		m.MMIO.SweepStarted = false
-	} else if m.tvTriggered() && (!m.MMIO.SweepStarted || m.MMIO.TV.Waiting()) {
+	} else if !m.MMIO.SweepStarted || m.tvTriggered() && m.MMIO.TV.Waiting() {
 		return
 	}
 	m.syncSweepTune()

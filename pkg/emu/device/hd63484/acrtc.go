@@ -2,17 +2,10 @@ package hd63484
 
 import "math/bits"
 
-// acrtc is the faithful HD63484 core being rebuilt per docs/HD63484_REBUILD_PROMPT.md:
-// a single FLAT, word-addressed frame buffer with logical→physical address
-// translation (ORG/MWR/bit-depth) and RWP-addressed area ops — a direct port of
-// MAME src/devices/video/hd63484.cpp (calc_offset, command_clr_exec,
-// draw_graphics_line). It replaces the old vram/bgVram split + the orgRow=256 /
-// displayScanStart / +209 coordinate hacks: every operation (pen draw, SCLR/CLR,
-// raster fill, display scanout) indexes THIS one buffer, so alignment falls out of
-// honoring the firmware's real ORG/SAR/MWR instead of being patched.
-//
-// Phase 1 (this file): the buffer + addressing + area ops, unit-tested in isolation
-// (acrtc_test.go) before the decoder/scanout are migrated onto it in later phases.
+// acrtc is the frame buffer with its address arithmetic: one flat, word-addressed
+// memory, logical→physical translation (ORG, MWR, bits per pixel) and the block
+// clear at the read/write pointer. It follows MAME's hd63484_device (calc_offset,
+// command_clr_exec).
 
 // acrtcRAMWords is the installed video RAM in 16-bit words. The A16 board has
 // U305/U306 = 2 × 256-Kbit SRAM = 64 KB = 0x8000 words (HARDWARE.md). Must be a
@@ -49,10 +42,6 @@ type acrtc struct {
 	ccr  uint16 // control reg; GBM (graphic bit mode) in bits 8-10 selects bpp
 	mask uint16 // WPR 0x04 write-mask: which bits a logical op may change
 
-	// drawOffset is added to every setDot word address — an experiment hook to
-	// redirect specific draws (e.g. APLL polylines) into another memory region.
-	drawOffset uint32
-
 	// writeHist buckets every writeword by 0x200-word (1 KB) page — a histogram of
 	// which controller memory regions the firmware actually populates.
 	writeHist [acrtcRAMWords >> 9]int
@@ -63,53 +52,6 @@ type acrtc struct {
 	// a glyph/trace doesn't re-colour the neighbouring pixels.
 	curCmd uint8
 	cmdTag [acrtcRAMPixels]uint8
-
-	// stable / stableTag are a snapshot of ram / cmdTag taken at each frame
-	// boundary (snapshot()), so the scanout shows a COMPLETE, flicker-free frame
-	// regardless of where execution pauses mid-repaint. Under clean-clear the live
-	// buffer is momentarily blank between a graph clear and the redraw; the snapshot
-	// is the last fully-painted frame. haveStable gates it (false until the first
-	// frame boundary, so direct-draw unit tests read the live buffer).
-	stable     [acrtcRAMWords]uint16
-	stableTag  [acrtcRAMPixels]uint8
-	haveStable bool
-
-	// renderLive makes scanWord/scanTagBit bypass the stable snapshot and read the
-	// LIVE buffer. The snapshot only updates on a graticule-grid redraw (the
-	// flicker-free operating display); modes that don't draw the grid — CAL DISP,
-	// command echo, menus — would freeze on the last snapshot. Interactive callers
-	// (the GUI) set this so EVERY mode refreshes; tests/golden leave it off for a
-	// deterministic complete-frame render. (Trade-off: the operating graticule may
-	// briefly blank under clean-clear.)
-	renderLive bool
-}
-
-// snapshot captures the current frame buffer (+ per-pixel command tags) as the
-// stable, flicker-free image the scanout renders. Called at each frame boundary.
-func (a *acrtc) snapshot() {
-	a.stable = a.ram
-	a.stableTag = a.cmdTag
-	a.haveStable = true
-}
-
-// scanWord returns the rendered word at off — from the stable snapshot if one
-// exists, else live ram.
-func (a *acrtc) scanWord(off uint32) uint16 {
-	off &= acrtcRAMMask
-	if a.haveStable && !a.renderLive {
-		return a.stable[off]
-	}
-	return a.ram[off]
-}
-
-// scanTagBit returns the command tag of pixel `bit` (0..15) in word off — from
-// the stable snapshot if one exists, else live.
-func (a *acrtc) scanTagBit(off uint32, bit int) uint8 {
-	idx := (off&acrtcRAMMask)<<4 | uint32(bit&15)
-	if a.haveStable && !a.renderLive {
-		return a.stableTag[idx]
-	}
-	return a.cmdTag[idx]
 }
 
 // Command-class tags (cmdTag values).
@@ -122,12 +64,12 @@ const (
 	tagLine         // ALINE / RLINE
 	tagDot          // DOT
 	tagGlyph        // WPTN glyph
-	tagRaster       // raster pattern fill (0x4400)
+	tagRaster       // unused: RD was once taken for a raster fill
 	tagOther
 )
 
 // getBpp returns bits-per-logical-pixel from the GBM field (CCR bits 8-10):
-// 000→1, 001→2, 010→4, 011→8, 100→16. The 8593 runs 1bpp (GBM=000).
+// 000→1, 001→2, 010→4, 011→8, 100→16. The 8593 runs at 2 (CCR=0x0180).
 func (a *acrtc) getBpp() int {
 	gbm := (a.ccr >> 8) & 0x07
 	return 1 << gbm
@@ -217,7 +159,6 @@ func (a *acrtc) getDot(x, y int16) uint16 {
 func (a *acrtc) setDot(x, y int16, color uint16) {
 	bpp := a.getBpp()
 	off, bitPos := a.calcOffset(x, y)
-	off += a.drawOffset // experiment hook: redirect draws to another region
 	pmask := uint16((1<<bpp)-1) << bitPos
 	w := a.readword(off)
 	w = (w &^ pmask) | ((color << bitPos) & pmask)

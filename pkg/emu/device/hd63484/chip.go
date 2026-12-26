@@ -1,322 +1,104 @@
 package hd63484
 
 import (
-	"image"
 	"image/color"
 	"os"
 )
 
-// Display geometry. The HD63484's PAINT/VRAM area (per the firmware's
-// 0x003F=63 / 0x00FF=255 parameter words) covers a 1024×512 bit region.
-//
-// The DISPLAYED raster — the window of VRAM the ACRTC scans to the CRT — is
-// 512×256, set by the boot display-init table at ROM 0xA95E: MWR1=0x40 (64
-// words/line) and VWW=0x0100 (256 displayed lines), with ZFR=0 (×1 zoom, no
-// magnification) and a single base layer (DCR=0xC000). Empirically the firmware
-// draws the graticule as a 400×200 box near (0,0) plus an off-screen back frame
-// at Y[240..440]; with only 256 displayed lines that back frame is below the
-// visible area, which is why it must NOT be rendered. See
-// docs/CRT_GEOMETRY_DIAGNOSIS.md.
-//
-// VisibleWidth/VisibleHeight are that displayed raster (sampled from VRAM).
-// DisplayWidth/DisplayHeight are the OUTPUT framebuffer: the analog CRT stretches
-// the 512×256 raster onto a 4:3 tube, so displayed pixels are ~1.5× taller than
-// wide. We bake that into a 512×384 (4:3) output by upscaling the 256 visible
-// lines ×1.5 vertically (horizontal is 1:1).
+// Display geometry. The boot table at ROM 0xA95E programs MWR1=64 words per line
+// and SP1=256 lines; at 2 bits per pixel (CCR=0x0180) that is a 512×256 raster.
+// The analog CRT shows it on a 4:3 tube, so RenderFrame stretches it to 512×384.
 const (
 	VisibleWidth  = 512
 	VisibleHeight = 256
-
-	// DisplayWidth is wider than VisibleWidth to account for the CRT overscan
-	// region. HWR (AR 0x92 = 0x043F) gives H-active = (0x3F+1)*8 = 512px and
-	// H-blank = 0x04*8 = 32px. The display scans from VRAM col 0 (orgCol=48 puts
-	// the box left edge at col 48, left-margin labels at col 8+, and the M of
-	// SPECTRUM/ANALYZER at col 512–527 which the wider image captures). The CRT
-	// physically illuminates H-active + H-blank columns; our framebuffer matches.
-	DisplayWidth  = 512 + 32 // = 544: HWR H-active + H-blank
+	DisplayWidth  = 512
 	DisplayHeight = 384
 
-	// PaintRowPixels / PaintHeight describe the chip's logical 1bpp paint
-	// area. 1024 pixels per row × 512 rows = 524,288 bits = 65,536 bytes —
-	// exactly the chip's 64 KB external VRAM (U305/U306 = 2× 256-Kbit SRAM
-	// per CLIP 5963-2591). Bit packing matches the firmware's raster
-	// bursts: each 16-bit word covers 16 horizontal pixels stored little-
-	// endian within the word, and within each byte bit 0 is the LEFTMOST
-	// pixel of its 8-pixel run.
+	// PaintRowPixels and PaintHeight lay the whole 64 KB video RAM (U305/U306, two
+	// 256-Kbit SRAMs per CLIP 5963-2591) out at 1 bit per pixel and 64 words per
+	// line, for the memory-map diagnostics in debug.go.
 	PaintRowPixels = 1024
 	PaintHeight    = 512
-	PaintRowBytes  = PaintRowPixels / 8 // 128 — bytes per scanline
+	PaintRowBytes  = PaintRowPixels / 8
 
-	// VRAMSize is the external video RAM size (64 KB).
-	VRAMSize = PaintRowBytes * PaintHeight // 65,536
-
-	// PatternRAMWords is the chip's internal pattern RAM (16 patterns × 16
-	// lines = 256 words). Used by the WPTN/RPTN commands and by area/fill
-	// operations that tile a pattern.
-	PatternRAMWords = 256
+	// PatternRAMWords is the pattern RAM: 16 rows of 16 bits.
+	PatternRAMWords = 16
 )
 
-// fgColor and bgPaintColor define the two intensities the chip renders at.
-// The real ACRTC drives the CRT beam with continuous brightness control via
-// a colour-attribute register, but the 8593 uses a 1-bit monochrome amber
-// CRT, so we collapse to a single "lit" colour (fgColor).
-var (
-	fgColor = color.RGBA{R: 0xFF, G: 0xB0, B: 0x00, A: 0xFF}
+// fgColor is the single "lit" colour of the monochrome CRT.
+var fgColor = color.RGBA{R: 0xFF, G: 0xB0, B: 0x00, A: 0xFF}
 
-	// gridDimColor is the faint recessive amber RenderCore uses for its dotted
-	// rendering of the +0x4000 grid page — dim enough to read as the real CRT's
-	// faint dotted grid, not hard bright stripes.
-	gridDimColor = color.RGBA{R: 0x3A, G: 0x28, B: 0x00, A: 0xFF}
-)
-
-// Status-byte bit layout (read from address+1 / offset 0x5FD in the 8593 MMIO).
+// Status register bits (User's Manual §5.4), read at 0xFFF5FD.
 const (
-	StatusCED = 1 << 7 // command-execution-done
-	StatusLPD = 1 << 6 // light-pen detect
-	StatusARD = 1 << 5 // area-ready
-	StatusCER = 1 << 4 // command error
-	StatusARR = 1 << 3 // address-read ready
-	StatusWFR = 1 << 2 // write-FIFO ready (room for more)
-	StatusRFR = 1 << 1 // read-FIFO ready (data available)
-	StatusWFE = 1 << 0 // write-FIFO empty
+	StatusCER = 1 << 7 // command error
+	StatusARD = 1 << 6 // area detect
+	StatusCED = 1 << 5 // command end
+	StatusLPD = 1 << 4 // light pen detect
+	StatusRFF = 1 << 3 // read FIFO full
+	StatusRFR = 1 << 2 // read FIFO ready: a word is waiting
+	StatusWFR = 1 << 1 // write FIFO ready: room for a word
+	StatusWFE = 1 << 0 // write FIFO empty
 )
 
-// DefaultStatus is the static value our model returns from the status
-// register: command-execution-done, area-ready, write-FIFO ready, and
-// write-FIFO empty all asserted. That covers every polling pattern the
-// firmware uses (bit 5 polled at PC 0xD700, bit 1 at 0xD6C4, bit 2 at
-// 0xD70E in the Rev L firmware).
-const DefaultStatus = StatusCED | StatusARD | StatusWFR | StatusWFE
+// readFIFOWords is the depth of the read FIFO.
+const readFIFOWords = 8
 
-// Chip models the HD63484 ACRTC. The chip's external video RAM is the
-// single source of truth — every drawing command (lines, dots, rectangles,
-// glyph blits, raster bursts) writes 1bpp pixels into vram, and RenderFrame
-// materialises an RGBA image from vram on demand. This matches the real
-// hardware's architecture (the CRT scans VRAM continuously to generate
-// video) and means commands that erase regions — SCLR, CLR, glyph BG fill —
-// naturally undo prior drawing without any per-surface tricks.
+// Chip models the HD63484 ACRTC. All drawing goes to one word-addressed frame
+// buffer (core), and rendering is a pure read of it, so an image always shows
+// exactly what the firmware has drawn.
 type Chip struct {
-	// Address register (the last value written to the CMD/AR port, 0xFFF5FC).
-	// In the HD63484 Address-Register protocol it selects which control register
-	// the data port (0xFFF5FE) writes to: AR==0 → command-FIFO (drawing
-	// commands, dispatched by the parser below); AR addressing a control register
-	// → that register's value (auto-incrementing AR by 2 per word). We decode the
-	// display-address registers (AR 0xC8..0xCF) so the display-start can be
-	// modelled; other control regs still flow to the parser (harmless — they only
-	// appear during init).
+	// addrReg is the address register, the last value written to 0xFFF5FC. Zero
+	// selects the command FIFO; anything else selects a control register, and the
+	// address advances by two per word.
 	addrReg uint16
 
-	// orgCol / orgRow store the drawing-coordinate origin as set by the ORG command
-	// (opcode 0x0400, params XW and XD). Every firmware drawing coordinate is
-	// relative to this origin:
-	//   VRAM_col = orgCol + fwX
-	//   VRAM_row = orgRow - fwY  (Y-up→Y-down flip)
-	// Initialised to defaultOrgCol/defaultOrgRow; updated by the ORG handler.
-	orgCol int
-	orgRow int
+	omr uint16    // Operation Mode Register, AR 0x04
+	dcr uint16    // Display Control Register, AR 0x06
+	sp  [3]uint16 // split screen heights SP0/SP1/SP2, AR 0x8C/0x8A/0x8E
 
-	// Display-address registers (the AR-protocol "base screen" set programmed by
-	// the firmware's display-init at ROM 0xA95E). RAR1 (AR 0xC8) is the base
-	// raster/read start address; MWR1 (AR 0xCA) the memory width (words/line);
-	// SAR1 (AR 0xCC:0xCE) the base start address. RenderFrame scans VRAM from
-	// displayStartRow() so that if the firmware ever PAGE-FLIPS (re-points RAR1 at
-	// the back-buffer) the displayed buffer follows. In the boot we render these
-	// are static (RAR1=0 → row 0 → the front buffer), so the render is unchanged.
-	dispRAR   uint16 // AR 0xC8 — base raster/read address (display start)
-	dispMWR   uint16 // AR 0xCA — base memory width (words per raster line)
-	dispSARHi uint16 // AR 0xCC — base start address, high word
-	dispSARLo uint16 // AR 0xCE — base start address, low word
-
-	// HD63484 control-register file (ported from MAME video_registers_w). The
-	// display is split into up to four vertical layers, each scanned from its own
-	// Start Address Register sar[layer] (20-bit word address) at mwr[layer] words
-	// per line — draw_graphics_line: srcWord = sar[layer] + line*mwr[layer]. The
-	// firmware PAGE-FLIPS / switches modes by re-pointing SAR; that is the
-	// mechanism the cal-data display (CAL DISP;) uses to replace the spectrum
-	// screen. omr/dcr are the operation-mode and display-control registers; sp[]
-	// are the split-screen heights.
-	sar [4]uint32 // Start Address Registers (banks via AR 0xC4/0xCC/0xD4/0xDC + 0xC6/.../0xDE)
-	mwr [4]uint16 // Memory Width Registers (pitch, words/line) — AR 0xC2/0xCA/0xD2/0xDA
-	omr uint16    // Operation Mode Register — AR 0x04
-	dcr uint16    // Display Control Register — AR 0x06
-	sp  [3]uint16 // Split-screen widths SP0/SP1/SP2 — AR 0x8C/0x8A/0x8E
-
-	// core is the faithful flat-address ACRTC model (acrtc.go) being migrated in
-	// per docs/HD63484_REBUILD_PROMPT.md. Phase 2 DUAL-WRITES pen pixels into it
-	// (alongside the legacy vram path) so it accumulates the same content in the
-	// real address space; Phase 4 switches rendering onto it and deletes the
-	// legacy planes + coordinate hacks.
+	// core holds the frame buffer, the pointers into it and its geometry.
 	core acrtc
 
-	// RegionWrites counts pen pixels landing in each of the 5 display regions
-	// (indexed by the region* consts) — for asserting writes hit the right region.
-	RegionWrites [numRegions]int
+	// ctrlRegs is the whole AR-addressed register file, for read-back.
+	ctrlRegs [256]uint16
 
-	// regwatch.go: env-gated surfacing of control registers we don't model.
+	// Drawing processor state: the parameter registers (registers.go), pattern
+	// RAM, current pointer and the command word being executed, whose low byte
+	// carries the AREA, COL and OPM modes.
+	regs       [32]uint16
+	pattern    [PatternRAMWords]uint16
+	penX, penY int
+	cr         uint16
+
+	// readQ is the read FIFO, filled by RD and RPR.
+	readQ []uint16
+
+	dec decoder
+
+	// regwatch.go: env-gated reporting of control registers we don't model.
 	regDump  *os.File
 	regPanic bool
 
-	// APLLUpper (experiment): when true, APLL polyline draws are redirected into
-	// the upper memory region (+0x4000 words) instead of the Base screen.
-	APLLUpper bool
-
-	// GraticuleToUpper (experiment): when true, ALL access (pen draws AND area-op
-	// clears) targeting the graticule/center region is redirected into the upper
-	// memory region — so the graph's draws and clears stay together there.
-	GraticuleToUpper bool
-
-	// areaClip is set by dispatchCmd when the current drawing command has the AREA
-	// bit (opcode bit 6) set — the chip then clips the draw to the ADR (area-def
-	// rect, regs 0x08-0x0b). Without honouring it the trace/box leak past the graph.
-	areaClip bool
-
-	// DisableAreaClip (debug toggle) bypasses the AREA-mode clip in setVRAMPixel.
-	// Used to test whether the AREA clip is chopping content that lives outside the
-	// current ADR rect (e.g. the top-left hp logo). Default false.
-	DisableAreaClip bool
-
-	// CleanClear (option B) reinterprets the firmware's AND-dither area clear
-	// (SCLR, cr&3==2) as a CLEAN ERASE of the masked bits, instead of the faithful
-	// `data AND pattern`. The faithful AND is idempotent (X AND 0x5555 == X AND
-	// 0x5555 …) so old content — the previous sweep's trace and boot-time glyphs —
-	// is only thinned to a 50% dither and survives as a permanent ghost (it would
-	// read as dim on a real CRT but renders full-bright here). CleanClear honours
-	// the firmware's *intent* (the SCLR clears the graph each sweep) and removes the
-	// residue. The graticule grid must therefore come from the redraw, not the
-	// dither — verify when enabling. Default false (faithful AND).
-	CleanClear bool
-
-	// ctrlRegs is the full AR-addressed control-register file. Control-register
-	// writes (AR≠0) are decoded here rather than mis-fed to the command parser.
-	// Registers whose side-effects we faithfully model have explicit handlers in
-	// writeControlReg; the rest are store-only and must be on the strict
-	// allowlist (see strict.go) — anything else panics.
-	ctrlRegs [256]uint16
-
-	// Parameter register file (32 × 16-bit). See registers.go for slot
-	// meanings.
-	regs [32]uint16
-
-	// Pattern RAM — 256 words, addressable as 16 patterns × 16 lines or as
-	// a flat array depending on WPTN parameter setup.
-	pattern [PatternRAMWords]uint16
-
-	// Memory-access pointer for raster bursts (advances after each data-
-	// port write in raster mode). BYTE offset into the frame buffer address
-	// space (the faithful core; see wptn.go raster path).
-	memPos int
-
-	// dmem is the chip's display memory as seen by the block READ/VERIFY
-	// path (word-addressed). The real HD63484 has a single video memory;
-	// our renderer consumes a 1bpp view of it (vram / bgVram), while the
-	// block memory-test commands the firmware issues during POST operate on
-	// raw 16-bit words. The power-up self-test at ROM 0xD6B2 fills a region
-	// with a test pattern via the block-fill command (0x5800), rewinds the
-	// read pointer (the canonical MAR pair 0x4000/0x0000), then issues 0x4000
-	// RD commands reading the words back and XOR-comparing each against the
-	// written pattern — any mismatch fails f612 bit 7 (the 16th POST bit).
-	// Modelling this faithfully (write pattern → memory → read it back) lets
-	// that test pass. Exact 2D RWP/memory-width addressing is NOT modelled —
-	// no firmware path other than this self-test reads display memory back,
-	// and the fill is a single uniform pattern, so a linear mirror reproduces
-	// the observable data path exactly.
-	dmem    [VRAMSize / 2]uint16 // 32768 words = the 64 KB VRAM viewed as words
-	readPtr int                  // auto-incrementing word read pointer
-	fillLen int                  // words populated by the last block fill
-
-	// Pen / drawing state.
-	penX, penY int    // current pen position (pixels)
-	colorReg   uint16 // current foreground colour selector
-
-	// linePattern is the 16-bit line stipple the firmware programs via WPTN
-	// (pattern RAM) before drawing vector lines. The 8593 firmware draws the
-	// graticule with PER-LINE patterns: 0xFFFF solid (frame/major), 0xCCCC dash,
-	// 0x1111 dotted (minor divisions), 0x0001 sparse. drawLine walks this pattern
-	// along the line and skips pixels whose bit is 0, so the internal grid
-	// renders dotted/dashed as on the real CRT (a 0 pattern is treated as solid).
-	linePattern uint16
-
-	// Last-set Memory Address Register pair (parameter regs 0x0C / 0x0D).
-	// Captured whenever the firmware writes BOTH registers in sequence;
-	// subsequent raster-burst or area commands start from this address.
-	marLow, marHigh uint16
-
-	// HD63484 Read/Write Pointer engine (the chip's memory-address logic for the
-	// word-granular area ops CLR/SCLR, distinct from the pen used by line/rect
-	// drawing). Per MAME hd63484.cpp: rwp[4] are 20-bit word pointers selected by
-	// rwpDn; WPR 0x0C sets the bank + high byte, WPR 0x0D the low 12 bits. maskReg
-	// (WPR 0x04) gates which bits a logical-op area write affects. These drive the
-	// real SCLR (0x5C00) the cal-data display (CAL DISP;) uses to repaint the
-	// screen — see area_ops.go.
-	rwp     [4]uint32
-	rwpDn   int
-	maskReg uint16
-
-	// readQ is the data-port read queue fed by the RD command (0x4400): each RD
-	// reads the core word at RWP and queues it here; ReadData serves the queue
-	// ahead of the legacy dmem block-verify path. See parser.go idRD.
-	readQ []uint16
-
-	// Glyph-blit colour state (captured between the WPTN header and the
-	// bitmap rows). FG is applied to bits set in the row; BG is applied to
-	// bits clear in the row (per HD63484 fill semantics). 0 means "do not
-	// touch this class of pixel", non-zero means "set this pixel lit".
-	glyphFG uint16
-	glyphBG uint16
-
-	// Pending glyph: the HD63484 renders text in TWO commands — WPTN loads the
-	// glyph bitmap into pattern RAM, then PTN (0xD000) blits it at the pen sized by
-	// SZ. So WPTN stashes the rows here and the PTN handler (drawPattern) does the
-	// actual blit. pendGlyph gates whether a glyph is staged. See wptn.go.
-	pendRows  [glyphRows]uint16
-	pendGlyph bool
-
-	// Command-decoder state (parser.go is the state machine).
-	dec decoder
-
-	// Output framebuffer materialised by RenderFrame from vram. Allocated
-	// lazily; callers that don't render don't pay the 1.2 MB cost.
-	img *image.RGBA
-
-	// Drawn-content bounds (for cropped rendering / test inspection).
-
-	// Optional glyph logger. If non-nil, blitGlyph hands each captured
-	// glyph row-tuple here for printable-character extraction; see
-	// glyph_logger.go. Constructed by New() when the
-	// HD63484_GLYPHLOG environment variable is set to a writable file path.
+	// glyphLog, set through HD63484_GLYPHLOG, records text; see glyph_logger.go.
 	glyphLog *GlyphLogger
 
 	// Diagnostics (exported so tests + cmd/* probes can introspect).
-	DataWords      int      // total words fed to WriteData
-	Moves          int      // MOVE markers seen
-	Lines          int      // LINE commands drawn (absolute + relative)
-	Rects          int      // ARCT/RRCT outlines drawn
-	FilledRects    int      // AFRCT/RFRCT filled rects drawn
-	Dots           int      // DOT commands drawn
-	Glyphs         int      // glyph (WPTN+count-of-10) packets blitted
-	Paints         int      // raster-write bursts entered
-	PaintWords     int      // total pixel-data words written into vram
-	ScreenClears   int      // SCLR commands executed
-	AreaClears     int      // CLR commands executed
-	SCLRNoAreaDef  int      // logical SCLRs skipped for lack of an area-def (no-op branch)
-	SCLRNoAreaLast [4]int   // last skipped SCLR: rwp, ax, ay, pattern
-	SCLRSkipLog    [][4]int // all skipped no-area-def SCLRs when ClearColLogOn
-	// ClearColExt, when set, supplies an external correlation value recorded in
-	// ClearColLog's second slot (e.g. the CPU A5 capture pointer) instead of the
-	// mask — for erase-bar-vs-sweep-position sync probes.
-	ClearColExt func() uint32
-	// AAAARectLog, when set, records every executed clip-branch SCLR with
-	// pattern 0xAAAA as (rwp, ax, ay) — the text-cell erase coverage probe.
-	AAAARectLog *[][3]int
-	// ClearColLog (diagnostic, enabled by ClearColLogOn): per faithful-SCLR
-	// column op, records [rwp word, mask, pattern] to establish erase coverage.
-	ClearColLogOn bool
-	ClearColLog   [][3]uint32
-	// APLLColorHist counts polyline draws per current CL1 (WPR 0x01) value —
-	// the draw-phase side of the phase-multiplex choreography.
-	APLLColorHist  map[uint16]int
+	DataWords      int            // total words fed to WriteData
+	Moves          int            // AMOVE and RMOVE
+	Lines          int            // line segments
+	Rects          int            // ARCT/RRCT outlines
+	FilledRects    int            // AFRCT/RFRCT
+	Dots           int            // DOT
+	Glyphs         int            // PTN cells
+	AreaClears     int            // CLR and SCLR
 	UnknownCmds    int            // commands the parser saw but doesn't model
 	UnknownCmdHist map[uint16]int // histogram of unknown opcodes for RE
+
+	// ClearLog, when set, is called with every CLR and SCLR.
+	ClearLog func(ClearRec)
+
+	// APLLColorHist, when set, counts polylines per CL1 value.
+	APLLColorHist map[uint16]int
 
 	// LineLog, when non-nil, records the endpoints of every drawLine call.
 	// Trace-draw probes use it to distinguish the regular graticule grid
@@ -329,10 +111,7 @@ type Chip struct {
 	// used to locate a dot-drawn spectrum trace. Enable with EnableDotLog().
 	DotLog []DotRec
 
-	// OrgLog records the (X,Y) of every ORG (set-drawing-origin) command. The
-	// renderer does NOT yet apply ORG to drawing coordinates; this capture is
-	// for the CRT-geometry diagnostic (cmd/crtdiag) to show what origin the
-	// firmware expects the chip to add to subsequent draw coordinates.
+	// OrgLog records the parameters of every ORG command, for cmd/crtdiag.
 	OrgLog [][2]int
 
 	// cmdRing is a fixed-size circular log of the last cmdRingCap command-FIFO
@@ -430,18 +209,7 @@ func (c *Chip) CmdTrace() []uint16 {
 	return out
 }
 
-// DispRAR returns the current RAR1 (display-start word address).
-func (c *Chip) DispRAR() uint16 { return c.dispRAR }
-
-// DispMWR returns the current MWR1 (words per raster line).
-func (c *Chip) DispMWR() uint16 { return c.dispMWR }
-
-// DisplayStartRow returns the VRAM row the display currently scans from (same
-// as the internal displayStartRow helper — exposed for probing).
-func (c *Chip) DisplayStartRow() int { return c.displayStartRow() }
-
-// CoreORG returns the faithful core's decoded ORG (layer, dpa word address) and
-// MWR1, for verifying the Phase-2 dual-write wiring (acrtc.go).
+// CoreORG returns the decoded drawing origin (screen, word address) and MWR1.
 func (c *Chip) CoreORG() (layer int, dpa uint32, mwr1 uint16) {
 	return c.core.orgDN, c.core.orgDPA, c.core.mwr[1]
 }
@@ -459,14 +227,13 @@ func (c *Chip) CoreTagBit(off uint32, bit int) uint8 {
 	return c.core.cmdTag[(off&acrtcRAMMask)<<4|uint32(bit&15)]
 }
 
-// CoreWord returns the faithful core buffer word at the given word offset.
+// CoreWord returns the frame buffer word at the given word offset.
 func (c *Chip) CoreWord(off uint32) uint16 { return c.core.readword(off) }
 
 // CoreBit reports whether the core pixel at (coreRow, px) is set (for probes).
 func (c *Chip) CoreBit(coreRow, px int) bool { return c.coreBit(coreRow, px) }
 
-// CoreLitWords counts non-zero words in the faithful core buffer (drawn content
-// accumulated via dual-write).
+// CoreLitWords counts the non-zero words in the frame buffer.
 func (c *Chip) CoreLitWords() int {
 	n := 0
 	for _, w := range c.core.ram {
@@ -480,152 +247,30 @@ func (c *Chip) CoreLitWords() int {
 // SAR returns Start Address Register n (20-bit word address), for probing the
 // chip's display-area / split-screen layer bases.
 func (c *Chip) SAR(n int) uint32 {
-	if n < 0 || n >= len(c.sar) {
+	if n < 0 || n >= len(c.core.sar) {
 		return 0
 	}
-	return c.sar[n]
+	return c.core.sar[n]
 }
 
-// New constructs a chip with a cleared VRAM + zeroed state. If the
-// HD63484_GLYPHLOG environment variable is set, a GlyphLogger is attached
-// (see glyph_logger.go).
+// New returns a chip ready for commands. Real power-on contents are undefined, so
+// drawing starts out as solid lines in the brightest colour until the host
+// programs the pattern and colour registers.
 func New() *Chip {
-	c := &Chip{
-		UnknownCmdHist: make(map[uint16]int),
-		linePattern:    0xFFFF, // solid until the firmware programs a stipple
-		orgCol:         defaultOrgCol,
-		orgRow:         defaultOrgRow,
-		maskReg:        0xFFFF, // all bits affected until WPR 0x04 narrows the mask
+	c := &Chip{UnknownCmdHist: make(map[uint16]int)}
+	for i := range c.pattern {
+		c.pattern[i] = 0xFFFF
 	}
-	// Faithful SCLR by default: the chip's real AND-dither under the mask. This
-	// is what keeps the stippled graticule grid visible between redraws (the
-	// reference look: screens/trace_longrun.png); CleanClear=true (the former
-	// default) erased the grid every sweep along with the ghosts. The dither's
-	// side effects (50%-thinned text inside the clear region, old-content
-	// residue) are what the real CRT bridges via continuous redraw + phosphor —
-	// modelled by the GUI's beam integration.
-	c.CleanClear = false
-	// Faithful core defaults so the unified buffer addresses correctly before the
-	// firmware programs ORG/MWR at runtime (drives unit tests that draw directly).
-	// Matches the 8593's display-init: ORG 0x4003,0xa450 → dn=1, dpa=0x3a45; MWR1=64.
-	c.core.setORG(0x4003, 0xa450)
+	c.regs[PRColor1] = 0xFFFF
+	c.regs[PRPatEnd] = 0xF0F0
+	c.regs[PRMask] = 0xFFFF
+	c.core.mask = 0xFFFF
+	c.core.setORG(0x4003, 0xa450) // the 8593's geometry, until programmed
 	c.core.mwr[1] = 64
-	c.core.mask = 0xFFFF // match maskReg: all bits affected until WPR 0x04 narrows it
+	c.core.sar[1] = 0xFFFFF
 	c.glyphLog = newGlyphLoggerFromEnv()
 	c.initRegWatch()
 	return c
-}
-
-// defaultOrgCol / defaultOrgRow are the chip's hard-coded ORG values before any
-// ORG command is issued. They are set by the 8593 firmware's display-init routine
-// (ROM 0xA95E) via the ORG command with XW=0x4003, XD=0xa450, MWR1=0x40=64:
-//
-//	ORG_col = (XW % MWR1) * 16 + (XD & 0xF) = (3)*16 + 0 = 48
-//	ORG_row = XW / MWR1                       = 16387 / 64 = 256
-//
-// The ORG command sets the drawing-coordinate origin in display memory. All
-// firmware drawing coordinates (AMOVE/ALINE/etc.) are relative to this origin:
-//
-//	VRAM_col = ORG_col + fwX
-//	VRAM_row = ORG_row - fwY  (Y-up→Y-down flip)
-//
-// displayScanStart is the first VRAM row the display's visible window scans from.
-// It derives from the HD63484's vertical window registers (VWR-A=5, MWR1=64) and
-// the firmware's content span: with ORG_row=256 the firmware draws at fwY∈[-22,220],
-// mapping to VRAM rows [36,278]. To fit ALL of that within the 256-row visible
-// window the scan must start at or before row 36 and must end at or after row 278.
-// The minimum valid range is [23,36], and we pick 23 to leave the maximum head-room
-// at the top of the screen for date/time / HP-logo content the firmware may draw
-// in future (or which the real instrument draws when the RTC and options are
-// present). So:
-//
-//	displayScanStart = 23
-//	effective drawYOrigin = ORG_row - displayScanStart = 256 - 23 = 233
-//
-// NOTE (2026-06-03): the firmware's RWP-addressed SCLR area-clear targets the
-// EFFECTIVE position (≈ vram row 233 for the graph bottom), while the pen STORES
-// content at ORG_row=256. So the SCLR's word→vram mapping adds displayScanStart
-// rows to land on the stored content (see wordByteAddr in area_ops.go). This is
-// localized to the SCLR so orgRow/render/background are untouched. Pinned by
-// TestCRTSclrDithersGlyph.
-const (
-	defaultOrgCol    = 48  // ORG_col derived from XW=0x4003, MWR1=64, XD=0
-	defaultOrgRow    = 256 // ORG_row derived from XW=0x4003, MWR1=64
-	displayScanStart = 23  // first VRAM row the display scans (VWR-A geometry)
-)
-
-// setVRAMPixel lights the pixel at (x, y) and updates the drawn-content
-// bounding box. Out-of-range coordinates are silently ignored — matches
-// the chip's hardware clipping behaviour.
-func (c *Chip) setVRAMPixel(x, y int) {
-	// AREA mode (opcode bit 6): clip this draw to the ADR (area-def rect). The
-	// firmware sets the ADR to the graph for trace/box draws, so honouring it
-	// confines them to the graticule box instead of leaking above/below.
-	if c.areaClip && !c.DisableAreaClip {
-		xmin, ymin := int(int16(c.regs[0x08])), int(int16(c.regs[0x09]))
-		xmax, ymax := int(int16(c.regs[0x0a])), int(int16(c.regs[0x0b]))
-		if xmax > xmin && ymax > ymin && (x < xmin || x > xmax || y < ymin || y > ymax) {
-			return
-		}
-	}
-	// The pen draws in firmware logical coords, which is exactly what
-	// calcOffset/setDot consume — the pixel goes straight into the unified core
-	// frame buffer (the single source of truth the scanout reads).
-	if c.GraticuleToUpper && regionOf(x, y) == regionCenter {
-		c.core.drawOffset = 0x4000
-	}
-	c.core.setDot(int16(x), int16(y), uint16(1<<uint(c.core.getBpp()))-1)
-	c.core.drawOffset = 0
-	c.RegionWrites[regionOf(x, y)]++
-}
-
-// drawPenPixel draws one pixel with the pen colour (CL1's colour field at the
-// pixel position), OR-ed into the existing pixel — the firmware's vector
-// commands run OPM=OR (APLL 0x9841 / DOT 0xCC41), so e.g. the trace (colour
-// 10) never destroys text/graticule bits (colour 01) sharing the word.
-// Applies the AREA clip like setVRAMPixel.
-func (c *Chip) drawPenPixel(x, y int) {
-	if c.areaClip && !c.DisableAreaClip {
-		xmin, ymin := int(int16(c.regs[0x08])), int(int16(c.regs[0x09]))
-		xmax, ymax := int(int16(c.regs[0x0a])), int(int16(c.regs[0x0b]))
-		if xmax > xmin && ymax > ymin && (x < xmin || x > xmax || y < ymin || y > ymax) {
-			return
-		}
-	}
-	col := c.penColor(x, y)
-	if col == 0 {
-		return
-	}
-	if c.GraticuleToUpper && regionOf(x, y) == regionCenter {
-		c.core.drawOffset = 0x4000
-	}
-	if cur := c.core.getDot(int16(x), int16(y)); cur|col != cur {
-		c.core.setDot(int16(x), int16(y), cur|col)
-	} else if cur|col == cur && cur == 0 {
-		// nothing to write
-	} else {
-		// value unchanged — still count the write for region stats? no-op.
-		_ = cur
-	}
-	c.core.drawOffset = 0
-	c.RegionWrites[regionOf(x, y)]++
-}
-
-// clearVRAMPixel turns off the pixel at (x, y) — used by glyph BG fills,
-// CLR, and SCLR.
-func (c *Chip) clearVRAMPixel(x, y int) {
-	if c.GraticuleToUpper && regionOf(x, y) == regionCenter {
-		c.core.drawOffset = 0x4000
-	}
-	c.core.setDot(int16(x), int16(y), 0)
-	c.core.drawOffset = 0
-}
-
-// isVRAMPixelLit reports whether the pixel at (x, y) is currently set.
-// Returns false for out-of-range coordinates.
-func (c *Chip) isVRAMPixelLit(x, y int) bool {
-	// Core-direct: read the unified buffer at the firmware logical coordinate.
-	return c.core.getDot(int16(x), int16(y)) != 0
 }
 
 // WriteCmd handles a write to the chip's address register (offset 0 in its
@@ -660,59 +305,33 @@ func (c *Chip) WriteData(w uint16) {
 	c.dec.feed(c, w)
 }
 
-// ReadStatus returns the chip status byte. For polling-loop fidelity we
-// keep every "ready" bit asserted permanently — the chip in our model
-// completes every command instantly, so it's always "ready for more".
-func (c *Chip) ReadStatus() uint8 { return DefaultStatus }
-
-// blockFill populates the chip's display memory (dmem) with `count` copies of
-// `pattern`, starting at word 0, and rewinds the read pointer to 0. This is the
-// write half of the firmware's display-RAM self-test (the 0x5800 command at ROM
-// 0xD6B2): a uniform pattern written across the region, subsequently read back
-// word-by-word and XOR-verified. count is clamped to the memory size.
-func (c *Chip) blockFill(pattern uint16, count int) {
-	if count < 0 {
-		count = 0
+// ReadStatus returns the status register. Commands complete at once, so the chip
+// is always done and ready for more; only the read FIFO bits vary.
+func (c *Chip) ReadStatus() uint8 {
+	s := uint8(StatusCED | StatusWFR | StatusWFE)
+	if len(c.readQ) > 0 {
+		s |= StatusRFR
 	}
-	if count > len(c.dmem) {
-		count = len(c.dmem)
+	if len(c.readQ) >= readFIFOWords {
+		s |= StatusRFF
 	}
-	for i := 0; i < count; i++ {
-		c.dmem[i] = pattern
-	}
-	c.fillLen = count
-	c.readPtr = 0
+	return s
 }
 
-// ReadData returns the next word from the block READ path — the word at the
-// current read pointer of the chip's display memory (dmem), post-incrementing
-// the pointer (the HD63484 RWP auto-increments on each read-back). This is the
-// data the POST self-test at ROM 0xD6B2 reads after each RD command to verify
-// the pattern it filled. The read pointer is rewound to the start of the
-// filled region whenever the firmware writes the canonical read MAR pair
-// (0x4000/0x0000) — see handleWPRSideEffect. Before any block fill (fillLen==0)
-// this returns 0, matching the prior stub for every other (non-readback) path.
+// ReadData takes the next word from the read FIFO, or 0 if it is empty.
 func (c *Chip) ReadData() uint16 {
-	// RD-command queue first (core words read at RWP — parser.go idRD).
-	if len(c.readQ) > 0 {
-		w := c.readQ[0]
-		c.readQ = c.readQ[1:]
-		return w
-	}
-	if c.fillLen == 0 {
+	if len(c.readQ) == 0 {
 		return 0
 	}
-	w := c.dmem[c.readPtr%c.fillLen]
-	c.readPtr++
+	w := c.readQ[0]
+	c.readQ = c.readQ[1:]
 	return w
 }
 
-// advanceRWP advances the active Read/Write Pointer by n words (20-bit wrap,
-// per MAME m_rwp handling), keeping the chip-level mirror and the faithful
-// core in sync. Used by the RD/WT data-transfer commands.
-func (c *Chip) advanceRWP(n uint32) {
-	c.rwp[c.rwpDn] = (c.rwp[c.rwpDn] + n) & 0xfffff
-	c.core.rwp[c.rwpDn] = c.rwp[c.rwpDn]
+// advanceRWP moves the active read/write pointer on by one word.
+func (c *Chip) advanceRWP() {
+	p := &c.core.rwp[c.core.rwpDN]
+	*p = (*p + 1) & 0xfffff
 }
 
 // Counters / accessors used by tests + cmd/* probes.

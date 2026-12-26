@@ -60,19 +60,6 @@ func (g *GlyphLogger) Record(x, y int, rows [glyphRows]uint16) {
 	g.mu.Unlock()
 }
 
-// RecordColours captures the FG / BG colour selector words from a glyph
-// packet. The chip records these per-glyph so the logger can include them
-// in the next Record() call; useful for diagnosing why a glyph rendered
-// dark or with unexpected colour. The chip calls this from feedGlyph.
-func (g *GlyphLogger) RecordColours(fg, bg uint16) {
-	if g == nil || g.f == nil {
-		return
-	}
-	g.mu.Lock()
-	fmt.Fprintf(g.f, "COLOUR fg=%04X bg=%04X\n", fg, bg)
-	g.mu.Unlock()
-}
-
 // Close flushes and closes the underlying file. Idempotent.
 func (g *GlyphLogger) Close() error {
 	if g == nil || g.f == nil {

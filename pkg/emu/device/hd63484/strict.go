@@ -36,10 +36,10 @@ func SetProbeNoPanic(v bool) { probeNoPanic = v }
 var allowedUnmodeled = map[string]string{
 	// ── AR control registers (store-only value latches) ───────────────────────
 	// The 8593 drives a 1-bit monochrome CRT; our drawing engine renders a single
-	// 1bpp foreground plane and derives geometry from MWR1/VWW. The registers
+	// foreground colour and derives geometry from MWR1/VWW. The registers
 	// below are latched in ctrlRegs (so reads are faithful) but their side-effects
 	// have no observable effect on that monochrome output, so they are not acted on.
-	"ar:0x02": "CCR operation/control: graphic-bit-mode (bpp) + logical-operation fields. We render a fixed 1bpp foreground plane; bit-depth/raster-op have no observable effect on the monochrome 8593 output.",
+	"ar:0x02": "CCR operation/control: graphic-bit-mode (bpp) + logical-operation fields. We render a fixed foreground colour; bit-depth/raster-op have no observable effect on the monochrome 8593 output.",
 	"ar:0x04": "OMR operation mode: display-enable/sync source. We unconditionally render the framebuffer; the enable/sync-source bits don't change the pixels.",
 	"ar:0x06": "DCR display control: layer/split configuration. The 8593 uses a single base layer (DCR=0xC000); split-screen/overlay layering is not used.",
 	"ar:0x82": "HSR horizontal sync: H-sync pulse width / timing. Pure CRT raster timing; our render samples by row/col and is timing-independent.",
@@ -57,11 +57,6 @@ var allowedUnmodeled = map[string]string{
 	"ar:0xe2": "BCUR2 block-cursor end. Hardware block cursor not displayed.",
 	"ar:0xe8": "CDR cursor definition register. Hardware cursor not displayed.",
 	"ar:0xea": "ZFR zoom factor (=0, no zoom). Our render applies no hardware zoom; the firmware always programs ZFR=0.",
-
-	// ── Recognised-but-stubbed commands (framed, side-effect not modelled) ─────
-	"cmd:0xd000":    "Per-glyph attribute/terminator command (1 arg), emitted after every text glyph (docs/research.md §7 trailer 0805 0000 D000 0907). The argument tracks glyph content but has no observable effect on the 1bpp monochrome render. Framed (1 arg consumed) for stream sync; effect not modelled.",
-	"cmd:sclr-area": "SCLR-area (0x5C00|logical-op; 3 args: pattern, ΔX, ΔY). The pattern is a 50%-dither (0x5555/0xAAAA): this is a PATTERNED FILL (background dither / dotted gridlines), not a clear-to-dark — applying it as a region clear erases the trailing characters of labels (verified). Framed (3 args consumed) for stream sync; faithful dither rendering into the dim background plane is a separate task.",
-	"cmd:rpr":       "RPR read-parameter-register (0 args; the firmware reads back registers it wrote, e.g. WPR5). The chip read-FIFO is not modelled, so the read returns via the data-port stub (ReadData). The boot's visible render does not depend on the read-back value; framed (no args) for stream sync.",
 }
 
 // allowed reports whether key is on the explicit allowlist (a permitted,
@@ -127,29 +122,14 @@ func (c *Chip) writeControlReg(ar, value uint16) {
 		c.sp[2] = value & 0x0fff
 	case 0xC2, 0xCA, 0xD2, 0xDA: // Memory Width Registers (pitch, words/line)
 		bank := (ar & 0x18) >> 3
-		c.mwr[bank] = value & 0x0fff
-		c.core.mwr[bank] = value & 0x0fff // faithful core (Phase 2)
-		if bank == 1 {
-			c.dispMWR = c.mwr[1]
-		}
+		c.core.mwr[bank] = value & 0x0fff
 	case 0xC4, 0xCC, 0xD4, 0xDC: // Start Address Register, high (bits 16-19)
 		bank := (ar & 0x18) >> 3
-		c.sar[bank] = (uint32(value&0x000f) << 16) | (c.sar[bank] & 0xffff)
-		c.core.sar[bank] = c.sar[bank] // faithful core (Phase 2)
-		if bank == 1 {
-			c.dispSARHi = value
-		}
+		c.core.sar[bank] = uint32(value&0x000f)<<16 | c.core.sar[bank]&0xffff
 	case 0xC6, 0xCE, 0xD6, 0xDE: // Start Address Register, low (bits 0-15)
 		bank := (ar & 0x18) >> 3
-		c.sar[bank] = (uint32(value) & 0xffff) | (c.sar[bank] & 0xf0000)
-		c.core.sar[bank] = c.sar[bank] // faithful core (Phase 2)
-		if bank == 1 {
-			c.dispSARLo = value
-		}
+		c.core.sar[bank] = uint32(value) | c.core.sar[bank]&0xf0000
 	case 0xC0, 0xC8, 0xD0, 0xD8: // Raster Address Registers (RAR0-3) — latch
-		if ar == 0xC8 {
-			c.dispRAR = value
-		}
 	default:
 		// Remaining AR registers (cursors, light pen, zoom, etc.) — stored in
 		// ctrlRegs above; no display side-effect modelled. Permitted as a faithful

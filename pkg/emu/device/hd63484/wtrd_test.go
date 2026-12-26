@@ -14,7 +14,7 @@ func TestWTWritesAtRWP(t *testing.T) {
 	c.WriteData(0x4000)
 	c.WriteData(0x080D)
 	c.WriteData(0x0020)
-	if got := c.rwp[1]; got != 2 {
+	if got := c.core.rwp[1]; got != 2 {
 		t.Fatalf("RWP[1] after WPR pair = %#x, want 2", got)
 	}
 
@@ -23,11 +23,8 @@ func TestWTWritesAtRWP(t *testing.T) {
 	if got := c.core.readword(2); got != 0xBEEF {
 		t.Errorf("core word[2] after WT = %#04x, want 0xBEEF", got)
 	}
-	if got := c.rwp[1]; got != 3 {
-		t.Errorf("RWP[1] after WT = %#x, want 3 (auto-increment)", got)
-	}
 	if got := c.core.rwp[1]; got != 3 {
-		t.Errorf("core RWP[1] after WT = %#x, want 3 (mirror in sync)", got)
+		t.Errorf("RWP[1] after WT = %#x, want 3 (auto-increment)", got)
 	}
 
 	// Second WT continues at the advanced pointer.
@@ -57,7 +54,7 @@ func TestRDReadsAtRWP(t *testing.T) {
 	c.WriteData(0x0050) // rewind RWP = 5
 	c.WriteData(cmdRD)
 	c.WriteData(cmdRD)
-	if got := c.rwp[1]; got != 7 {
+	if got := c.core.rwp[1]; got != 7 {
 		t.Errorf("RWP[1] after 2×RD = %#x, want 7", got)
 	}
 	if got := c.ReadData(); got != 0xAA55 {

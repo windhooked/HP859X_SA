@@ -7,8 +7,7 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
-// Scratch: does the LIVE render lose the graticule grid vs the stable snapshot
-// at arbitrary instants during the sweep cycle?
+// Scratch: does a single render miss content that is present over a whole frame?
 func TestLiveGridDiag(t *testing.T) {
 	if os.Getenv("DIAG") == "" {
 		t.Skip("DIAG=1")
@@ -24,18 +23,7 @@ func TestLiveGridDiag(t *testing.T) {
 	m.BootToOperatingWithSweep(250_000_000)
 	chip := m.MMIO.Display.Chip
 
-	lit := func(img interface {
-		At(x, y int) (r, g, b, a uint32)
-	}) int {
-		type rgba interface {
-			At(x, y int) (r, g, b, a uint32)
-		}
-		_ = img
-		return 0
-	}
-	_ = lit
-	countLit := func(live bool) int {
-		chip.SetRenderLive(live)
+	countLit := func() int {
 		img := chip.RenderScanout()
 		n := 0
 		for i := 0; i < len(img.Pix); i += 4 {
@@ -64,10 +52,7 @@ func TestLiveGridDiag(t *testing.T) {
 				unionN++
 			}
 		}
-		liveN := countLit(true)
-		snapN := countLit(false)
-		t.Logf("sample %d: live=%d lit  snapshot=%d lit  BEAM-UNION=%d lit", s, liveN, snapN, unionN)
-		_ = liveN
+		t.Logf("sample %d: live=%d lit  BEAM-UNION=%d lit", s, countLit(), unionN)
 	}
 	// How many FRAMES of accumulated union does full content take? (Sets the
 	// phosphor decay: the tail must bridge the repaint period.)

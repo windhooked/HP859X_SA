@@ -78,17 +78,19 @@ const MMIOSize = uint32(0x001000) // 4 KB
 //	Rev L     0xD700                    btst #5, $f5fd.w  — bit 5 ("Area Ready")
 //	Rev L     0xD70E                    btst #2, $f5fd.w  — bit 2
 //
-// All polled bits are asserted via sciStatusReady so the emulator's
-// "instant-complete" hardware model never blocks the firmware.
+// The attached display answers these (hd63484.Chip.ReadStatus); see displayStatus.
 const sciStatusOffset = 0x5FD
 
-// sciStatusReady is the constant value returned by hard-override reads of
-// the SCI status byte. Bits 0, 1, 2, 5 are asserted — covers every
-// polling pattern observed across the 17.12.90 and Rev L firmware builds.
-// Bit 5 on a real HD63484 is "Area Ready" (set after the chip finishes a
-// pattern/area operation); permanently asserting it is consistent with the
-// rest of the stub which treats every operation as instantaneous.
+// sciStatusReady is the status byte when no display is attached: write FIFO empty
+// and ready, read FIFO ready, command end. No polling loop then blocks.
 const sciStatusReady = uint32(0x27)
+
+func (m *HP8593AMMIO) displayStatus() uint32 {
+	if m.Display == nil {
+		return sciStatusReady
+	}
+	return uint32(m.Display.ReadStatus())
+}
 
 // sweepStatusOffset is the word offset of the sweep-status register.
 // The firmware polls bit 12 (0x1000 = "sweep hardware ready") at
@@ -594,13 +596,13 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 	switch sz {
 	case bus.Byte:
 		if addr == sciStatusOffset {
-			return sciStatusReady
+			return m.displayStatus()
 		}
 	case bus.Word:
 		// Word read that covers 0x5FD: override only the low byte (0x5FD
 		// position) so all ready bits are visible to word-width polls too.
 		if addr == 0x5FC {
-			return (v & 0xFF00) | sciStatusReady
+			return (v & 0xFF00) | m.displayStatus()
 		}
 		// Sweep-status register: OR in the "ready" bit regardless of the stored
 		// value so every firmware polling pattern returns immediately. Flag the
@@ -615,11 +617,8 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 			}
 			return v | sweepStatusReady
 		}
-		// Display data port (0x5FE): return the chip's block-read word. The
-		// POST display-RAM self-test (ROM 0xD6B2) fills a region via the
-		// 0x5800 command then reads it back here word-by-word to verify it —
-		// see hd63484.Chip.ReadData. Before any block fill this returns 0
-		// (the firmware reads the data port nowhere else at runtime).
+		// Display data port (0x5FE): the read FIFO, filled by RD (the POST
+		// display-RAM test at ROM 0xD6B2) and RPR (the trace pattern pointer).
 		if addr == 0x5FE && m.Display != nil {
 			return uint32(m.Display.ReadData())
 		}

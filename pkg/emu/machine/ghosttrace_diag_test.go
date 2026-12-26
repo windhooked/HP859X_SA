@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/windhooked/HP859X_SA/pkg/emu/device/hd63484"
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
@@ -83,7 +84,11 @@ func TestGhostTraceDiag(t *testing.T) {
 	var rects [][3]int
 	m2, _ := New8593A(rom)
 	m2.MMIO.Display.Chip.WatchCoreWord(pick.off, &log)
-	m2.MMIO.Display.Chip.AAAARectLog = &rects
+	m2.MMIO.Display.Chip.ClearLog = func(r hd63484.ClearRec) {
+		if r.Data == 0xAAAA {
+			rects = append(rects, [3]int{int(r.RWP), r.W, r.H})
+		}
+	}
 	m2.CPU.Reset()
 	m2.MMIO.SweepActive = true
 	m2.SweepDrive = true

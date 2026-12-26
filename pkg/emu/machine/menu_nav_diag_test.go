@@ -47,7 +47,6 @@ func TestMenuNavSmokeDiag(t *testing.T) {
 		t.Logf("step %d key=%v: b1ee=%d b1e4=%#x b070=%#x", i, k,
 			m.Bus.Read(0xFFB1EE, bus.Word), m.Bus.Read(0xFFB1E4, bus.Word), m.Bus.Read(0xFFB070, bus.Word))
 	}
-	m.MMIO.Display.Chip.SetRenderLive(true)
 	if f, err := os.Create("../../../screens/menu_nav.png"); err == nil {
 		png.Encode(f, m.MMIO.Display.Chip.RenderScanout())
 		f.Close()

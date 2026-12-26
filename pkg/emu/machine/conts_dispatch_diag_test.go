@@ -34,7 +34,7 @@ func TestCONTSDispatchDiag(t *testing.T) {
 	rdB := func(a uint32) uint32 { return m.Bus.Read(a, bus.Byte) }
 	rdW := func(a uint32) uint32 { return m.Bus.Read(a, bus.Word) }
 	t.Logf("pre : b0a1=%#02x (CONTS bit3=%d)  a9a0=%#04x  paints=%d",
-		rdB(0xFFB0A1), (rdB(0xFFB0A1)>>3)&1, rdW(0xFFA9A0), m.MMIO.Display.Paints)
+		rdB(0xFFB0A1), (rdB(0xFFB0A1)>>3)&1, rdW(0xFFA9A0), m.MMIO.Display.AreaClears)
 
 	// The CONTS handler's restart-path preconditions (fcn.5f968 bails):
 	//   b068.l|b06c.l must be 0; b0a2.l (sweep time µs) ≥ 0x4e20 (20 ms);
@@ -112,9 +112,9 @@ func TestCONTSDispatchDiag(t *testing.T) {
 
 	// Resume the operating loop with the sweep drive and see what the
 	// continuous-sweep state unlocks (sweep re-arm a9a0, display activity).
-	paints0 := m.MMIO.Display.Paints
+	paints0 := m.MMIO.Display.AreaClears
 	m.CPU.SetReg(cpu.PC, 0x00018568) // re-enter the operating tick loop
 	m.BootToOperatingWithSweep(120_000_000)
 	t.Logf("after resume: a9a0=%#04x  b0a1.3=%d  paints delta=%d",
-		rdW(0xFFA9A0), (rdB(0xFFB0A1)>>3)&1, m.MMIO.Display.Paints-paints0)
+		rdW(0xFFA9A0), (rdB(0xFFB0A1)>>3)&1, m.MMIO.Display.AreaClears-paints0)
 }

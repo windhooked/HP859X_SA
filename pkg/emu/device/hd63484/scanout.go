@@ -5,243 +5,109 @@ import (
 	"image/color"
 )
 
-// scanout.go — display readouts over the unified core buffer (acrtc.go), the
-// SINGLE frame buffer every drawing command writes (the legacy vram/bgVram/
-// textPlane split is deleted).
+// externalSkew is how many words the board's video pipeline discards at the start
+// of each line. The ACRTC only issues addresses: latches and shift registers
+// outside it delay the pixels, and the display enable is shifted to match
+// (OMR=0xC588 sets the DISP skew field to 1). The start address has to make up
+// for the words lost, which is why the firmware programs SAR1=-1 (0xFFFFF): the
+// first word shown is then address 0, the start of a memory line, and the last is
+// address 63. MAME has the same per-board setting (set_external_skew).
 //
-// Two views exist:
-//
-//   - RenderScanout / RenderScanoutByCmd — the CANONICAL, register-derived
-//     scanout (SP1 lines × MWR1 words from SAR1; a port of MAME
-//     draw_graphics_line). No coordinate constants. The GUI, goldens and
-//     machine tests use these.
-//
-//   - RenderCore (behind RenderFrame) — a legacy PRESENTATION view for the
-//     older cmd/ diagnostic tools and RenderDebug: CRT vertical stretch,
-//     fixed graph-window framing (graphCoreRow*/coreXOrigin below) and a
-//     synthesized faint dotted rendering of the +0x4000 grid page. Its
-//     constants shape only this view, never the buffer content. New code
-//     should use RenderScanout.
+// Without it the picture sits 8 pixels too far right: the left labels lose their
+// first letter and the 8th softkey character wraps to the left edge.
+const externalSkew = 1
 
-const (
-	// gridPageWords is the fixed offset between the content page and the grid page
-	// (MAR 0x4000) that the firmware fills the 0x4400 vertical pattern into.
-	gridPageWords = 0x4000
-
-	// Graph extent in CORE coordinates, derived from the firmware's ORG
-	// (calcOffset(0,0)=word 0x3a45=row 233 px 80; calcOffset(400,209)=row 24 px 480).
-	// The superimposed grid only shows inside the graph; outside it (labels,
-	// softkeys) only the content page shows.
-	graphCoreRowTop = 24
-	graphCoreRowBot = 233
-	graphCorePxL    = 80
-	graphCorePxR    = 480
-
-	// coreXOrigin is the core pixel that maps to display column 0. The firmware's
-	// ORG puts logical x at core pixel 80+x (dpa column = 5 words = px 80); the
-	// screen's left edge is the leftmost content (the hp logo / REF labels at
-	// firmware x≈−48 → core px 32). Scanning from here frames the logo at the left
-	// and brings the right-side softkeys (firmware x≈408-495 → core px 488-575)
-	// back inside the 544-px output.
-	coreXOrigin = 32
-)
-
-// coreBit reads a single PIXEL (any plane lit) from the core at (coreRow, px)
-// — row-major, MWR1 words per line, bpp-aware (2bpp: 8 px/word).
-func (c *Chip) coreBit(coreRow, px int) bool {
-	mwr := int(c.core.mwr[1])
-	if mwr <= 0 {
-		mwr = 64
-	}
-	bpp := c.core.getBpp()
+// scan calls visit for each pixel of the Base screen, SP1 lines of MWR1 words
+// from SAR1, with its frame buffer word, bit position and colour value.
+func (c *Chip) scan(visit func(x, y int, word uint32, bit int, value uint16)) (w, h int) {
+	mwr, bpp := c.scanWidth(), c.core.getBpp()
 	ppw := 16 / bpp
-	w := c.core.readword(uint32(coreRow*mwr + px/ppw))
-	return (w>>(uint(px%ppw)*uint(bpp)))&(uint16(1<<uint(bpp))-1) != 0
-}
-
-// RenderCore produces the output frame from the unified core buffer via the
-// faithful superimposed scanout. Same output geometry as RenderFrame
-// (DisplayWidth×DisplayHeight, CRT vertical stretch) so it can be diffed against
-// the legacy render.
-func (c *Chip) RenderCore() *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, DisplayWidth, DisplayHeight))
-	pix := img.Pix
-	stride := img.Stride
-	for y := 0; y < DisplayHeight; y++ {
-		// Map output row to a core content row (CRT stretch: VisibleHeight→DisplayHeight).
-		coreRow := y * VisibleHeight / DisplayHeight
-		dstBase := y * stride
-		gridRow := coreRow + gridPageWords/64 // grid page is +0x4000 words = +256 rows
-		for x := 0; x < DisplayWidth; x++ {
-			off := dstBase + x*4
-			corePx := coreXOrigin + x
-			var col color.RGBA
-			inGraph := coreRow >= graphCoreRowTop && coreRow <= graphCoreRowBot &&
-				corePx >= graphCorePxL && corePx <= graphCorePxR
-			switch {
-			case c.coreBit(coreRow, corePx):
-				col = fgColor // bright foreground (box / trace / text / ticks)
-			case inGraph && c.coreBit(gridRow, corePx) && (coreRow&3) == 0:
-				// Graticule grid: the 0x4400 page superimposed as a FAINT, DOTTED,
-				// recessive grid — dotted via the row-stride gate (only every 4th
-				// scanline), faint via gridColor, so it reads as the real CRT's dim
-				// dotted graticule rather than hard bright stripes.
-				col = gridDimColor
-			default:
-				col = color.RGBA{0, 0, 0, 0xFF}
-			}
-			pix[off] = col.R
-			pix[off+1] = col.G
-			pix[off+2] = col.B
-			pix[off+3] = 0xFF
-		}
-	}
-	return img
-}
-
-func coreMWR(c *Chip) uint16 {
-	if c.core.mwr[1] > 0 {
-		return c.core.mwr[1]
-	}
-	return 64
-}
-
-// RenderScanout produces the display raster DERIVED ENTIRELY from the firmware's
-// timing/screen registers — no magic offsets. Vertical extent = SP1 (Base split
-// width) rasters; horizontal extent = MWR1 words/line (16 px each); the frame
-// buffer address per displayed raster = SAR1 + line*MWR1 (with wraparound). This
-// is the chip's actual scan (draw_graphics_line) for the Base screen; the output
-// is the literal Base-screen image (1024 × SP1), to be mapped to the CRT output
-// and superimposed with the Window screen in later steps.
-func (c *Chip) RenderScanout() *image.RGBA {
-	lines := int(c.sp[1])
-	if lines == 0 {
-		lines = VisibleHeight
-	}
-	mwr := int(c.core.mwr[1])
-	if mwr == 0 {
-		mwr = 64
-	}
-	bpp := c.core.getBpp()
-	ppw := 16 / bpp
-	pmask := uint16(1<<uint(bpp)) - 1
-	sar := c.core.sar[1]
-	w := mwr * ppw
-	img := image.NewRGBA(image.Rect(0, 0, w, lines))
-	for dl := 0; dl < lines; dl++ {
-		base := (sar + uint32(dl*mwr)) & acrtcRAMMask
-		for word := 0; word < mwr; word++ {
-			v := c.core.scanWord(base + uint32(word))
-			for b := 0; b < ppw; b++ {
-				col := color.RGBA{0, 0, 0, 0xFF}
-				if (v>>(uint(b)*uint(bpp)))&pmask != 0 {
-					col = fgColor
-				}
-				img.SetRGBA(word*ppw+b, dl, col)
-			}
-		}
-	}
-	return img
-}
-
-// SetRenderLive makes the scanout read the LIVE frame buffer instead of the
-// stable snapshot — so EVERY firmware screen update (CAL DISP, command echo,
-// menus) refreshes immediately. Interactive callers (the GUI) set this; tests
-// leave it off for a deterministic complete-frame render. See acrtc.renderLive.
-func (c *Chip) SetRenderLive(b bool) { c.core.renderLive = b }
-
-// RenderScanoutByCmd renders the same register-derived scanout window as
-// RenderScanout, but colours each lit pixel BY THE COMMAND that drew it
-// (cmdTagColors) and appends a legend strip at the bottom. This is the canonical
-// view for tests/diagnostics: it shows the real display AND attributes every
-// pixel to its drawing command (trace vs graticule vs glyph vs clear), so a
-// rendering regression is immediately traceable to a command class. Reads the
-// stable frame snapshot, so it shows a complete, flicker-free frame.
-func (c *Chip) RenderScanoutByCmd() *image.RGBA {
-	lines := int(c.sp[1])
-	if lines == 0 {
-		lines = VisibleHeight
-	}
-	mwr := int(c.core.mwr[1])
-	if mwr == 0 {
-		mwr = 64
-	}
-	bpp := c.core.getBpp()
-	ppw := 16 / bpp
-	pmask := uint16(1<<uint(bpp)) - 1
-	sar := c.core.sar[1]
-	w := mwr * ppw
-	const legendH = 20
-	img := image.NewRGBA(image.Rect(0, 0, w, lines+legendH))
-	for dl := 0; dl < lines; dl++ {
-		base := (sar + uint32(dl*mwr)) & acrtcRAMMask
-		for word := 0; word < mwr; word++ {
-			off := base + uint32(word)
-			v := c.core.scanWord(off)
-			for b := 0; b < ppw; b++ {
-				col := color.RGBA{0, 0, 0, 0xFF}
-				if (v>>(uint(b)*uint(bpp)))&pmask != 0 {
-					// tag of whichever plane bit is lit (prefer the low bit)
-					bit := b * bpp
-					if v&(1<<uint(bit)) == 0 {
-						bit++
-					}
-					cc := cmdTagColors[c.core.scanTagBit(off, bit)]
-					if cc.A == 0 {
-						cc = fgColor // lit but untagged ⇒ default foreground
-					}
-					col = cc
-				}
-				img.SetRGBA(word*ppw+b, dl, col)
-			}
-		}
-	}
-	drawCmdLegend(img, lines)
-	return img
-}
-
-// ScanoutUnion ORs the LIVE register-derived scanout into dst (one byte per
-// pixel, 1 = lit), reusing dst when it is already the right size; returns
-// (dst, width, lines). It always reads the live core — never the stable
-// snapshot — because its purpose is CRT BEAM INTEGRATION: callers sample it
-// several times per displayed frame and union the results, which is what the
-// real CRT's continuously-scanning beam does. A single point-sample of the
-// live buffer misses content that is mid-erase/redraw (the graticule grid
-// spends much of the sweep cycle cleared); the union across the frame's
-// samples restores it, faithfully.
-func (c *Chip) ScanoutUnion(dst []uint8) ([]uint8, int, int) {
-	lines := int(c.sp[1])
-	if lines == 0 {
-		lines = VisibleHeight
-	}
-	mwr := int(c.core.mwr[1])
-	if mwr == 0 {
-		mwr = 64
-	}
-	bpp := c.core.getBpp()
-	ppw := 16 / bpp
-	pmask := uint16(1<<uint(bpp)) - 1
-	sar := c.core.sar[1]
-	w := mwr * ppw
-	n := w * lines
-	if len(dst) != n {
-		dst = make([]uint8, n)
-	}
-	for dl := 0; dl < lines; dl++ {
-		base := (sar + uint32(dl*mwr)) & acrtcRAMMask
-		row := dl * w
-		for word := 0; word < mwr; word++ {
-			v := c.core.ram[(base+uint32(word))&acrtcRAMMask]
+	w, h = mwr*ppw, c.scanLines()
+	for y := 0; y < h; y++ {
+		for i := 0; i < mwr; i++ {
+			word := (c.core.sar[1] + externalSkew + uint32(y*mwr+i)) & acrtcRAMMask
+			v := c.core.ram[word]
 			if v == 0 {
-				continue
+				continue // all background
 			}
-			px := row + word*ppw
 			for b := 0; b < ppw; b++ {
-				if (v>>(uint(b)*uint(bpp)))&pmask != 0 {
-					dst[px+b] = 1
+				if p := v >> uint(b*bpp) & (1<<uint(bpp) - 1); p != 0 {
+					visit(i*ppw+b, y, word, b*bpp, p)
 				}
 			}
 		}
 	}
-	return dst, w, lines
+	return w, h
+}
+
+func (c *Chip) scanWidth() int {
+	if c.core.mwr[1] == 0 {
+		return 64
+	}
+	return int(c.core.mwr[1])
+}
+
+func (c *Chip) scanLines() int {
+	if c.sp[1] == 0 {
+		return VisibleHeight
+	}
+	return int(c.sp[1])
+}
+
+// blankFrame returns an opaque black image for the Base screen plus extra lines.
+func (c *Chip) blankFrame(extra int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, c.scanWidth()*16/c.core.getBpp(), c.scanLines()+extra))
+	for i := 3; i < len(img.Pix); i += 4 {
+		img.Pix[i] = 0xFF
+	}
+	return img
+}
+
+// RenderScanout returns the raster the chip sends to the CRT, derived entirely
+// from the display registers the firmware programs.
+func (c *Chip) RenderScanout() *image.RGBA {
+	img := c.blankFrame(0)
+	c.scan(func(x, y int, _ uint32, _ int, _ uint16) { img.SetRGBA(x, y, fgColor) })
+	return img
+}
+
+// RenderScanoutByCmd is RenderScanout with each pixel coloured by the class of
+// command that lit it (cmdTagColors) and a legend strip below. It makes a
+// rendering fault traceable to a command.
+func (c *Chip) RenderScanoutByCmd() *image.RGBA {
+	const legendH = 20
+	img := c.blankFrame(legendH)
+	c.scan(func(x, y int, word uint32, bit int, value uint16) {
+		if value&1 == 0 {
+			bit++ // lit in the upper plane only
+		}
+		col := cmdTagColors[c.core.cmdTag[word<<4|uint32(bit)]]
+		if col == (color.RGBA{}) {
+			col = fgColor
+		}
+		img.SetRGBA(x, y, col)
+	})
+	drawCmdLegend(img, c.scanLines())
+	return img
+}
+
+// ScanoutUnion ORs the raster into dst (one byte per pixel, 1 = lit), reusing dst
+// when it has the right size. Sampling several times per displayed frame does what
+// the CRT's beam does: the gap that the firmware keeps erased just ahead of the
+// trace moves on between samples and so does not show.
+func (c *Chip) ScanoutUnion(dst []uint8) ([]uint8, int, int) {
+	w, h := c.scanWidth()*16/c.core.getBpp(), c.scanLines()
+	if len(dst) != w*h {
+		dst = make([]uint8, w*h)
+	}
+	c.scan(func(x, y int, _ uint32, _ int, _ uint16) { dst[y*w+x] = 1 })
+	return dst, w, h
+}
+
+// coreBit reports whether pixel px of frame buffer line coreRow is lit.
+func (c *Chip) coreBit(coreRow, px int) bool {
+	bpp := c.core.getBpp()
+	ppw := 16 / bpp
+	w := c.core.readword(uint32(coreRow*c.scanWidth() + px/ppw))
+	return w>>uint(px%ppw*bpp)&(1<<uint(bpp)-1) != 0
 }

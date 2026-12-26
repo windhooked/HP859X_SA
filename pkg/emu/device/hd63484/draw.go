@@ -1,178 +1,240 @@
 package hd63484
 
-// lineIterCap caps Bresenham's per-line iteration count to keep an
-// erroneous off-screen endpoint from spinning the renderer.
-const lineIterCap = 4096
+// draw.go is the drawing processor: every graphic command ends in plot, which
+// applies the chip's documented pixel pipeline (User's Manual §6.6 and §6.8,
+// MAME hd63484_device::set_dot):
+//
+//	pattern RAM bit  →  colour register (COL)  →  area check (AREA)
+//	                 →  logical operation with the frame buffer (OPM)
+//
+// Nothing here is specific to the 8593. In particular a "line style" is only a
+// pattern RAM row scanned between PSX and PEX, and a "solid" line is one whose
+// two colour registers are equal.
 
-// setPixel writes one pixel. set=true draws with the pen colour (the CL1
-// colour field at the pixel position, OR-ed in per the firmware's OPM=OR
-// vector commands — so the trace plane never destroys text-plane bits);
-// set=false clears the pixel (both planes). Used by the drawing primitives
-// below and by glyph blits.
-func (c *Chip) setPixel(x, y int, set bool) {
-	if set {
-		c.drawPenPixel(x, y)
-	} else {
-		c.clearVRAMPixel(x, y)
+// Attribute fields in the low byte of every graphic command word.
+func (c *Chip) opm() uint16  { return c.cr & 7 }
+func (c *Chip) col() uint16  { return c.cr >> 3 & 3 }
+func (c *Chip) area() uint16 { return c.cr >> 5 & 7 }
+
+// patternAxis is one axis of the pattern RAM control registers (Pr05-Pr07).
+type patternAxis struct {
+	start, end   int // PSX/PSY, PEX/PEY
+	ptr, zoomCnt int // PPX/PPY, PZCX/PZCY: where the scan currently stands
+	zoom         int // PZX/PZY: each bit is used zoom+1 times
+}
+
+func (c *Chip) patternX() patternAxis { return c.patternAxis(0) }
+func (c *Chip) patternY() patternAxis { return c.patternAxis(8) }
+
+func (c *Chip) patternAxis(shift uint) patternAxis {
+	f := func(reg uint16, s uint) int { return int(c.regs[reg] >> (s + shift) & 0xf) }
+	return patternAxis{
+		start: f(PRPatStart, 4), end: f(PRPatEnd, 4),
+		ptr: f(PRPatPointer, 4), zoomCnt: f(PRPatPointer, 0),
+		zoom: f(PRPatEnd, 0),
 	}
 }
 
-// penColor returns the pen colour value for the pixel at firmware (x, y): the
-// bpp-bit field of CL1 (WPR 0x01) at the pixel's own position within its
-// frame-buffer word — the HD63484 colour-register rule. At the 8593's 2bpp:
-// CL1=0x5555 → colour 01 (text/graticule plane), 0xAAAA → colour 10 (trace
-// plane), 0xFFFF → colour 11 (both). CL1==0 (raw unit-test draws that never
-// program registers) falls back to all-planes-lit.
-func (c *Chip) penColor(x, y int) uint16 {
-	bpp := c.core.getBpp()
-	full := uint16(1<<uint(bpp)) - 1
-	cl := c.regs[0x01]
-	if cl == 0 {
-		return full
+// at returns the axis moved n pixels further along its scan: each bit is held
+// for zoom+1 pixels and after end the scan resumes at start.
+func (p patternAxis) at(n int) patternAxis {
+	size := p.end - p.start + 1
+	if size < 1 {
+		size += 16 // the 4-bit counter wraps through 15
 	}
-	return c.colorField(cl, x, y)
+	period := size * (p.zoom + 1)
+	t := ((p.ptr-p.start)*(p.zoom+1) + p.zoomCnt + n) % period
+	if t < 0 {
+		t += period
+	}
+	p.ptr = (p.start + t/(p.zoom+1)) & 0xf
+	p.zoomCnt = t % (p.zoom + 1)
+	return p
 }
 
-// penColorGlyph is the glyph-fg colour: CL1's field at the pixel, with the
-// same all-planes fallback as penColor (raw unit-test draws).
-func (c *Chip) penColorGlyph(x, y int) uint16 { return c.penColor(x, y) }
+// advancePatternX moves the X pattern pointer on by n pixels. The firmware
+// relies on this: it reads Pr05 back after each piece of a trace and restores it
+// before the next one, so that a dashed trace stays continuous (ROM 0xCC18).
+func (c *Chip) advancePatternX(n int) {
+	p := c.patternX().at(n)
+	c.regs[PRPatPointer] = c.regs[PRPatPointer]&0xff00 | uint16(p.ptr<<4|p.zoomCnt)
+}
 
-// colorField extracts the bpp-bit field of colour register value cl at the
-// pixel (x, y)'s own position within its frame-buffer word — the HD63484
-// colour replication rule (manual: "D is normally specified to contain
-// multiple copies of the colour information").
+// outsideArea reports whether the AREA mode suppresses drawing at (x, y). Modes
+// 010/011 draw only inside the area rectangle and 110/111 only outside it; 001
+// and 101 additionally end the command at the boundary, which leaves the same
+// pixels for any figure that does not re-enter.
+func (c *Chip) outsideArea(x, y int) bool {
+	mode := c.area()
+	if mode&3 == 0 {
+		return false
+	}
+	r := func(n int) int { return int(int16(c.regs[n])) }
+	inside := x >= r(PRAreaXMin) && x <= r(PRAreaXMax) && y >= r(PRAreaYMin) && y <= r(PRAreaYMax)
+	return inside == (mode&4 != 0)
+}
+
+// plot draws one pixel using pattern RAM bit (px, py).
+func (c *Chip) plot(x, y, px, py int) {
+	if c.outsideArea(x, y) {
+		return
+	}
+	one := c.pattern[py&0xf]>>(uint(px)&0xf)&1 != 0
+	reg := uint16(PRColor0)
+	if one {
+		reg = PRColor1
+	}
+	switch c.col() {
+	case 1: // zero bits leave the frame buffer alone
+		if !one {
+			return
+		}
+	case 2: // one bits leave the frame buffer alone
+		if one {
+			return
+		}
+	case 3:
+		c.unimplementedf("colour mode 11 (pattern RAM direct), command %#04x", c.cr)
+	}
+	color := c.colorField(c.regs[reg], x, y)
+	old := c.core.getDot(int16(x), int16(y))
+	res := color
+	switch c.opm() {
+	case 1:
+		res = old | color
+	case 2:
+		res = old & color
+	case 3:
+		res = old ^ color
+	case 4:
+		if old != c.colorField(c.regs[PRColorCmp], x, y) {
+			return
+		}
+	case 5:
+		if old == c.colorField(c.regs[PRColorCmp], x, y) {
+			return
+		}
+	case 6:
+		if old >= color {
+			return
+		}
+	case 7:
+		if old <= color {
+			return
+		}
+	}
+	c.core.setDot(int16(x), int16(y), res)
+}
+
+// colorField extracts the field of colour register value cl that belongs to the
+// pixel (x, y): colour registers are a word wide and line up with the frame
+// buffer word, so at 2 bits per pixel 0x5555 is colour 01 at every position.
 func (c *Chip) colorField(cl uint16, x, y int) uint16 {
-	bpp := c.core.getBpp()
 	_, bitPos := c.core.calcOffset(int16(x), int16(y))
-	return (cl >> bitPos) & (uint16(1<<uint(bpp)) - 1)
+	return cl >> bitPos & (1<<uint(c.core.getBpp()) - 1)
 }
 
-// drawLine rasterises a line from (x0,y0) to (x1,y1) using Bresenham, applying
-// the chip's 16-bit line stipple (c.linePattern). The HD63484 walks the line via
-// a coordinate ALU with per-step pattern matching for dotted/dashed styles; the
-// 8593 firmware programs the pattern per line via WPTN (0xFFFF solid, 0x1111
-// dotted minor-division, 0xCCCC dash, 0x0001 sparse). We walk the same pattern
-// (bit i&15 along the line) and skip pixels whose bit is 0, so the internal
-// graticule grid renders dotted as on the real CRT. A 0 pattern → solid.
-func (c *Chip) drawLine(x0, y0, x1, y1 int, set bool) {
+// drawLine draws from (x0,y0) towards (x1,y1). The end point itself is not
+// drawn (manual: "a dot is not drawn at Pe"), so that joined segments do not
+// touch a pixel twice; the firmware follows a figure with DOT to close it.
+func (c *Chip) drawLine(x0, y0, x1, y1 int) {
 	if c.LineLog != nil {
 		c.LineLog = append(c.LineLog, LineRec{x0, y0, x1, y1})
 	}
-	pat := c.linePattern
-	if pat == 0 {
-		pat = 0xFFFF
+	dx, sx := abs(x1-x0), sign(x1-x0)
+	dy, sy := abs(y1-y0), sign(y1-y0)
+	pat, row := c.patternX(), c.patternY().ptr
+	n := max(dx, dy)
+	steep := dy >= dx
+	major, minor := dx, dy
+	if steep {
+		major, minor = dy, dx
 	}
-	dx, dy := x1-x0, y1-y0
-	if dx < 0 {
-		dx = -dx
-	}
-	if dy < 0 {
-		dy = -dy
-	}
-	sx, sy := 1, 1
-	if x0 > x1 {
-		sx = -1
-	}
-	if y0 > y1 {
-		sy = -1
-	}
-	err := dx - dy
-	for i := 0; i < lineIterCap; i++ {
-		if pat&(1<<uint(i&15)) != 0 {
-			c.setPixel(x0, y0, set)
+	delta := 2*minor - major
+	for i := 0; i < n; i++ {
+		c.plot(x0, y0, pat.at(i).ptr, row)
+		if delta >= 0 {
+			if steep {
+				x0 += sx
+			} else {
+				y0 += sy
+			}
+			delta -= 2 * major
 		}
-		if x0 == x1 && y0 == y1 {
-			return
-		}
-		e2 := 2 * err
-		if e2 > -dy {
-			err -= dy
+		if steep {
+			y0 += sy
+		} else {
 			x0 += sx
 		}
-		if e2 < dx {
-			err += dx
-			y0 += sy
-		}
+		delta += 2 * minor
 	}
+	c.advancePatternX(n)
 }
 
-// drawLineRouted draws a phase-gated line into the core frame buffer and
-// triggers the frame snapshot.
-func (c *Chip) drawLineRouted(x0, y0, x1, y1 int) {
-	c.drawLine(x0, y0, x1, y1, true)
-	c.maybeFrameSnapshot(x0, y0, x1, y1)
+// drawDot plots the pixel at the current pointer.
+func (c *Chip) drawDot() { c.plot(c.penX, c.penY, c.patternX().ptr, c.patternY().ptr) }
+
+// drawRect draws the outline from (x0,y0) to the opposite corner (x1,y1),
+// horizontal edge first.
+func (c *Chip) drawRect(x0, y0, x1, y1 int) {
+	c.drawLine(x0, y0, x1, y0)
+	c.drawLine(x1, y0, x1, y1)
+	c.drawLine(x1, y1, x0, y1)
+	c.drawLine(x0, y1, x0, y0)
 }
 
-// maybeFrameSnapshot takes a stable frame snapshot when the firmware repaints the
-// graticule — i.e. a LONG axis-aligned line inside the graph (a grid division or
-// box edge). The firmware repaints the whole screen each cycle as
-// clear → trace → graticule-grid; by the time the grid lines are drawn the trace
-// is already in place, so the LAST grid line per frame leaves the buffer holding a
-// COMPLETE frame. Snapshotting there (rather than at the clear, which under
-// clean-clear leaves a momentarily-blank graph) gives the scanout a flicker-free,
-// fully-painted image. Cheap: ~16 grid/box lines per frame, one buffer copy each.
-func (c *Chip) maybeFrameSnapshot(x0, y0, x1, y1 int) {
-	dx, dy := x1-x0, y1-y0
-	if dx < 0 {
-		dx = -dx
-	}
-	if dy < 0 {
-		dy = -dy
-	}
-	axisAligned := dx == 0 || dy == 0
-	long := dx >= 80 || dy >= 80
-	inGraph := x0 >= 0 && x0 <= 400 && y0 >= 0 && y0 <= 209
-	if axisAligned && long && inGraph {
-		c.core.snapshot()
-	}
-}
-
-// drawRect draws the outline of the rectangle spanned by (x0,y0)..(x1,y1).
-// Used for ARCT / RRCT. (Note: ARCT moves the pen to the second corner;
-// the parser updates pen position after calling this.)
-func (c *Chip) drawRect(x0, y0, x1, y1 int, set bool) {
-	c.drawLine(x0, y0, x1, y0, set) // top
-	c.drawLine(x1, y0, x1, y1, set) // right
-	c.drawLine(x1, y1, x0, y1, set) // bottom
-	c.drawLine(x0, y1, x0, y0, set) // left
-}
-
-// drawFilledRect rasterises a solid rectangle. Used for AFRCT / RFRCT and
-// by CLR / SCLR (when fill word is non-zero).
-func (c *Chip) drawFilledRect(x0, y0, x1, y1 int, set bool) {
+// drawFilledRect tiles the pattern over the rectangle, both corners included.
+func (c *Chip) drawFilledRect(x0, y0, x1, y1 int) {
+	px, py := c.patternX(), c.patternY()
+	sx, sy := 1, 1
 	if x1 < x0 {
-		x0, x1 = x1, x0
+		sx = -1
 	}
 	if y1 < y0 {
-		y0, y1 = y1, y0
+		sy = -1
 	}
-	for y := y0; y <= y1; y++ {
-		for x := x0; x <= x1; x++ {
-			c.setPixel(x, y, set)
+	for j := 0; j <= abs(y1-y0); j++ {
+		for i := 0; i <= abs(x1-x0); i++ {
+			c.plot(x0+i*sx, y0+j*sy, px.at(i).ptr, py.at(j).ptr)
 		}
 	}
 }
 
-// drawCircle rasterises a circle of |radius| at (cx, cy) using the midpoint-
-// circle algorithm. Used for CRCL.
-func (c *Chip) drawCircle(cx, cy, radius int, set bool) {
-	if radius < 0 {
-		radius = -radius
+// directions are the eight 45° steps selected by the SD field of PTN.
+var directions = [8][2]int{{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
+
+// drawPattern is PTN: it draws an (SZx+1)×(SZy+1) cell of the pattern at the
+// current pointer. SD turns the scan in 45° steps and SL slants it. Afterwards
+// the pointer stands where the next cell in the row direction would start.
+func (c *Chip) drawPattern(sz uint16) {
+	w, h := int(sz&0xff)+1, int(sz>>8)+1
+	sd := int(c.cr >> 8 & 7)
+	turn := 2
+	if c.cr&0x0800 != 0 {
+		turn = 1
 	}
-	x, y := radius, 0
-	err := 0
-	plot8 := func(x, y int) {
-		c.setPixel(cx+x, cy+y, set)
-		c.setPixel(cx-x, cy+y, set)
-		c.setPixel(cx+x, cy-y, set)
-		c.setPixel(cx-x, cy-y, set)
-		c.setPixel(cx+y, cy+x, set)
-		c.setPixel(cx-y, cy+x, set)
-		c.setPixel(cx+y, cy-x, set)
-		c.setPixel(cx-y, cy-x, set)
+	step, row := directions[sd], directions[(sd+turn)&7]
+	px, py := c.patternX(), c.patternY()
+	for j := 0; j < h; j++ {
+		for i := 0; i < w; i++ {
+			c.plot(c.penX+j*row[0]+i*step[0], c.penY+j*row[1]+i*step[1], px.at(i).ptr, py.at(j).ptr)
+		}
 	}
+	c.penX += h * row[0]
+	c.penY += h * row[1]
+	c.Glyphs++
+}
+
+// drawCircle draws a circle with the midpoint algorithm.
+func (c *Chip) drawCircle(cx, cy, radius int) {
+	radius = abs(radius)
+	pat, row := c.patternX(), c.patternY().ptr
+	x, y, err, n := radius, 0, 0, 0
 	for x >= y {
-		plot8(x, y)
+		for _, p := range [8][2]int{{x, y}, {-x, y}, {x, -y}, {-x, -y}, {y, x}, {-y, x}, {y, -x}, {-y, -x}} {
+			c.plot(cx+p[0], cy+p[1], pat.at(n).ptr, row)
+		}
+		n++
 		y++
 		if err <= 0 {
 			err += 2*y + 1
@@ -184,11 +246,19 @@ func (c *Chip) drawCircle(cx, cy, radius int, set bool) {
 	}
 }
 
-// fillVRAM replicates a 16-bit fill word across the entire frame buffer
-// (the faithful core). Used by SCLR (screen clear) when the firmware passes a
-// non-zero fill word, and internally to reset the chip on construction.
-func (c *Chip) fillVRAM(word uint16) {
-	for i := range c.core.ram {
-		c.core.ram[i] = word
+func abs(v int) int {
+	if v < 0 {
+		return -v
 	}
+	return v
+}
+
+func sign(v int) int {
+	switch {
+	case v < 0:
+		return -1
+	case v > 0:
+		return 1
+	}
+	return 0
 }

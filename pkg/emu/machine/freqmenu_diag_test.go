@@ -69,7 +69,6 @@ func TestFrontPanelMenuKeys(t *testing.T) {
 		t.Errorf("after F2: b070 = %#x, want bit0 set (softkey labels shown)", got)
 	}
 
-	chip.SetRenderLive(true)
 	if f, err := os.Create("../../../screens/freq_menu.png"); err == nil {
 		png.Encode(f, chip.RenderScanout())
 		f.Close()

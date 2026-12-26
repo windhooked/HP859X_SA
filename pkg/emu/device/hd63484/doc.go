@@ -16,45 +16,16 @@
 //	                                                          [video out]
 //
 // Host interface (3 byte-wide MMIO registers in the 8593's case at 0xFFF5FC/D/E):
-//   - 0x5FC: Address register (CMD port). The CPU writes a command opcode
-//     here to begin a new operation, OR writes a parameter-register number
-//     to select that register for subsequent data-port access.
-//   - 0x5FD: Status register (R only). Bit 7 = command-execution-done (CED);
-//     bit 6 = light-pen detect (LPD); bit 5 = area-ready (ARD); bit 2 =
-//     write-FIFO ready (WFR); bit 1 = read-FIFO ready (RFR); bit 0 =
-//     write-FIFO empty (WFE). Configurable per the IRR (interrupt enable
-//     register).
-//   - 0x5FE: Data register (R/W). Reads/writes the FIFO. For multi-word
-//     commands the CPU pours arguments here in sequence; for register
-//     access this is the data of the previously addressed parameter
-//     register.
+//   - 0x5FC: Address register. 0 selects the command FIFO, anything else a
+//     control register.
+//   - 0x5FD: Status register (R only); see the Status constants in chip.go.
+//   - 0x5FE: Data register (R/W): the command FIFO while the address register
+//     is 0, otherwise the control register it selects. Reads take the read FIFO.
 //
-// Internal state:
-//   - Parameter register file (32 registers, see registers.go)
-//   - Command FIFO (16 words; we model 0 latency)
-//   - Pattern RAM (8 patterns × 16 lines × 16 pixels = 256 words)
-//   - Drawing-state registers: current pen X/Y, current colour, area
-//     boundaries, scroll positions, cursor position
-//   - External video RAM access via the MAR (Memory Address Register) pair
-//     of parameter registers (0x0C/0x0D)
-//
-// Command set: the chip implements ~40 commands (see commands.go). They
-// fall into families:
-//   - System control:   ORG (0x0000), WPR (0x0800), RPR (0x0C00), WPTN
-//     (0x1800), RPTN (0x1C00)
-//   - Drawing geometry: AMOVE/RMOVE (0x8000/0x8400), ALINE/RLINE (0x8800/
-//     0x8C00), ARCT/RRCT (0x9000/0x9400), APLL/RPLL
-//     (poly-line), APLG/RPLG (poly-gon), CRCL (circle),
-//     ELPS (ellipse), DOT (0xCC00)
-//   - Area operations:  AFRCT/RFRCT (filled rect, 0xA000/0xA400), PAINT
-//     (0xE000), CLR (clear, 0xF000), SCLR (screen
-//     clear), CPY (copy, 0xF400)
-//
-// 8593 Rev L firmware usage (empirically observed; see displayprobe and
-// docs/research.md): the firmware uses AMOVE, ALINE, ARCT, DOT, WPTN
-// (glyph blits with count=10), WPR (parameter registers 0x05, 0x0C, 0x0D),
-// and the WPR-triggered raster-write mode that pours 16,384 data words
-// into video RAM per burst (background dot pattern + clear operations).
+// The package is organised as the chip is: parser.go frames commands, draw.go is
+// the drawing processor, area_ops.go clears blocks, acrtc.go holds the frame
+// buffer and its addressing, scanout.go is the display processor, registers.go
+// the drawing parameter registers and strict.go the control registers.
 //
 // References:
 //   - docs/HD63484_DRAWING_COMMANDS.md — the drawing-command stream as the

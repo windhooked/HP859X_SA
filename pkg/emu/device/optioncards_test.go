@@ -266,6 +266,7 @@ func TestNarrowBandCard(t *testing.T) {
 			t.Errorf("code %#x: %g Hz, %v, want %g", code, hz, ok, want)
 		}
 	}
+	w(0x9781)
 	w(0x8B64) // an alignment DAC, which leaves the filter alone
 	w(0x9681)
 	if hz, _ := m.NBW.RBW(); hz != 10 || m.NBW.dacs[0xB] != 0x64 {

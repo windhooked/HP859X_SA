@@ -24,30 +24,22 @@ func TestTopLeftArtifact(t *testing.T) {
 	if err != nil {
 		t.Skip("rom not available")
 	}
-	noclip := os.Getenv("NOAREACLIP") != ""
-	faithful := os.Getenv("FAITHFUL") != "" // FAITHFUL=1 → old AND-dither (default = clean-clear)
 	m, _ := New8593A(rom)
 	m.CPU.Reset()
 	m.MMIO.SweepActive = true
 	m.SweepDrive = true
-	m.MMIO.Display.Chip.DisableAreaClip = noclip
-	m.MMIO.Display.Chip.CleanClear = !faithful
 	m.MMIO.Display.Chip.EnableLineLog()
 	m.MMIO.Display.Chip.StartCmdCapture(1 << 22)
 	m.BootToOperatingWithSweep(250_000_000)
 	m.BootToOperatingWithSweep(40_000_000)
 
-	suffix := ""
-	if faithful {
-		suffix = "_faithful"
-	}
 	ch := m.MMIO.Display.Chip
 	// Canonical view: register-derived scanout coloured by drawing command, with a
-	// legend at the bottom, rendered from the stable (complete-frame) snapshot.
-	if f, err := os.Create("../../../screens/boot_scanout" + suffix + ".png"); err == nil {
+	// legend at the bottom.
+	if f, err := os.Create("../../../screens/boot_scanout.png"); err == nil {
 		png.Encode(f, ch.RenderScanoutByCmd())
 		f.Close()
-		t.Logf("wrote screens/boot_scanout%s.png", suffix)
+		t.Log("wrote screens/boot_scanout.png")
 	}
 
 	t.Logf("total segments=%d dots=%d rects=%d", len(ch.LineLog), len(ch.DotLog), ch.Rects)
@@ -247,9 +239,7 @@ func TestTopLeftArtifact(t *testing.T) {
 
 	// Per-frame ORDER: replay word-by-word and emit, in stream order, the graph
 	// CLEAR events (SCLR over the graph RWP range) and the graticule GRID-LINE
-	// draws. If GRID comes BEFORE CLEAR each frame, the clear erases the grid (so a
-	// clean-clear loses it); if GRID comes AFTER, the grid survives and the clear
-	// can safely be clean.
+	// draws.
 	{
 		fr := hd63484.New()
 		fr.EnableLineLog()
@@ -303,56 +293,6 @@ func TestTopLeftArtifact(t *testing.T) {
 					traceSeen = true
 				}
 			}
-		}
-	}
-
-	// DECISIVE: feed the capture into a fresh chip with CleanClear, truncated right
-	// after the LAST graticule grid redraw (before any later clear), then render.
-	// If the grid + trace both show cleanly, the grid's absence in the live snapshot
-	// was a frame-boundary timing artifact (the faithful AND masked it with a
-	// persistent dotted residue), NOT a real loss — confirming clean-clear is right.
-	{
-		// find the last word index where a vertical grid line (360,5)->(360,196) or a
-		// horizontal (4,175)->(397,175) was just completed — approximate by scanning
-		// for the last long-grid-line draw.
-		fr := hd63484.New()
-		fr.CleanClear = true
-		fr.EnableLineLog()
-		lastGridWord := 0
-		prevL := 0
-		for i, w := range words {
-			fr.WriteData(w)
-			if len(fr.LineLog) > prevL {
-				ln := fr.LineLog[len(fr.LineLog)-1]
-				prevL = len(fr.LineLog)
-				dx, dy := ln.X1-ln.X0, ln.Y1-ln.Y0
-				if dx < 0 {
-					dx = -dx
-				}
-				if dy < 0 {
-					dy = -dy
-				}
-				if (dx == 0 || dy == 0) && (dx >= 80 || dy >= 80) &&
-					ln.X0 >= 0 && ln.X0 <= 400 && ln.Y0 >= 0 && ln.Y0 <= 209 {
-					lastGridWord = i
-				}
-			}
-		}
-		// Re-feed up to a bit past the last grid line (so the grid is the freshest
-		// graph content, with the trace already drawn before it within the frame).
-		end := lastGridWord + 8
-		if end > len(words) {
-			end = len(words)
-		}
-		fr2 := hd63484.New()
-		fr2.CleanClear = true
-		for _, w := range words[:end] {
-			fr2.WriteData(w)
-		}
-		if f, err := os.Create("../../../screens/replay_cleanclear_frame.png"); err == nil {
-			png.Encode(f, fr2.RenderScanout())
-			f.Close()
-			t.Logf("wrote screens/replay_cleanclear_frame.png (truncated at word %d/%d, just after last grid line)", end, len(words))
 		}
 	}
 

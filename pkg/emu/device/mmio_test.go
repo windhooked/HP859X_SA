@@ -6,41 +6,33 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
 )
 
-// TestSCIStatusReady verifies that the SCI status byte (offset 0x5FD) always
-// reads with bits 1 and 2 set, both before and after command writes.
-func TestSCIStatusReady(t *testing.T) {
+// TestSCIStatus checks the display status byte at 0x5FD: always done and ready for
+// a word, with bit 2 set only while the read FIFO holds one.
+func TestSCIStatus(t *testing.T) {
 	m := NewHP8593AMMIO()
-
-	const want = sciStatusReady
-	// Fresh device: status must already be ready (bits 0, 1, 2).
-	got := m.Read(sciStatusOffset, bus.Byte)
-	if got&want != want {
-		t.Errorf("initial SCI status = %#02x, want bits 0+1+2 set (%#02x)", got, want)
+	const idle = 0x23
+	status := func(when string, want uint32) {
+		t.Helper()
+		if got := m.Read(sciStatusOffset, bus.Byte); got != want {
+			t.Errorf("%s: status = %#02x, want %#02x", when, got, want)
+		}
+		if got := m.Read(0x5FC, bus.Word) & 0xFF; got != want {
+			t.Errorf("%s: status in a word read = %#02x, want %#02x", when, got, want)
+		}
 	}
-
-	// Write a command to 0x5FC (clears status in naive RAM, but we re-assert).
-	m.Write(0x5FC, bus.Word, 0x0002)
-	got = m.Read(sciStatusOffset, bus.Byte)
-	if got&want != want {
-		t.Errorf("after command write, SCI status = %#02x, want bits 0+1+2 still set", got)
+	status("fresh", idle)
+	m.Write(0x5FC, bus.Word, 0x0000)
+	m.Write(0x5FE, bus.Word, 0x0800) // WPR 0
+	m.Write(0x5FE, bus.Word, 0x1234)
+	status("after a command", idle)
+	m.Write(0x5FE, bus.Word, 0x0C00) // RPR 0
+	status("with a word to read", idle|0x04)
+	if got := m.Read(0x5FE, bus.Word); got != 0x1234 {
+		t.Errorf("RPR reads %#04x, want 0x1234", got)
 	}
-
-	// Explicit clear of status byte: override must still win on next read.
-	m.b[sciStatusOffset] = 0x00 // simulate cleared-without-command write path
-	got = m.Read(sciStatusOffset, bus.Byte)
-	if got&want != want {
-		t.Errorf("after manual clear, SCI status read = %#02x, want bits 0+1+2 still set", got)
-	}
-}
-
-// TestSCIStatusWordRead verifies that a word read at 0x5FC also exposes the
-// ready bits in the low byte (= 0x5FD position).
-func TestSCIStatusWordRead(t *testing.T) {
-	m := NewHP8593AMMIO()
-	w := m.Read(0x5FC, bus.Word)
-	if w&sciStatusReady != sciStatusReady {
-		t.Errorf("word read at 0x5FC = %#04x, want low byte bits 0+1+2 set", w)
-	}
+	status("after reading it", idle)
+	m.Display = nil
+	status("without a display", sciStatusReady)
 }
 
 // TestSweepStatusReady verifies that word reads of the sweep-status register

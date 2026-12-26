@@ -5,9 +5,8 @@ emits it and as [pkg/emu/device/hd63484/](../pkg/emu/device/hd63484/) decodes it
 Opcodes and decode behaviour are sourced from the implementation
 ([parser.go](../pkg/emu/device/hd63484/parser.go),
 [draw.go](../pkg/emu/device/hd63484/draw.go),
-[area_ops.go](../pkg/emu/device/hd63484/area_ops.go),
-[wptn.go](../pkg/emu/device/hd63484/wptn.go)) and verified against a live
-firmware command capture (`screens/crt_*.txt`). Chip-level architecture and the
+[area_ops.go](../pkg/emu/device/hd63484/area_ops.go)), checked against the manual,
+MAME and the command stream of a whole boot. Chip-level architecture and the
 host MMIO interface are in [pkg/emu/device/hd63484/doc.go](../pkg/emu/device/hd63484/doc.go);
 the Hitachi manual is [docs/hd63484_um.txt](hd63484_um.txt).
 
@@ -22,15 +21,19 @@ mistaken for the next opcode.
 
 ## 1. Coordinate system
 
-- **Firmware coordinates are Y-up** (Y increases upward, screen-math convention).
-  `setVRAMPixel` applies the flip to VRAM rows (`vramY = orgRow − y`); the faithful
-  core stores via `calcOffset` (a Y-up MAME port). So a high firmware-Y is the
-  **top** of the screen.
+- **Firmware coordinates are Y-up**: Y increases upward, and `calcOffset` subtracts
+  it, so a high firmware Y is the top of the screen.
+- **The display is 2 bits per pixel** (`CCR=0x0180`), 8 pixels per word. Colour 1 is
+  text and graticule, colour 2 the trace, so each can be erased without the other.
+- **The visible window** is firmware X −40…471, Y −22…233: 512×256 pixels from frame
+  buffer address 0. `SAR1` is −1, and one word per line is lost in the board's video
+  pipeline (`externalSkew` in [scanout.go](../pkg/emu/device/hd63484/scanout.go)).
 - **The drawing origin (ORG)** is programmed once at init: the firmware sends
   `ORG 0x4003, 0xa450` → `orgDN=1, orgDPA=0x3a45`. All draw coordinates are
   relative to this origin.
 - **Pen** = current (X, Y). MOVE commands relocate it without drawing; LINE/RECT/
-  POLY commands draw from the pen and leave it at the endpoint; DOT plots at it.
+  POLY commands draw from the pen and leave it at the endpoint, **without drawing
+  the endpoint**; DOT plots at it. The firmware ends figures with a DOT.
 - **The graph (graticule) box** sits at firmware X ∈ [0..400], Y ∈ [0..209].
   Content **left of X=0 is the left label column** (REF / PEAK / LOG / …) — so the
   hp logo and those labels live at **negative firmware-X**. Content **above
@@ -38,95 +41,75 @@ mistaken for the next opcode.
 
 ---
 
-## 2. Command set (as decoded)
+## 2. Command set
 
-Legend: **✓ rendered** · **�props** = framed & parameters consumed but visual
-effect not modelled · **stub** = recognised, gated, no effect.
-
-| Opcode (word) | Mnemonic | Args | Decode / effect | FW use |
+| Opcode | Mnemonic | Args | Effect | Firmware use |
 |---|---|---|---|---|
-| `0x0000` | NOP | 0 | no-op; FIFO padding | heavy |
-| `0x0400` | ORG | 2 (mem-addr, dot) | set drawing origin → `setORG` | init |
-| `0x08RR` | WPR | 1 | write parameter register `RR` (low 5 bits) ✓ | heavy |
-| `0x0CRR` | RPR | 0 (→1 result) | read parameter register — read-FIFO **stub** | rare |
-| `0x1800` | WPTN | 1 count + N | write pattern — **glyph blit** if count=`0x000A`, else pattern-RAM / raster ✓ | heavy |
-| `0x1C00` / `0x1400` | RPTN / SCAN | 1 | **stub** | — |
-| `0x8000` | AMOVE | 2 (X, Y) | pen ← (X, Y) ✓ | heavy |
-| `0x8400` | RMOVE | 2 (dX, dY) | pen += (dX, dY) ✓ — **this is the "pen-up" between strokes** | heavy |
-| `0x8800`/`0x8801` | ALINE | 2 (X, Y) | draw pen→(X,Y), pen←(X,Y) ✓ | yes |
-| `0x8C00`/`0x8C01` | RLINE | 2 (dX, dY) | draw pen→pen+(d), pen←end ✓ | yes |
-| `0x9000`/`0x9001` | ARCT | 2 (X, Y) | rectangle outline pen↔(X,Y) ✓ | yes |
-| `0x9400`/`0x9401` | RRCT | 2 (dX, dY) | relative rectangle outline ✓ — **the graticule box** (`9401 0190 00c8` = 400×200) | yes |
-| `0x98xx` | APLL | count + 2·N | absolute polyline: pen→v1→…→vN ✓ (mask `0xFC00`) | **trace** |
-| `0x9Cxx` | RPLL | count + 2·N | relative polyline ✓ | logo, vectors |
-| `0xA000`/`0xA001` | AFRCT | 2 | absolute filled rectangle ✓ | yes |
-| `0xA400`/`0xA401` | RFRCT | 2 | relative filled rectangle ✓ | yes |
-| `0xC000` | CRCL | 1 (radius) | circle ✓ | rare |
-| `0xCC00`/`0xCC01` | DOT | 0 | plot one pixel at the pen ✓ | yes |
-| `0x5C0x` | SCLR (area) | pattern, dX, dY | **selective area clear/fill** — RWP-addressed, logical-op under mask. *This is the firmware's actual per-sweep screen clear* (`5c02 5555 …`) ✓ | heavy |
-| `0x5800` | BLKFILL | pattern, dX, dY | block-fill display memory (POST RAM self-test at ROM 0xD6B2) ✓ | boot |
-| `0xF000`/`0xF001` | CLR | 3 (data, dX, dY) | area clear (legacy REPLACE path) ✓ | — |
-| `0xF400`/`0xF401` | SCLR | 1 (fill) | screen clear (datasheet form) **props** | — |
-| `0xE000` | PAINT | seed… | flood fill — **stub** | — |
-| `0xF8xx`/`0xFC xx` | CPY / SCPY | 4 | area copy — framed, **not performed** | — |
-| `0xD000` | GCHR | 1 | post-glyph attribute/terminator — **stub** (1 arg framed) | per-glyph |
+| `0x0000` | NOP | 0 | none | |
+| `0x0400` | ORG | 2 | set the drawing origin | init |
+| `0x0800`+r | WPR | 1 | write parameter register r | heavy |
+| `0x0C00`+r | RPR | 0 | parameter register r → read FIFO | `Pr05` after each trace piece |
+| `0x1800`+n | WPTN | count + rows | load pattern RAM from row n | every glyph and line style |
+| `0x4400` | RD | 0 | word at RWP → read FIFO, RWP+1 | power-on RAM test (32,768 times) |
+| `0x4800` | WT | 1 | word → RWP, RWP+1 | |
+| `0x5800` | CLR | data, w−1, h−1 | fill a word block at RWP | RAM test, screen clear |
+| `0x5C00`+op | SCLR | data, w−1, h−1 | combine a word block at RWP, under the mask | all erasing |
+| `0x8000` / `0x8400` | AMOVE / RMOVE | 2 | move the pen | heavy |
+| `0x8800` / `0x8C00` | ALINE / RLINE | 2 | line | grid, logo |
+| `0x9000` / `0x9400` | ARCT / RRCT | 2 | rectangle outline | graph box |
+| `0x9800` / `0x9C00` | APLL / RPLL | count + 2·N | polyline | trace, markers, logo |
+| `0xA000` / `0xA400` | APLG / RPLG | count + 2·N | polygon | |
+| `0xA800` | CRCL | 1 | circle | |
+| `0xC000` / `0xC400` | AFRCT / RFRCT | 2 | filled rectangle | |
+| `0xCC00` | DOT | 0 | one pixel at the pen | ends figures |
+| `0xD000`+dir | PTN | size | draw a cell of pattern RAM | every glyph |
 
-Anything reaching the dispatch with no handler increments `UnknownCmds` and (by
-default) panics — desync and genuinely-missing commands are surfaced, never
-silently tallied. On the Rev L operating display `UnknownCmds == 0`.
+ELPS, the arcs, PAINT, RPTN and SCAN are framed but not modelled, and panic if they
+appear. So does any other opcode. The firmware has emitted none of them so far.
 
-### 2.1 Attribute bits (`AREA : COL : OPM`)
+### 2.1 How a pixel is drawn
 
-Every graphic draw command (LINE/RECT/POLY/DOT/FRCT) carries attribute flags in
-its low 10 bits (Hitachi manual §"drawing command", lines 9083/9377). We
-interpret them as:
+The low byte of every graphic command holds `AREA:3 COL:2 OPM:3`. Each pixel goes
+through the same steps (`plot` in [draw.go](../pkg/emu/device/hd63484/draw.go)):
 
-- **AREA — bit 6 (`0x40`).** When set, the chip clips the draw to the
-  area-definition rect (parameter regs `0x08`–`0x0b`). `dispatchCmd` sets
-  `c.areaClip`; `setVRAMPixel` skips pixels outside the rect (only when the rect is
-  valid). The firmware sets the ADR to the graph before the trace/box draws, so
-  honouring this confines them to the graticule. (Disprovable via the
-  `Chip.DisableAreaClip` debug toggle.)
-- **OPM — bits 1-0 (logical op: 0 REPLACE / 1 OR / 2 AND / 3 EOR).** **Not**
-  threaded into the line/poly path — `drawLine` always *sets* the pixel. Every
-  line the firmware emits is OPM 0 or 1 (REPLACE/OR ⇒ "set bit"), which is
-  behaviourally identical on a 1-bit display, so this is currently harmless.
-  (For SCLR the op *is* honoured — see §2.2.)
-- **COL — colour bits.** Ignored (monochrome).
+1. **Pattern.** One bit of pattern RAM is taken at the pattern pointer. The pointer
+   scans from `PSX,PSY` (`Pr06`) to `PEX,PEY` (`Pr07`) and then starts again. Lines
+   use one row; PTN and filled rectangles use the block.
+2. **Colour.** COL 00 uses `CL0` for a 0 bit and `CL1` for a 1 bit. COL 01 and 10
+   leave the pixel alone for a 0 or a 1 bit.
+3. **Area.** AREA 010 (`0x40`) draws only inside the rectangle in `Pr08`–`Pr0B`.
+4. **Operation.** OPM 0 replaces, 1 ORs, 2 ANDs, 3 EORs; 4–7 replace conditionally.
 
-### 2.2 SCLR (`0x5C0x`) — the real per-sweep clear
+What that means on this screen:
 
-`0x5C0x` is the selective area clear MAME calls SCLR. It addresses the frame
-buffer by the 20-bit Read/Write Pointer (RWP, regs `0x0C`/`0x0D`), `MWR` words
-per raster line, and applies the pattern word through a logical operation under
-the mask register. `cr` bit 10 set ⇒ logical op `cr&3` (0 REPLACE / 1 OR /
-2 AND / 3 EOR) under `maskReg`; bit 10 clear ⇒ plain replace. The firmware's
-graph clear is `5c02 5555 …` = **AND** with `0x5555` (mask `0xFFFF`), repeated
-column-by-column every cycle.
+| Seen on screen | Programmed as |
+|---|---|
+| Vertical grid lines, a dot every 5 pixels | pattern `0001`, `Pr07=0040` (`PEX=4`) |
+| Horizontal grid lines, a dot every 4 pixels | pattern `1111`, `Pr07=00F0` |
+| Solid box and hp logo, although the pattern is `CCCC` | `CL0 = CL1 = 5555` |
+| Reverse-video softkey | `CL0` and `CL1` swapped |
+| Marker or edge mark removed | redrawn with `CL0 = CL1 = 0` |
+| Trace over text | `CL1=AAAA`, OPM 1 (OR) |
 
-**Why we CLEAN-CLEAR it (`Chip.CleanClear`, default on).** `X AND 0x5555` is
-idempotent and the firmware never emits the complementary `0xAAAA` for the graph
-(measured: 3338×`0x5555`, 0 regions get both phases) — so a faithful AND only
-*thins* the previous sweep's trace and the boot glyphs to a 50% residue that never
-erases (the trace "forest" + ghost glyphs). The graph is in a **single
-framebuffer repainted every cycle** (graticule grid + trace are explicit
-per-cycle draws — §3), so honoring the clear's *intent* (erase) and letting the
-repaint restore the content is both clean and correct. `execClear` therefore zeroes
-the masked bits for the AND/EOR dither-clear. A **stable-frame snapshot**
-([draw.go](../pkg/emu/device/hd63484/draw.go) `maybeFrameSnapshot`, taken when the
-graticule grid is repainted) feeds the scanout, so the momentary blank between a
-clear and its repaint never shows. Full trail: [DISPLAY_FINDINGS.md](DISPLAY_FINDINGS.md).
+The pattern pointer keeps its place between commands. The firmware reads it back
+with RPR after each piece of a trace and restores it before the next (ROM `0xCC18`),
+separately for traces A, B and C.
 
-### 2.3 WPTN (`0x1800`) — glyph blit & raster
+### 2.2 Erasing
 
-`WPTN` + count word disambiguates three uses ([wptn.go](../pkg/emu/device/hd63484/wptn.go)):
+SCLR with AND keeps one plane: `AND 5555` erases the trace and `AND AAAA` the text.
+The mask register limits text erases to whole pixels where a cell does not start on
+a word. SCLR has no area mode: the area registers stay set to the graph while text
+outside it is erased.
 
-- **count = `0x000A`** → text **glyph**: `fg, bg, row0..row7` (8×16 cell, rows
-  bottom-to-top, bit 0 = leftmost). `fg/bg` are pen selectors, not RGB.
-- **count = 1** → set the **line stipple** (`c.linePattern`): `0xFFFF` solid,
-  `0x1111` dotted, etc. Applied by `drawLine`.
-- **MAR-armed bulk raster** → 16,384 data words poured into video RAM (the
-  `0x4400` background dot fill); routed to the background plane.
+The trace is erased one word (8 pixels) at a time just ahead of where it is drawn,
+so the frame buffer always holds a complete picture apart from that gap.
+
+### 2.3 Text
+
+A glyph is a 10-row WPTN followed by `PTN 0907`, an 8×10 cell. Rows run bottom to
+top: two rows for descenders and underlines, then eight for the body. Bit 0 is the
+leftmost pixel.
 
 ---
 
@@ -135,9 +118,9 @@ clear and its repaint never shows. Full trail: [DISPLAY_FINDINGS.md](DISPLAY_FIN
 Order observed in a live operating-display capture (`screens/crt_*.txt`):
 
 ```
-5c02 5555 0000 00d1     SCLR — AND-0x5555 dither-clear the graph region
-1800 0001 ffff          WPTN count=1 — set line stipple solid (0xFFFF)
-0805 0000               WPR reg5 = 0
+5c02 5555 0000 00d1     SCLR — erase the trace in the next 8 columns
+1800 0001 ffff          WPTN count=1 — all-ones line pattern
+0805 0000               WPR Pr05 = 0, pattern pointer to the start
 8000 0187 000a          AMOVE to the trace start
 9841 0008 …             APLL ×8 — a trace segment (AREA bit set → clipped to graph)
 …                       (401-vertex trace polyline, X stepping 0→400)
@@ -146,9 +129,8 @@ Order observed in a live operating-display capture (`screens/crt_*.txt`):
 …                       (the hp logo — see §4)
 ```
 
-So a frame = **clear (SCLR) → stipple setup → trace (APLL) → box (RRCT) →
-glyphs (WPTN) → static chrome (logo)**. The trace and box are AREA-clipped to the
-graph; glyphs and the logo are not.
+The first four lines repeat across the graph; the rest is drawn when it changes. The
+trace is clipped to the graph (AREA 010). Text, box and logo are not.
 
 ---
 
@@ -189,38 +171,17 @@ Rendered shape (firmware coords, Y-up — top row is high Y):
 ....#..........    h-ascender bottom
 ```
 
-**Key facts (settled, do not re-litigate):**
-
-1. **Every opcode and coordinate decodes faithfully** — no masked bits, nothing
-   dropped (`UnknownCmds == 0`). Verified by replaying the captured FIFO through a
-   fresh chip word-by-word ([topleft_test.go](../pkg/emu/machine/topleft_test.go),
-   [hplogo_test.go](../pkg/emu/device/hd63484/hplogo_test.go)).
-2. **The "discontinuities" are the firmware's own `RMOVE` (pen-up, `0x8400`)
-   commands** between strokes — like lifting a pen between letters. They are not a
-   decode bug.
-3. **AREA-clip is not involved** — the logo's commands render pixel-identically
-   with `DisableAreaClip` on (clip rect is the graph; the logo is outside it but
-   its draw commands don't have the AREA bit set the way the trace/box do).
-4. The figure is a recognisable italic "hp"; it looks rough on screen only
-   because it is a ~15×10-pixel amber monogram.
-
-**Open (minor):** in the live scanout the "p" bowl renders cleanly but the "h"
-diagonal ascender shows only ~2 of its 8 pixels. Clipping is ruled out, so this
-is **scanout addressing** (calc-offset aliasing) in the negative-X / high-Y
-corner near the SAR1 window edge — the same addressing layer as the top-left wrap
-band, not the command decode.
+The gaps between strokes are the firmware's own pen-up moves. The strokes are solid
+because both colour registers are `5555`. The result matches the photograph of the
+real unit, [8593E_disp.jpeg](8593E_disp.jpeg).
 
 ---
 
 ## 5. Diagnostic tooling
 
-- [topleft_test.go](../pkg/emu/machine/topleft_test.go) — boots the firmware,
-  renders the live scanout + a by-command core view, isolates compact vector
-  figures (the logo), and replays the captured FIFO word-by-word to dump the raw
-  opcodes behind any segment in a region. `NOAREACLIP=1` re-renders with the AREA
-  clip disabled.
-- [hplogo_test.go](../pkg/emu/device/hd63484/hplogo_test.go) — replays a
-  `screens/crt_*.txt` capture, dumps line/dot logs and the by-command render.
-- `Chip.EnableLineLog()` / `EnableDotLog()` / `StartCmdCapture()` / `CmdCapture()`
-  — the introspection hooks these probes use.
-- `Chip.DisableAreaClip` — debug toggle to bypass the AREA-mode clip.
+- `Chip.RenderScanoutByCmd()` colours each pixel by the command that lit it.
+- `Chip.StartCmdCapture()` / `CmdCapture()` record the command stream. Feeding it to a
+  fresh `Chip` redraws a whole boot in under 0.1 s, which is the quickest way to try
+  a change.
+- `Chip.EnableLineLog()`, `EnableDotLog()` and `ClearLog` record single operations.
+- [draw_test.go](../pkg/emu/device/hd63484/draw_test.go) has a test for each rule above.

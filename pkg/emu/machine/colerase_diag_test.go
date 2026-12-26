@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
+	"github.com/windhooked/HP859X_SA/pkg/emu/device/hd63484"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
@@ -29,15 +30,16 @@ func TestColEraseDiag(t *testing.T) {
 	m.SweepDrive = true
 	m.BootToOperatingWithSweep(250_000_000)
 	chip := m.MMIO.Display.Chip
-	chip.ClearColLogOn = true
-	chip.ClearColExt = func() uint32 { return m.CPU.Reg(cpu.A5) }
+	var log [][3]uint32 // word address, sweep position (A5), data
+	chip.ClearLog = func(r hd63484.ClearRec) {
+		log = append(log, [3]uint32{r.RWP, m.CPU.Reg(cpu.A5), uint32(r.Data)})
+	}
 	chip.APLLColorHist = map[uint16]int{}
 	t.Logf("A9A2 (samples/point) = %d", m.Bus.Read(0xFFA9A2, 2))
 	for i := 0; i < 60; i++ {
 		m.bootLoop(2_000_000, nil)
 	}
 	t.Logf("APLL draws by CL1: %v", chip.APLLColorHist)
-	log := chip.ClearColLog
 	t.Logf("%d column ops logged", len(log))
 	// Correlate bar column vs A5 sample index for the first 40 ops.
 	for i, e := range log {

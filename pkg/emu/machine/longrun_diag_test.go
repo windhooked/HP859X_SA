@@ -9,9 +9,7 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
-// Scratch: long natural run with faithful SCLR (CleanClear=false) vs clean
-// clear — does the faithful dither render the dotted graticule grid (the
-// trace_longrun.png reference) without leaving a permanent trace forest?
+// Scratch: does a long natural run leave residue in either bit-plane?
 func popcount(w uint16) int {
 	n := 0
 	for ; w != 0; w &= w - 1 {
@@ -32,12 +30,11 @@ func TestLongrunGridDiag(t *testing.T) {
 	if v := os.Getenv("PACE"); v != "" {
 		fmt.Sscanf(v, "%d", &pace)
 	}
-	for _, clean := range []bool{true, false} {
+	{
 		m, _ := New8593A(rom)
 		if pace > 0 {
 			m.SweepCyclesPerPoint = pace
 		}
-		m.MMIO.Display.Chip.CleanClear = clean
 		m.CPU.Reset()
 		m.MMIO.SweepActive = true
 		m.SweepDrive = true
@@ -47,7 +44,6 @@ func TestLongrunGridDiag(t *testing.T) {
 			m.bootLoop(2_000_000, nil)
 		}
 		chip := m.MMIO.Display.Chip
-		chip.SetRenderLive(true) // LIVE buffer (the snapshot may be stale)
 		img := chip.RenderScanout()
 		lit := 0
 		for i := 0; i < len(img.Pix); i += 4 {
@@ -68,14 +64,11 @@ func TestLongrunGridDiag(t *testing.T) {
 			}
 		}
 		t.Logf("  graph-region phase census: odd(AAAA-phase)=%d even(5555-phase)=%d", oddN, evenN)
-		name := "../../../screens/longrun_clean.png"
-		if !clean {
-			name = "../../../screens/longrun_faithful.png"
-		}
+		name := "../../../screens/longrun_faithful.png"
 		if f, err := os.Create(name); err == nil {
 			png.Encode(f, img)
 			f.Close()
 		}
-		t.Logf("CleanClear=%v: %d lit pixels -> %s", clean, lit, name)
+		t.Logf("%d lit pixels -> %s", lit, name)
 	}
 }

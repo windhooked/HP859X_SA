@@ -8,15 +8,9 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
-// TestGraticuleGridVisible pins the FINDING (docs/HD63484_DRAWING_COMMANDS.md)
-// that the graticule is the firmware's 10×8 VECTOR grid — explicit ALINE/RLINE
-// division lines + an ARCT box — repainted EVERY display cycle (verified: 9
-// vertical + 7 horizontal long axis-aligned lines, ×11 per capture). It is NOT
-// the 0x4400 raster dither (an earlier, now-disproven theory). Under clean-clear
-// the grid survives because the stable-frame snapshot captures the buffer right
-// after the grid repaint. This test asserts the grid renders in the visible graph
-// — several regularly-spaced vertical columns in the upper graph interior (above
-// the trace band), in the register-derived scanout.
+// TestGraticuleGridVisible checks that the firmware's 10×8 vector grid (dotted
+// RLINEs inside an RRCT box) shows in the graph: horizontal divisions spanning it
+// above the trace.
 func TestGraticuleGridVisible(t *testing.T) {
 	rom, err := romloader.LoadDir("../../../hp8593a_eeproms")
 	if err != nil {
@@ -44,7 +38,7 @@ func TestGraticuleGridVisible(t *testing.T) {
 
 	// Count HORIZONTAL grid lines: the firmware's amplitude divisions span the full
 	// graph width, so a grid row lights a large fraction of x0..x1; empty graph rows
-	// light ~nothing (clean-clear leaves no dither residue). The 8-division grid
+	// light ~nothing (nothing is left behind by erases). The 8-division grid
 	// gives ~7 interior horizontals + the box top edge. (The vertical divisions are
 	// too finely dotted to threshold per-column, so we assert on the horizontals.)
 	span := x1 - x0

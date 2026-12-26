@@ -9,7 +9,7 @@ import (
 )
 
 // Scratch: during the F9 menu-switch label redraw, are label-region clears
-// executed or skipped (SCLR no-area-def no-op branch)?
+// issued?
 func TestGlyphOverlapDiag(t *testing.T) {
 	if os.Getenv("DIAG") == "" {
 		t.Skip("DIAG=1")
@@ -30,12 +30,10 @@ func TestGlyphOverlapDiag(t *testing.T) {
 		m.ATKeyboard.Enqueue(device.ATBreak(k)...)
 		m.driveHPIB(4_000_000, func() bool { return !m.ATKeyboard.Pending() })
 	}
-	b0 := []int{chip.ScreenClears, chip.AreaClears, chip.SCLRNoAreaDef}
+	clears := chip.AreaClears
 	typeKey(device.ATKeyF9) // FREQUENCY: menu switch + label redraw
 	m.driveHPIB(100_000_000, nil)
 	typeKey(device.ATKeyF2) // START FREQ: labels paint (b070.0 set)
 	m.driveHPIB(150_000_000, nil)
-	t.Logf("deltas over F9+F2: ScreenClears=%d AreaClears=%d SCLRNoAreaDef=%d (last skipped: rwp=%#x ax=%d ay=%d pat=%#x)",
-		chip.ScreenClears-b0[0], chip.AreaClears-b0[1], chip.SCLRNoAreaDef-b0[2],
-		chip.SCLRNoAreaLast[0], chip.SCLRNoAreaLast[1], chip.SCLRNoAreaLast[2], chip.SCLRNoAreaLast[3])
+	t.Logf("CLR/SCLR over F9+F2: %d", chip.AreaClears-clears)
 }
