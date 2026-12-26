@@ -1975,7 +1975,7 @@
   ╎╎╎╎╎╎╎   ; CALL XREF from fcn.00000b68 @ 0x5ed86
 ┌ fcn.00000d12();
 └ ────────< 0x00000d12      4ef90004376c   jmp   fcn.0004376c
-  ╎╎╎╎╎╎╎   ; XREFS(299)
+  ╎╎╎╎╎╎╎   ; XREFS(312)
 ┌ fcn.00000d18();
 │ ────────< 0x00000d18      4ef9000349b6   jmp   0x349b6
   ────────< 0x00000d1e      4ef900071258   jmp   0x71258.l
@@ -154293,139 +154293,108 @@
         │   0x000700f8      4b444641       
         │   0x000700f9      4446           neg.w d6
         │   0x000700fb      413b           invalid
-        │   0x000700fd      454c53ff       
-        │   0x000700fe      4c53ff3b       
-        │   0x000700ff      53ff3bff       
-        │   0x00070100      ff3b           invalid
-        │   0x00070102      ff5f           invalid
-        │   0x00070104      ff58           invalid
-        │   0x00070106      ff28           invalid
-        │   0x00070108      ff5f           invalid
-        │   0x0007010a      ff2d           invalid
-        │   0x0007010c      ff29           invalid
-        │   0x0007010e      ff34           invalid
-        │   0x00070110      ff30           invalid
-        │   0x00070112      ff7d           invalid
-        │   0x00070114      ff45           invalid
-        │   0x00070116      ff44           invalid
-        │   0x00070118      ff46           invalid
-        │   0x0007011a      ff00           invalid
+        │   0x000700fd      454c5345       
+        │   0x000700fe      4c53453b       
+        │   0x000700ff      5345           subq.w 0x1, d5
+        │   0x00070101      3b7b5f5f583d   move.w ([0x70103pc]), 0x583d(a5)
+        │   0x00070107      285f           movea.l (a7)+, a4
+        │   0x00070109      5f58           subq.w 0x7, (a0)+
+        │   0x0007010b      2d31292f3430.  move.l ([0x3430, a1], d2.l, 0x303b7d3b), -(a6)
+        │   0x00070115      454e4449       
+        │   0x00070116      4e44           trap  0x4
+        │   0x00070118      49463b00       
+        │   0x00070119      463b004e       
+        │   0x0007011a      3b00           move.w d0, -(a5)
         │   ; CODE XREF from fcn.00000d18 @ +0xa2
-  ────────> 0x0007011c      ff56           invalid
-        │   0x0007011e      ff00           invalid
-        │   0x00070120      ff3c           invalid
-        │   0x00070122      fffb           invalid
-        │   0x00070124      fffa           invalid
-        │   0x00070126      fffa           invalid
-        │   0x00070128      ffb8           invalid
-        │   0x0007012a      ff18           invalid
-        │   0x0007012c      ff5e           invalid
-        │   0x0007012e      ff75           invalid
-        │   0x00070130      ff49           invalid
-        │   0x00070132      ff28           invalid
-        │   0x00070134      ff53           invalid
-        │   0x00070136      ff49           invalid
-        │   0x00070138      ff28           invalid
-        │   0x0007013a      ff35           invalid
-        │   0x0007013c      ff31           invalid
-        │   0x0007013e      ff29           invalid
-        │   0x00070140      ff26           invalid
-        │   0x00070142      ff53           invalid
-        │   0x00070144      ff29           invalid
-        │   0x00070146      ff7b           invalid
-        │   0x00070148      ff5f           invalid
-        │   0x0007014a      ff2d           invalid
-        │   0x0007014c      ff4d           invalid
-        │   0x0007014e      ff46           invalid
-        │   0x00070150      ff45           invalid
-        │   0x00070152      ff44           invalid
-        │   0x00070154      ff32           invalid
-        │   0x00070156      ff2c           invalid
-        │   0x00070158      ff2c           invalid
-        │   0x0007015a      ff29           invalid
-        │   0x0007015c      ff5f           invalid
-        │   0x0007015e      ff59           invalid
-        │   0x00070160      ff28           invalid
-        │   0x00070162      ff53           invalid
-        │   0x00070164      ff49           invalid
-        │   0x00070166      ff4c           invalid
-        │   0x00070168      ff28           invalid
-        │   0x0007016a      ff37           invalid
-        │   0x0007016c      ff31           invalid
-        │   0x0007016e      ff2c           invalid
-        │   0x00070170      ff36           invalid
-        │   0x00070172      ff2d           invalid
-        │   0x00070174      ff30           invalid
-        │   0x00070176      ff30           invalid
-        │   0x00070178      ff2a           invalid
-        │   0x0007017a      ff4d           invalid
-        │   0x0007017c      ff41           invalid
-        │   0x0007017e      ff4e           invalid
-        │   0x00070180      ff34           invalid
-        │   0x00070182      ff30           invalid
-        │   0x00070184      ff3b           invalid
-        │   0x00070186      ff5f           invalid
-        │   0x00070188      ff2d           invalid
-        │   0x0007018a      ff5f           invalid
-        │   0x0007018c      ff59           invalid
-        │   0x0007018e      ff7d           invalid
-        │   0x00070190      ff45           invalid
-        │   0x00070192      ff53           invalid
-        │   0x00070194      ff20           invalid
-        │   0x00070196      ff49           invalid
-        │   0x00070198      ff28           invalid
-        │   0x0007019a      ff4b           invalid
-        │   0x0007019c      ff4c           invalid
-        │   0x0007019e      ff4f           invalid
-        │   0x000701a0      ff45           invalid
-        │   0x000701a2      ff20           invalid
-        │   0x000701a4      ff5f           invalid
-        │   0x000701a6      ff58           invalid
-        │   0x000701a8      ff3d           invalid
-        │   0x000701aa      ff3b           invalid
-        │   0x000701ac      ff5f           invalid
-        │   0x000701ae      ff3d           invalid
-        │   0x000701b0      ff4c           invalid
-        │   0x000701b2      ff7d           invalid
-        │   0x000701b4      ff45           invalid
-        │   0x000701b6      ff53           invalid
-        │   0x000701b8      ff20           invalid
-        │   0x000701ba      ff5f           invalid
-        │   0x000701bc      ff58           invalid
-        │   0x000701be      ff3d           invalid
-        │   0x000701c0      ff53           invalid
-        │   0x000701c2      ff49           invalid
-        │   0x000701c4      ff4c           invalid
-        │   0x000701c6      ff28           invalid
-        │   0x000701c8      ff36           invalid
-        │   0x000701ca      ff38           invalid
-        │   0x000701cc      ff39           invalid
-        │   0x000701ce      ff3b           invalid
-        │   0x000701d0      ff54           invalid
-        │   0x000701d2      ff28           invalid
-        │   0x000701d4      ff5f           invalid
-        │   0x000701d6      ff2c           invalid
-        │   0x000701d8      ff4d           invalid
-        │   0x000701da      ff46           invalid
-        │   0x000701dc      ff45           invalid
-        │   0x000701de      ff44           invalid
-        │   0x000701e0      ff32           invalid
-        │   0x000701e2      ff2c           invalid
-        │   0x000701e4      ff35           invalid
-        │   0x000701e6      ff31           invalid
-        │   0x000701e8      ff29           invalid
-        │   0x000701ea      ff29           invalid
-        │   0x000701ec      ff7d           invalid
-        │   0x000701ee      ff49           invalid
-        │   0x000701f0      ff28           invalid
-        │   0x000701f2      ff5f           invalid
-        │   0x000701f4      ff3c           invalid
-        │   0x000701f6      ff7c           invalid
-        │   0x000701f8      ff5f           invalid
-        │   0x000701fa      ff55           invalid
-        │   0x000701fc      ff34           invalid
-        │   0x000701fe      ff20           invalid
-        │   0x00070200      5f5f           subq.w 0x7, (a7)+
+  ────────> 0x0007011c      4e560000       link.w a6, 0x0
+        │   0x00070120      3f3c00fb       move.w 0xfb, -(a7)
+        │   0x00070124      41fafefa       lea.l 0x70020(pc), a0
+        │   0x00070128      4eb80d18       jsr   fcn.00000d18
+        │   0x0007012c      4e5e           unlk  a6
+        │   0x0007012e      4e75           rts
+        │   0x00070130      7b494628       
+        │   0x00070131      4946284d       
+        │   0x00070132      46284d53       not.b 0x4d53(a0)
+        │   0x00070136      42495428       
+        │   0x00070137      49542835       
+        │   0x00070138      54283535       addq.b 0x2, 0x3535(a0)
+        │   0x0007013c      2c3133292626   move.l ([0x2626, a1, d3.w * 2]), d6
+        │   0x00070142      21535029       move.l (a3), 0x5029(a0)
+        │   0x00070146      207b5f5f       movea.l ([0x70148pc]), a0
+        │   0x0007014a      582d3d4d       addq.b 0x4, 0x3d4d(a5)
+        │   0x0007014e      5346           subq.w 0x1, d6
+        │   0x00070150      49454c44       
+        │   0x00070151      454c4428       
+        │   0x00070152      4c442832       
+        │   0x00070153      44283236       neg.b 0x3236(a0)
+        │   0x00070157      2c382c39       move.l 0x2c39.w, d6
+        │   0x0007015b      293b5f5f       move.l ([0x7015dpc]), -(a4)
+        │   0x0007015f      593d284d       
+        │   0x00070160      3d284d53       move.w 0x4d53(a0), -(a6)
+        │   0x00070164      4649454c       
+        │   0x00070165      49454c44       
+        │   0x00070166      454c4428       
+        │   0x00070167      4c442832       
+        │   0x00070168      44283237       neg.b 0x3237(a0)
+        │   0x0007016c      2c31352c3136   move.l 0x3136(a1, d3.w * 4), d6
+        │   0x00070172      292d3430       move.l 0x3430(a5), -(a4)
+        │   0x00070176      3030292a464d.  move.w ([0x464d, a0, d2.l], 0x4741), d0
+        │   0x0007017e      494e2f34       
+        │   0x0007017f      4e2f3430       
+        │   0x00070180      2f343030       move.l 0x30(a4, d3.w), -(a7)
+        │   0x00070184      303b5f5f       move.w ([0x70186pc]), d0
+        │   0x00070188      412d           invalid
+        │   0x0007018a      3d5f5f59       move.w (a7)+, 0x5f59(a6)
+        │   0x0007018e      3b7d2045       
+        │   0x0007018f      7d20454c       
+        │   0x00070190      2045           movea.l d5, a0
+        │   0x00070192      4c534520       
+        │   0x00070193      5345           subq.w 0x1, d5
+        │   0x00070195      207b4946       movea.l ([0x70197pc]), a0
+        │   0x00070199      284d           movea.l a5, a4
+        │   0x0007019b      4b444c4d       
+        │   0x0007019c      444c4d4f       
+        │   0x0007019d      4c4d4f44       
+        │   0x0007019e      4d4f4445       
+        │   0x0007019f      4f444529       
+        │   0x000701a0      4445           neg.w d5
+        │   0x000701a2      2920           move.l -(a0), -(a4)
+        │   0x000701a4      7b5f5f58       
+        │   0x000701a5      5f5f           subq.w 0x7, (a7)+
+        │   0x000701a7      582d3d31       addq.b 0x4, 0x3d31(a5)
+        │   0x000701ab      3b5f5f59       move.w (a7)+, 0x5f59(a5)
+        │   0x000701af      3d444c3b       move.w d4, 0x4c3b(a6)
+        │   0x000701b3      7d20454c       
+        │   0x000701b4      2045           movea.l d5, a0
+        │   0x000701b6      4c534520       
+        │   0x000701b7      5345           subq.w 0x1, d5
+        │   0x000701b9      207b5f5f       movea.l ([0x701bbpc]), a0
+        │   0x000701bd      582d3d4d       addq.b 0x4, 0x3d4d(a5)
+        │   0x000701c1      5346           subq.w 0x1, d6
+        │   0x000701c3      49454c44       
+        │   0x000701c4      454c4428       
+        │   0x000701c5      4c442832       
+        │   0x000701c6      44283236       neg.b 0x3236(a0)
+        │   0x000701ca      2c382c39       move.l 0x2c39.w, d6
+        │   0x000701ce      293b4354       move.l (a16, invalid.w), -(a4)
+        │   0x000701d2      4128           invalid
+        │   0x000701d4      5f5f           subq.w 0x7, (a7)+
+        │   0x000701d6      592c284d       subq.b 0x4, 0x284d(a4)
+        │   0x000701da      5346           subq.w 0x1, d6
+        │   0x000701dc      49454c44       
+        │   0x000701dd      454c4428       
+        │   0x000701de      4c442832       
+        │   0x000701df      44283237       neg.b 0x3237(a0)
+        │   0x000701e3      2c31352c3136   move.l 0x3136(a1, d3.w * 4), d6
+        │   0x000701e9      2929293b       move.l 0x293b(a1), -(a4)
+        │   0x000701ed      7d3b4946       
+        │   0x000701ee      3b494628       move.w a1, 0x4628(a5)
+        │   0x000701f2      5f5f           subq.w 0x7, (a7)+
+        │   0x000701f4      553c337c       
+        │   0x000701f5      3c337c7c       move.w 0x7c(a3, d7.l), d6
+        │   0x000701f9      5f5f           subq.w 0x7, (a7)+
+        │   0x000701fb      553e3429       
+        │   0x000701fc      3e3429205f5f   move.w 0x5f5f(a4, d2.l), d7
         │   0x00070202      412d           invalid
         │   0x00070204      3d5f5f59       move.w (a7)+, 0x5f59(a6)
         │   0x00070208      3b454c53       move.w d5, 0x4c53(a5)
@@ -154537,142 +154506,127 @@
         │   0x000702fa      3b00           move.w d0, -(a5)
         │   ; CODE XREF from fcn.00000d18 @ +0xd4a
   ────────> 0x000702fc      4e560000       link.w a6, 0x0
-        │   0x00070300      ff3c           invalid
-        │   0x00070302      ffc3           invalid
-        │   0x00070304      fffa           invalid
-        │   0x00070306      ff32           invalid
-        │   0x00070308      ffb8           invalid
-        │   0x0007030a      ff18           invalid
-        │   0x0007030c      ff5e           invalid
-        │   0x0007030e      ff75           invalid
-        │   0x00070310      ff45           invalid
-        │   0x00070312      ff54           invalid
-        │   0x00070314      ff20           invalid
-        │   0x00070316      ff6e           invalid
-        │   0x00070318      ff63           invalid
-        │   0x0007031a      ff69           invalid
-        │   0x0007031c      ff65           invalid
-        │   0x0007031e      ff20           invalid
-        │   0x00070320      ff20           invalid
-        │   0x00070322      ff20           invalid
-        │   0x00070324      ff20           invalid
-        │   0x00070326      ff20           invalid
-        │   0x00070328      ff20           invalid
-        │   0x0007032a      ff20           invalid
-        │   0x0007032c      ff20           invalid
-        │   0x0007032e      ff20           invalid
-        │   0x00070330      ff20           invalid
-        │   0x00070332      ff20           invalid
-        │   0x00070334      ff20           invalid
-        │   0x00070336      ff20           invalid
-        │   0x00070338      ff20           invalid
-        │   0x0007033a      ff20           invalid
-        │   0x0007033c      ff20           invalid
-        │   0x0007033e      ff20           invalid
-        │   0x00070340      ff20           invalid
-        │   0x00070342      ff3b           invalid
+        │   0x00070300      3f3c00c3       move.w 0xc3, -(a7)
+        │   0x00070304      41faff32       lea.l 0x70238(pc), a0
+        │   0x00070308      4eb80d18       jsr   fcn.00000d18
+        │   0x0007030c      4e5e           unlk  a6
+        │   0x0007030e      4e75           rts
+        │   0x00070310      5445           addq.w 0x2, d5
+        │   0x00070312      5854           addq.w 0x4, (a4)
+        │   0x00070314      7e20           moveq 0x20, d7
+        │   0x00070316      496e6163       
+        │   0x00070317      6e61           bgt.b 0x7037a
+        │   0x00070319      6374           bls.b 0x7038f
+        │   0x0007031b      6976           bvs.b 0x70393
+        │   0x0007031d      6520           bcs.b 0x7033f
+        │   0x0007031f      2020           move.l -(a0), d0
+        │   0x00070321      2020           move.l -(a0), d0
+        │   0x00070323      2020           move.l -(a0), d0
+        │   0x00070325      2020           move.l -(a0), d0
+        │   0x00070327      2020           move.l -(a0), d0
+        │   0x00070329      2020           move.l -(a0), d0
+        │   0x0007032b      2020           move.l -(a0), d0
+        │   0x0007032d      2020           move.l -(a0), d0
+        │   0x0007032f      2020           move.l -(a0), d0
+        │   0x00070331      2020           move.l -(a0), d0
+        │   0x00070333      2020           move.l -(a0), d0
+        │   0x00070335      2020           move.l -(a0), d0
+        │   0x00070337      2020           move.l -(a0), d0
+        │   0x00070339      2020           move.l -(a0), d0
+        │   0x0007033b      2020           move.l -(a0), d0
+        │   0x0007033d      2020           move.l -(a0), d0
+        │   0x0007033f      2020           move.l -(a0), d0
+        │   0x00070341      207e3b4e       
+        │   0x00070342      7e3b           moveq 0x3b, d7
         │   ; CODE XREF from fcn.00000d18 @ +0x9c
-  ────────> 0x00070344      ff56           invalid
-        │   0x00070346      ff00           invalid
-        │   0x00070348      ff3c           invalid
-        │   0x0007034a      ff34           invalid
-        │   0x0007034c      fffa           invalid
-        │   0x0007034e      ffc2           invalid
-        │   0x00070350      ffb8           invalid
-        │   0x00070352      ff18           invalid
-        │   0x00070354      ff5e           invalid
-        │   0x00070356      ff75           invalid
-        │   0x00070358      ff49           invalid
-        │   0x0007035a      ff28           invalid
-        │   0x0007035c      ff5f           invalid
-        │   0x0007035e      ff3d           invalid
-        │   0x00070360      ff31           invalid
-        │   0x00070362      ff20           invalid
-        │   0x00070364      ff45           invalid
-        │   0x00070366      ff54           invalid
-        │   0x00070368      ff7e           invalid
-        │   0x0007036a      ff7e           invalid
-        │   0x0007036c      ff3b           invalid
-        │   0x0007036e      ff4c           invalid
-        │   0x00070370      ff45           invalid
-        │   0x00070372      ff7b           invalid
-        │   0x00070374      ff46           invalid
-        │   0x00070376      ff5f           invalid
-        │   0x00070378      ff5a           invalid
-        │   0x0007037a      ff3d           invalid
-        │   0x0007037c      ff29           invalid
-        │   0x0007037e      ff54           invalid
-        │   0x00070380      ff58           invalid
-        │   0x00070382      ff28           invalid
-        │   0x00070384      ff42           invalid
-        │   0x00070386      ff29           invalid
-        │   0x00070388      ff45           invalid
-        │   0x0007038a      ff53           invalid
-        │   0x0007038c      ff20           invalid
-        │   0x0007038e      ff45           invalid
-        │   0x00070390      ff54           invalid
-        │   0x00070392      ff7e           invalid
-        │   0x00070394      ff7e           invalid
-        │   0x00070396      ff3b           invalid
-        │   0x00070398      ff3b           invalid
-        │   0x0007039a      ff3b           invalid
-        │   ; CODE XREF from fcn.00000d18 @ +0x276
-  ────────> 0x0007039c      ff56           invalid
-        │   0x0007039e      ff00           invalid
-        │   0x000703a0      ff3c           invalid
-        │   0x000703a2      ff44           invalid
-        │   0x000703a4      fffa           invalid
-        │   0x000703a6      ffb2           invalid
-        │   0x000703a8      ffb8           invalid
-        │   0x000703aa      ff18           invalid
-        │   0x000703ac      ff5e           invalid
-        │   0x000703ae      ff75           invalid
-        │   0x000703b0      ff49           invalid
-        │   0x000703b2      ff28           invalid
-        │   0x000703b4      ff53           invalid
-        │   0x000703b6      ff49           invalid
-        │   0x000703b8      ff28           invalid
-        │   0x000703ba      ff2c           invalid
-        │   0x000703bc      ff29           invalid
-        │   0x000703be      ff7c           invalid
-        │   0x000703c0      ff53           invalid
-        │   0x000703c2      ff49           invalid
-        │   0x000703c4      ff28           invalid
-        │   0x000703c6      ff2c           invalid
-        │   0x000703c8      ff29           invalid
-        │   0x000703ca      ff20           invalid
-        │   0x000703cc      ff45           invalid
-        │   0x000703ce      ff54           invalid
-        │   0x000703d0      ff7e           invalid
-        │   0x000703d2      ff7e           invalid
-        │   0x000703d4      ff3b           invalid
-        │   0x000703d6      ff4c           invalid
-        │   0x000703d8      ff45           invalid
-        │   0x000703da      ff7b           invalid
-        │   0x000703dc      ff46           invalid
-        │   0x000703de      ff4d           invalid
-        │   0x000703e0      ff42           invalid
-        │   0x000703e2      ff54           invalid
-        │   0x000703e4      ff39           invalid
-        │   0x000703e6      ff38           invalid
-        │   0x000703e8      ff7c           invalid
-        │   0x000703ea      ff4d           invalid
-        │   0x000703ec      ff42           invalid
-        │   0x000703ee      ff54           invalid
-        │   0x000703f0      ff39           invalid
-        │   0x000703f2      ff33           invalid
-        │   0x000703f4      ff20           invalid
-        │   0x000703f6      ff45           invalid
-        │   0x000703f8      ff54           invalid
-        │   0x000703fa      ff7e           invalid
-        │   0x000703fc      ff7e           invalid
-        │   0x000703fe      ff3b           invalid
-        │   0x00070400      454c5345       
-        │   0x00070401      4c534520       
-        │   0x00070402      5345           subq.w 0x1, d5
-        │   0x00070404      207b4946       movea.l ([0x70406pc]), a0
-        │   0x00070408      284d           movea.l a5, a4
-        │   0x0007040a      5342           subq.w 0x1, d2
+  ────────> 0x00070344      4e560000       link.w a6, 0x0
+        │   0x00070348      3f3c0034       move.w 0x34, -(a7)
+        │   0x0007034c      41faffc2       lea.l 0x70310(pc), a0
+        │   0x00070350      4eb80d18       jsr   fcn.00000d18
+        │   0x00070354      4e5e           unlk  a6
+        │   0x00070356      4e75           rts
+        │   0x00070358      7b494628       
+        │   0x00070359      4946285f       
+        │   0x0007035a      46285f5f       not.b 0x5f5f(a0)
+        │   0x0007035e      5a3d3d31       
+        │   0x0007035f      3d3d3129       
+        │   0x00070360      3d3129205445   move.w 0x5445(a1, d2.l), -(a6)
+        │   0x00070366      5854           addq.w 0x4, (a4)
+        │   0x00070368      287e417e       
+        │   0x00070369      7e41           moveq 0x41, d7
+        │   0x0007036b      7e29           moveq 0x29, d7
+        │   0x0007036d      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x00070371      4520           invalid
+        │   0x00070373      7b494628       
+        │   0x00070374      4946285f       
+        │   0x00070375      46285f5f       not.b 0x5f5f(a0)
+        │   0x00070379      5a3d3d32       
+        │   0x0007037a      3d3d3229       
+        │   0x0007037b      3d3229205445   move.w 0x5445(a2, d2.l), -(a6)
+        │   0x00070381      5854           addq.w 0x4, (a4)
+        │   0x00070383      287e427e       
+        │   0x00070384      7e42           moveq 0x42, d7
+        │   0x00070386      7e29           moveq 0x29, d7
+        │   0x00070388      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x0007038c      4520           invalid
+        │   0x0007038e      5445           addq.w 0x2, d5
+        │   0x00070390      5854           addq.w 0x4, (a4)
+        │   0x00070392      287e437e       
+        │   0x00070393      7e43           moveq 0x43, d7
+        │   0x00070395      7e29           moveq 0x29, d7
+        │   0x00070397      3b7d3b7d       
+        │   0x00070398      7d3b7d3b       
+        │   0x00070399      3b7d3b4e       
+        │   0x0007039a      7d3b4e56       
+        │   0x0007039b      3b4e5600       move.w a6, 0x5600(a5)
+        │   0x0007039f      003f3c00       
+        │   0x000703a0      3f3c0044       move.w 0x44, -(a7)
+        │   0x000703a4      41faffb2       lea.l 0x70358(pc), a0
+        │   0x000703a8      4eb80d18       jsr   fcn.00000d18
+        │   0x000703ac      4e5e           unlk  a6
+        │   0x000703ae      4e75           rts
+        │   0x000703b0      7b494628       
+        │   0x000703b1      4946284d       
+        │   0x000703b2      46284d53       not.b 0x4d53(a0)
+        │   0x000703b6      42495428       
+        │   0x000703b7      49542839       
+        │   0x000703b8      5428392c       addq.b 0x2, 0x392c(a0)
+        │   0x000703bc      37297c7c       move.w 0x7c7c(a1), -(a3)
+        │   0x000703c0      4d534249       
+        │   0x000703c1      5342           subq.w 0x1, d2
+        │   0x000703c3      49542839       
+        │   0x000703c4      5428392c       addq.b 0x2, 0x392c(a0)
+        │   0x000703c8      30292920       move.w 0x2920(a1), d0
+        │   0x000703cc      5445           addq.w 0x2, d5
+        │   0x000703ce      5854           addq.w 0x4, (a4)
+        │   0x000703d0      287e417e       
+        │   0x000703d1      7e41           moveq 0x41, d7
+        │   0x000703d3      7e29           moveq 0x29, d7
+        │   0x000703d5      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x000703d9      4520           invalid
+        │   0x000703db      7b494628       
+        │   0x000703dc      4946284d       
+        │   0x000703dd      46284d53       not.b 0x4d53(a0)
+        │   0x000703e1      42495428       
+        │   0x000703e2      49542839       
+        │   0x000703e3      5428392c       addq.b 0x2, 0x392c(a0)
+        │   0x000703e7      38297c7c       move.w 0x7c7c(a1), d4
+        │   0x000703eb      4d534249       
+        │   0x000703ec      5342           subq.w 0x1, d2
+        │   0x000703ee      49542839       
+        │   0x000703ef      5428392c       addq.b 0x2, 0x392c(a0)
+        │   0x000703f3      33292054       move.w 0x2054(a1), -(a1)
+        │   0x000703f7      45585428       
+        │   0x000703f8      5854           addq.w 0x4, (a4)
+        │   0x000703fa      287e427e       
+        │   0x000703fb      7e42           moveq 0x42, d7
+        │   0x000703fd      7e29           moveq 0x29, d7
+        │   0x000703ff      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x00070403      4520           invalid
+        │   0x00070405      7b494628       
+        │   0x00070406      4946284d       
+        │   0x00070407      46284d53       not.b 0x4d53(a0)
+        │   0x0007040b      42495428       
         │   0x0007040c      49542831       
         │   0x0007040d      54283133       addq.b 0x2, 0x3133(a0)
         │   0x00070411      2c3429292054   move.l ([0x2054, a4, d2.l]), d6
@@ -154781,156 +154735,127 @@
         │   0x000704f6      2f53543b       move.l (a3), 0x543b(a7)
         │   0x000704fa      4946285f       
         │   0x000704fb      46285f5f       not.b 0x5f5f(a0)
-        │   0x000704ff      43ff3dff       
-        │   0x00070500      ff3d           invalid
-        │   0x00070502      ff39           invalid
-        │   0x00070504      ff7c           invalid
-        │   0x00070506      ff5f           invalid
-        │   0x00070508      ff3d           invalid
-        │   0x0007050a      ff32           invalid
-        │   0x0007050c      ff29           invalid
-        │   0x0007050e      ff7b           invalid
-        │   0x00070510      ff46           invalid
-        │   0x00070512      ff5f           invalid
-        │   0x00070514      ff4e           invalid
-        │   0x00070516      ff3d           invalid
-        │   0x00070518      ff29           invalid
-        │   0x0007051a      ff7b           invalid
-        │   0x0007051c      ff45           invalid
-        │   0x0007051e      ff54           invalid
-        │   0x00070520      ff7e           invalid
-        │   0x00070522      fff9           invalid
-        │   0x00070524      ff52           invalid
-        │   0x00070526      ff66           invalid
-        │   0x00070528      ff7e           invalid
-        │   0x0007052a      ff3b           invalid
-        │   0x0007052c      ff46           invalid
-        │   0x0007052e      ff21           invalid
-        │   0x00070530      ff5f           invalid
-        │   0x00070532      ff29           invalid
-        │   0x00070534      ff5f           invalid
-        │   0x00070536      ff46           invalid
-        │   0x00070538      ff3d           invalid
-        │   0x0007053a      ff41           invalid
-        │   0x0007053c      ff7d           invalid
-        │   0x0007053e      ff45           invalid
-        │   0x00070540      ff53           invalid
-        │   0x00070542      ff20           invalid
-        │   0x00070544      ff45           invalid
-        │   0x00070546      ff54           invalid
-        │   0x00070548      ff7e           invalid
-        │   0x0007054a      ff46           invalid
-        │   0x0007054c      ff65           invalid
-        │   0x0007054e      ff7e           invalid
-        │   0x00070550      ff3b           invalid
-        │   0x00070552      ff20           invalid
-        │   0x00070554      ff4c           invalid
-        │   0x00070556      ff45           invalid
-        │   0x00070558      ff7b           invalid
-        │   0x0007055a      ff46           invalid
-        │   0x0007055c      ff21           invalid
-        │   0x0007055e      ff5f           invalid
-        │   0x00070560      ff29           invalid
-        │   0x00070562      ff5f           invalid
-        │   0x00070564      ff46           invalid
-        │   0x00070566      ff3d           invalid
-        │   0x00070568      ff41           invalid
-        │   0x0007056a      ff54           invalid
-        │   0x0007056c      ff58           invalid
-        │   0x0007056e      ff28           invalid
-        │   0x00070570      ff20           invalid
-        │   0x00070572      ff72           invalid
-        │   0x00070574      ff71           invalid
-        │   0x00070576      ff29           invalid
-        │   0x00070578      ff7d           invalid
-        │   0x0007057a      ff7d           invalid
-        │   0x0007057c      ff49           invalid
-        │   0x0007057e      ff28           invalid
-        │   0x00070580      ff5f           invalid
-        │   0x00070582      ff3d           invalid
-        │   0x00070584      ff32           invalid
-        │   0x00070586      ff3b           invalid
-        │   0x00070588      ff46           invalid
-        │   0x0007058a      ff5f           invalid
-        │   0x0007058c      ff58           invalid
-        │   0x0007058e      ff3b           invalid
-        │   0x00070590      ff5f           invalid
-        │   0x00070592      ff4b           invalid
-        │   0x00070594      ff4e           invalid
-        │   0x00070596      ff3b           invalid
-        │   0x00070598      ff4c           invalid
-        │   0x0007059a      ff45           invalid
-        │   0x0007059c      ff54           invalid
-        │   0x0007059e      ff58           invalid
-        │   0x000705a0      ff7e           invalid
-        │   0x000705a2      ff20           invalid
-        │   0x000705a4      ff20           invalid
-        │   0x000705a6      ff20           invalid
-        │   0x000705a8      ff20           invalid
-        │   0x000705aa      ff20           invalid
-        │   0x000705ac      ff6e           invalid
-        │   0x000705ae      ff65           invalid
-        │   0x000705b0      ff69           invalid
-        │   0x000705b2      ff65           invalid
-        │   0x000705b4      ff7e           invalid
-        │   0x000705b6      ff45           invalid
-        │   0x000705b8      ff44           invalid
-        │   0x000705ba      ff46           invalid
-        │   0x000705bc      ff45           invalid
-        │   0x000705be      ff53           invalid
-        │   0x000705c0      ff3b           invalid
-        │   0x000705c2      ff49           invalid
-        │   0x000705c4      ff28           invalid
-        │   0x000705c6      ff50           invalid
-        │   0x000705c8      ff31           invalid
-        │   0x000705ca      ff45           invalid
-        │   0x000705cc      ff29           invalid
-        │   0x000705ce      ff5f           invalid
-        │   0x000705d0      ff46           invalid
-        │   0x000705d2      ff3d           invalid
-        │   0x000705d4      ff45           invalid
-        │   0x000705d6      ff3b           invalid
-        │   0x000705d8      ff4c           invalid
-        │   0x000705da      ff45           invalid
-        │   0x000705dc      ff7b           invalid
-        │   0x000705de      ff5f           invalid
-        │   0x000705e0      ff3d           invalid
-        │   0x000705e2      ff5f           invalid
-        │   0x000705e4      ff2f           invalid
-        │   0x000705e6      ff45           invalid
-        │   0x000705e8      ff2b           invalid
-        │   0x000705ea      ff2e           invalid
-        │   0x000705ec      ff3b           invalid
-        │   0x000705ee      ff4e           invalid
-        │   0x000705f0      ff28           invalid
-        │   0x000705f2      ff5f           invalid
-        │   0x000705f4      ff2c           invalid
-        │   0x000705f6      ff5f           invalid
-        │   0x000705f8      ff29           invalid
-        │   0x000705fa      ff5f           invalid
-        │   0x000705fc      ff46           invalid
-        │   0x000705fe      ff3d           invalid
-        │   0x00070600      31303b7d3b44.  move.w ([0x3b445350, a0]), -(a0)
-        │   0x00070608      4c59285f       
-        │   0x00070609      59285f5f       subq.b 0x4, 0x5f5f(a0)
-        │   0x0007060d      462c5f5f       not.b 0x5f5f(a4)
-        │   0x00070611      52293b54       addq.b 0x1, 0x3b54(a1)
-        │   0x00070615      45585428       
-        │   0x00070616      5854           addq.w 0x4, (a4)
-        │   0x00070618      287e204d       
-        │   0x00070619      7e20           moveq 0x20, d7
-        │   0x0007061b      4d487a7e       
-        │   0x0007061c      487a7e29       pea.l 0x78447(pc)
-        │   0x00070620      3b7d3b45       
-        │   0x00070621      7d3b454e       
-        │   0x00070622      3b454e44       move.w d5, 0x4e44(a5)
-        │   0x00070626      49463b00       
-        │   0x00070627      463b004e       
-        │   0x00070628      3b00           move.w d0, -(a5)
-        │   ; CODE XREF from fcn.00000d18 @ +0x558
+        │   0x000704ff      433d3d31       
+        │   0x00070500      3d3d3139       
+        │   0x00070501      3d31397c7c5f.  move.w 0x7c5f5f43(a1, invalid.w), -(a6)
+        │   0x00070509      3d3d3232       
+        │   0x0007050a      3d323229       move.w 0x29(a2, d3.w), -(a6)
+        │   0x0007050e      207b4946       movea.l ([0x70510pc]), a0
+        │   0x00070512      285f           movea.l (a7)+, a4
+        │   0x00070514      5f4e           subq.w 0x7, a6
+        │   0x00070516      3d3d3229       
+        │   0x00070517      3d3229207b54   move.w 0x7b54(a2, d2.l), -(a6)
+        │   0x0007051d      45585428       
+        │   0x0007051e      5854           addq.w 0x4, (a4)
+        │   0x00070520      287e0ef9       
+        │   0x00070521      7e0e           moveq 0xe, d7
+        │   0x00070523      f920           invalid
+        │   0x00070525      5265           addq.w 0x1, -(a5)
+       ││   0x00070527      660f           bne.b 0x70538
+       ││   0x00070529      7e29           moveq 0x29, d7
+       ││   0x0007052b      3b494628       move.w a1, 0x4628(a5)
+       ││   0x0007052f      215f5f44       move.l (a7)+, 0x5f44(a0)
+       ││   0x00070533      2920           move.l -(a0), -(a4)
+       ││   0x00070535      5f5f           subq.w 0x7, (a7)+
+       ││   0x00070537      462b3d46       not.b 0x3d46(a3)
+       ││   0x0007053b      413b           invalid
+       ││   0x0007053d      7d20454c       
+       ││   0x0007053e      2045           movea.l d5, a0
+       ││   0x00070540      4c534520       
+       ││   0x00070541      5345           subq.w 0x1, d5
+       ││   0x00070543      2054           movea.l (a4), a0
+       ││   0x00070545      45585428       
+       ││   0x00070546      5854           addq.w 0x4, (a4)
+       ││   0x00070548      287ef946       
+       ││   0x00070549      7ef9           moveq 0xf9, d7
+       ││   0x0007054b      467265717e29.  not.w ([0x7e293b7d, a2])
+       ││   0x00070553      2045           movea.l d5, a0
+       ││   0x00070555      4c534520       
+       ││   0x00070556      5345           subq.w 0x1, d5
+       ││   0x00070558      207b4946       movea.l ([0x7055apc]), a0
+       ││   0x0007055c      2821           move.l -(a1), d4
+       ││   0x0007055e      5f5f           subq.w 0x7, (a7)+
+       ││   0x00070560      4429205f       neg.b 0x205f(a1)
+       ││   0x00070564      5f46           subq.w 0x7, d6
+       ││   0x00070566      2b3d4641       
+       ││   0x00070567      3d46413b       move.w d6, 0x413b(a6)
+       ││   0x0007056b      5445           addq.w 0x2, d5
+       ││   0x0007056d      5854           addq.w 0x4, (a4)
+       ││   0x0007056f      287e2046       
+       ││   0x00070570      7e20           moveq 0x20, d7
+       ││   0x00070572      467265717e29.  not.w ([0x7e293b7d, a2])
+       ││   0x0007057a      3b7d3b49       
+       ││   0x0007057b      7d3b4946       
+       ││   0x0007057c      3b494628       move.w a1, 0x4628(a5)
+       ││   0x00070580      5f5f           subq.w 0x7, (a7)+
+       ││   0x00070582      443d3d32       
+       ││   0x00070583      3d3d3229       
+       ││   0x00070584      3d32293b4946.  move.w ([0x4946285f, a2, d2.l], 0xaaaaaaaa), -(a6)
+       └──> 0x0007058e      293b5f5f       move.l ([0x70590pc]), -(a4)
+        │   0x00070592      504b           addq.w 0x8, a3
+        │   0x00070594      454e463b       
+        │   0x00070595      4e46           trap  0x6
+        │   0x00070597      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x0007059b      453b           invalid
+        │   0x0007059d      5445           addq.w 0x2, d5
+        │   0x0007059f      5854           addq.w 0x4, (a4)
+        │   0x000705a1      7e20           moveq 0x20, d7
+        │   0x000705a3      2020           move.l -(a0), d0
+        │   0x000705a5      2020           move.l -(a0), d0
+        │   ; CODE XREF from fcn.0006f3ed @ +0x25a2
+        │   0x000705a7      2020           move.l -(a0), d0
+        │   0x000705a9      2020           move.l -(a0), d0
+        │   0x000705ab      2055           movea.l (a5), a0
+        │   0x000705ad      6e64           bgt.b 0x70613
+        │   0x000705af      6566           bcs.b 0x70617
+       ││   0x000705b1      696e           bvs.b 0x70621
+      │││   0x000705b3      6564           bcs.b 0x70619
+     ││││   0x000705b5      7e3b           moveq 0x3b, d7
+     ││││   0x000705b7      454e4449       
+     ││││   0x000705b8      4e44           trap  0x4
+     ││││   0x000705ba      49463b45       
+     ││││   0x000705bb      463b454c       
+     ││││   0x000705bc      3b454c53       move.w d5, 0x4c53(a5)
+     ││││   0x000705c0      453b           invalid
+     ││││   0x000705c2      7b494628       
+     ││││   0x000705c3      49462853       
+     ││││   0x000705c4      46285350       not.b 0x5350(a0)
+     ││││   0x000705c8      3c313045       move.w 0x45(a1, d3.w), d6
+     ││││   0x000705cc      3929205f       move.w 0x205f(a1), -(a4)
+     ││││   0x000705d0      5f46           subq.w 0x7, d6
+     ││││   0x000705d2      2f3d3145       
+     ││││   0x000705d3      3d3145363b45.  move.w ([0x3b454c53, a1], d4.w * 4, 0x4520), -(a6)
+     ││││   0x000705dd      7b5f5f46       
+     ││││   0x000705de      5f5f           subq.w 0x7, (a7)+
+     ││││   0x000705e0      463d5f5f       
+     ││││   0x000705e1      3d5f5f46       move.w (a7)+, fcn.00005f46(a6)
+     ││││   0x000705e5      2f3145372b30.  move.l ([0x2b302e35, a1], d4.w * 4, 0xaaaaaaaa), -(a7)
+     ││││   0x000705ef      4e54285f       link.w a4, 0x285f
+     ││││   0x000705f3      5f46           subq.w 0x7, d6
+     ││││   0x000705f5      2c5f           movea.l (a7)+, a6
+     ││││   0x000705f7      5f46           subq.w 0x7, d6
+     ││││   0x000705f9      293b5f5f       move.l ([0x705fbpc]), -(a4)
+     ││││   0x000705fd      462a3d31       not.b 0x3d31(a2)
+     ││││   0x00070601      303b7d3b4453.  move.w ([0x445a564f, pc, d7.l * 4], 0xaaaaaaaa), d0
+     ││││   0x0007060b      5f5f           subq.w 0x7, (a7)+
+     ││││   0x0007060d      462c5f5f       not.b 0x5f5f(a4)
+     ││││   0x00070611      52293b54       addq.b 0x1, 0x3b54(a1)
+     ││││   0x00070615      45585428       
+     ││││   0x00070616      5854           addq.w 0x4, (a4)
+     ││││   0x00070618      287e204d       
+     │└───> 0x00070619      7e20           moveq 0x20, d7
+     │ └──> 0x0007061b      4d487a7e       
+     │  │   0x0007061c      487a7e29       pea.l 0x78447(pc)
+     │  │   0x00070620      3b7d3b45       
+     │  │   0x00070621      7d3b454e       
+     │  │   0x00070622      3b454e44       move.w d5, 0x4e44(a5)
+     │  │   0x00070626      49463b00       
+     │  │   0x00070627      463b004e       
+     │  │   0x00070628      3b00           move.w d0, -(a5)
+     │  │   ; CODE XREF from fcn.00000d18 @ +0x558
   ────────> 0x0007062a      4e560000       link.w a6, 0x0
-        │   0x0007062e      3f3c017d       move.w 0x17d, -(a7)
-        │   0x00070632      41fafe78       lea.l 0x704ac(pc), a0
+     │  │   0x0007062e      3f3c017d       move.w 0x17d, -(a7)
+     │  │   0x00070632      41fafe78       lea.l 0x704ac(pc), a0
         │   0x00070636      4eb80d18       jsr   fcn.00000d18
         │   0x0007063a      4e5e           unlk  a6
         │   0x0007063c      4e75           rts
@@ -155015,137 +154940,127 @@
      ││ │   0x000706f6      4c53453b       
      ││ │   0x000706f7      5345           subq.w 0x1, d5
      ││ │   0x000706f9      3b544558       move.w (a4), 0x4558(a5)
-     ││ │   0x000706fd      547e20ff       
+     ││ │   0x000706fd      547e2020       
      ││ │   0x000706fe      7e20           moveq 0x20, d7
-     ││ │   0x00070700      ff20           invalid
-     │  │   0x00070702      ff20           invalid
-     │  │   0x00070704      ff20           invalid
-     │  │   0x00070706      ff20           invalid
-     │  │   0x00070708      ff55           invalid
-     │  │   0x0007070a      ff64           invalid
-     │  │   0x0007070c      ff66           invalid
-     │  │   0x0007070e      ff6e           invalid
-     │  │   0x00070710      ff64           invalid
-     │  │   0x00070712      ff3b           invalid
-     └────> 0x00070714      ff4e           invalid
-        │   0x00070716      ff49           invalid
-        │   0x00070718      ff3b           invalid
-        │   ; CODE XREF from fcn.00000d18 @ +0xcc0
-  ────────> 0x0007071a      ff56           invalid
-        │   0x0007071c      ff00           invalid
-        │   0x0007071e      ff3c           invalid
-        │   0x00070720      ffdc           invalid
-        │   0x00070722      fffa           invalid
-        │   0x00070724      ff1a           invalid
-        │   0x00070726      ffb8           invalid
-        │   0x00070728      ff18           invalid
-        │   0x0007072a      ff5e           invalid
-        │   0x0007072c      ff75           invalid
-        │   0x0007072e      ff4f           invalid
-        │   0x00070730      ff20           invalid
-        │   0x00070732      ff5f           invalid
-        │   0x00070734      ff2c           invalid
-        │   0x00070736      ff49           invalid
-        │   0x00070738      ff53           invalid
-        │   0x0007073a      ff41           invalid
-        │   0x0007073c      ff20           invalid
-        │   0x0007073e      ff49           invalid
-        │   0x00070740      ff5a           invalid
-        │   0x00070742      ff4f           invalid
-        │   0x00070744      ff3b           invalid
-        │   0x00070746      ff46           invalid
-        │   0x00070748      ff5f           invalid
-        │   0x0007074a      ff51           invalid
-        │   0x0007074c      ff21           invalid
-        │   0x0007074e      ff43           invalid
-        │   0x00070750      ff56           invalid
-        │   0x00070752      ff28           invalid
-        │   0x00070754      ff41           invalid
-        │   0x00070756      ff50           invalid
-        │   0x00070758      ff53           invalid
-        │   0x0007075a      ff29           invalid
-        │   0x0007075c      ff5f           invalid
-        │   0x0007075e      ff4a           invalid
-        │   0x00070760      ff3b           invalid
-        │   0x00070762      ff4c           invalid
-        │   0x00070764      ff45           invalid
-        │   0x00070766      ff49           invalid
-        │   0x00070768      ff28           invalid
-        │   0x0007076a      ff5f           invalid
-        │   0x0007076c      ff3c           invalid
-        │   0x0007076e      ff53           invalid
-        │   0x00070770      ff7c           invalid
-        │   0x00070772      ff5f           invalid
-        │   0x00070774      ff49           invalid
-        │   0x00070776      ff3e           invalid
-        │   0x00070778      ff42           invalid
-        │   0x0007077a      ff3b           invalid
-        │   0x0007077c      ff5f           invalid
-        │   0x0007077e      ff4b           invalid
-        │   0x00070780      ff53           invalid
-        │   0x00070782      ff3b           invalid
-        │   0x00070784      ff4e           invalid
-        │   0x00070786      ff49           invalid
-        │   0x00070788      ff3b           invalid
-        │   0x0007078a      ff46           invalid
-        │   0x0007078c      ff41           invalid
-        │   0x0007078e      ff4e           invalid
-        │   0x00070790      ff54           invalid
-        │   0x00070792      ff3c           invalid
-        │   0x00070794      ff5f           invalid
-        │   0x00070796      ff55           invalid
-        │   0x00070798      ff3b           invalid
-        │   0x0007079a      ff5f           invalid
-        │   0x0007079c      ff4b           invalid
-        │   0x0007079e      ff41           invalid
-        │   0x000707a0      ff3b           invalid
-        │   0x000707a2      ff4e           invalid
-        │   0x000707a4      ff49           invalid
-        │   0x000707a6      ff3b           invalid
-        │   0x000707a8      ff4f           invalid
-        │   0x000707aa      ff20           invalid
-        │   0x000707ac      ff41           invalid
-        │   0x000707ae      ff5f           invalid
-        │   0x000707b0      ff47           invalid
-        │   0x000707b2      ff50           invalid
-        │   0x000707b4      ff3b           invalid
-        │   0x000707b6      ff54           invalid
-        │   0x000707b8      ff20           invalid
-        │   0x000707ba      ff5f           invalid
-        │   0x000707bc      ff2c           invalid
-        │   0x000707be      ff4c           invalid
-        │   0x000707c0      ff7b           invalid
-        │   0x000707c2      ff46           invalid
-        │   0x000707c4      ff50           invalid
-        │   0x000707c6      ff53           invalid
-        │   0x000707c8      ff52           invalid
-        │   0x000707ca      ff29           invalid
-        │   0x000707cc      ff5f           invalid
-        │   0x000707ce      ff4d           invalid
-        │   0x000707d0      ff50           invalid
-        │   0x000707d2      ff41           invalid
-        │   0x000707d4      ff53           invalid
-        │   0x000707d6      ff5f           invalid
-        │   0x000707d8      ff54           invalid
-        │   0x000707da      ff41           invalid
-        │   0x000707dc      ff54           invalid
-        │   0x000707de      ff41           invalid
-        │   0x000707e0      ff46           invalid
-        │   0x000707e2      ff45           invalid
-        │   0x000707e4      ff29           invalid
-        │   0x000707e6      ff45           invalid
-        │   0x000707e8      ff53           invalid
-        │   0x000707ea      ff20           invalid
-        │   0x000707ec      ff5f           invalid
-        │   0x000707ee      ff3d           invalid
-        │   0x000707f0      ff45           invalid
-        │   0x000707f2      ff4b           invalid
-        │   0x000707f4      ff28           invalid
-        │   0x000707f6      ff5f           invalid
-        │   0x000707f8      ff52           invalid
-        │   0x000707fa      ff2c           invalid
-        │   0x000707fc      ff52           invalid
-        │   0x000707fe      ff2c           invalid
+     ││ │   0x00070700      2020           move.l -(a0), d0
+     │  │   0x00070702      2020           move.l -(a0), d0
+     │  │   0x00070704      2020           move.l -(a0), d0
+     │  │   0x00070706      2020           move.l -(a0), d0
+     │  │   0x00070708      2055           movea.l (a5), a0
+     │ ┌──< 0x0007070a      6e64           bgt.b 0x70770
+     │┌───< 0x0007070c      6566           bcs.b 0x70774
+    ┌─────< 0x0007070e      696e           bvs.b 0x7077e
+   ┌──────< 0x00070710      6564           bcs.b 0x70776
+   ││││││   0x00070712      7e3b           moveq 0x3b, d7
+   ││└────> 0x00070714      454e4449       
+   ││ │││   0x00070715      4e44           trap  0x4
+   ││ │││   0x00070717      49463b4e       
+   ││ │││   0x00070718      463b4e56       
+   ││ │││   0x00070719      3b4e5600       move.w a6, 0x5600(a5)
+   ││ │││   0x0007071d      003f3c00       
+   ││ │││   0x0007071e      3f3c00dc       move.w 0xdc, -(a7)
+   ││ │││   0x00070722      41faff1a       lea.l 0x7063e(pc), a0
+   ││ │││   0x00070726      4eb80d18       jsr   fcn.00000d18
+   ││ │││   0x0007072a      4e5e           unlk  a6
+   ││ │││   0x0007072c      4e75           rts
+   ││ │││   0x0007072e      4d4f5620       
+   ││ │││   0x0007072f      4f56205f       
+   ││ │││   0x00070730      5620           addq.b 0x3, -(a0)
+   ││ │││   0x00070732      5f5f           subq.w 0x7, (a7)+
+   ││ │││   0x00070734      512c5749       subq.b 0x8, 0x5749(a4)
+   ││ │││   0x00070738      4e535441       link.w a3, 0x5441
+   ││ │││   0x0007073c      5420           addq.b 0x2, -(a0)
+   ││ │││   0x0007073e      5749           subq.w 0x3, a1
+   ││ │││   0x00070740      4e5a           unlk  a2
+   ││ │││   0x00070742      4f4f4d3b       
+   ││ │││   0x00070743      4f4d3b49       
+   ││ │││   0x00070744      4d3b           invalid
+   ││ │││   0x00070746      4946285f       
+   ││ │││   0x00070747      46285f5f       not.b 0x5f5f(a0)
+   ││ │││   0x0007074b      5121           subq.b 0x8, -(a1)
+   ││ │││   0x0007074d      21414354       move.l d1, 0x4354(a0)
+   ││ │││   0x00070751      5646           addq.w 0x3, d6
+   ││ │││   0x00070753      2843           movea.l d3, a4
+   ││ │││   0x00070755      4154504f       
+   ││ │││   0x00070756      5450           addq.w 0x2, (a0)
+   ││ │││   0x00070758      4f532929       
+   ││ │││   0x00070759      5329293b       subq.b 0x1, 0x293b(a1)
+   ││ │││   0x0007075d      5f5f           subq.w 0x7, (a7)+
+   ││ │││   0x0007075f      4a303b45       tst.b ([a0])
+   ││ │││   0x00070763      4c53453b       
+   ││ │││   0x00070764      5345           subq.w 0x1, d5
+   ││ │││   0x00070766      3b494628       move.w a1, 0x4628(a5)
+   ││ │││   0x0007076a      5f5f           subq.w 0x7, (a7)+
+   ││ │││   0x0007076c      533c3e53       
+   ││ │││   0x0007076d      3c3e5350       
+   ││ │││   0x0007076e      3e53           movea.w (a3), a7
+   ││ │└──> 0x00070770      507c7c5f       
+   ││ │ │   0x00070771      7c7c           moveq 0x7c, d6
+   ││ │ │   0x00070773      5f5f           subq.w 0x7, (a7)+
+   ││   │   0x00070775      493c           invalid
+    │   │   0x00070777      3e52           movea.w (a2), a7
+    │   │   0x00070779      42293b5f       clr.b 0x3b5f(a1)
+    │   │   0x0007077d      5f50           subq.w 0x7, (a0)
+        │   0x0007077f      4b4e5350       
+        │   0x00070780      4e53503b       link.w a3, 0x503b
+        │   0x00070784      454e4449       
+        │   0x00070785      4e44           trap  0x4
+        │   0x00070787      49463b49       
+        │   0x00070788      463b4946       
+        │   0x00070789      3b494628       move.w a1, 0x4628(a5)
+        │   0x0007078d      41554e49       
+        │   0x0007078e      554e           subq.w 0x2, a6
+        │   0x00070790      4954533c       
+        │   0x00070791      5453           addq.w 0x2, (a3)
+        │   0x00070793      3c3e5f5f       
+        │   0x00070794      3e5f           movea.w (a7)+, a7
+        │   0x00070796      5f55           subq.w 0x7, (a5)
+        │   0x00070798      293b5f5f       move.l ([0x7079apc]), -(a4)
+        │   0x0007079c      504b           addq.w 0x8, a3
+        │   0x0007079e      4e41           trap  0x1
+        │   0x000707a0      553b454e       
+        │   0x000707a1      3b454e44       move.w d5, 0x4e44(a5)
+        │   0x000707a5      49463b4d       
+        │   0x000707a6      463b4d4f       
+        │   0x000707a7      3b4d4f56       move.w a5, 0x4f56(a5)
+        │   0x000707ab      2044           movea.l d4, a0
+        │   0x000707ad      412c           invalid
+        │   0x000707af      5f5f           subq.w 0x7, (a7)+
+        │   0x000707b1      473b           invalid
+        │   0x000707b3      5055           addq.w 0x8, (a5)
+        │   0x000707b5      3b43544d       move.w d3, 0x544d(a5)
+        │   0x000707b9      205f           movea.l (a7)+, a0
+        │   0x000707bb      5f4c           subq.w 0x7, a4
+        │   0x000707bd      2c44           movea.l d4, a6
+        │   0x000707bf      4c3b7b49       
+        │   0x000707c0      3b7b49462850   move.w ([0x707c2pc]), 0x2850(a5)
+        │   0x000707c6      4b534f52       
+        │   0x000707c7      534f           subq.w 0x1, a7
+        │   0x000707c9      5254           addq.w 0x1, (a4)
+        │   0x000707cb      2920           move.l -(a0), -(a4)
+        │   0x000707cd      5f5f           subq.w 0x7, (a7)+
+        │   0x000707cf      4d3d5045       
+        │   0x000707d0      3d504541       move.w (a0), 0x4541(a6)
+        │   0x000707d4      4b53285f       
+        │   0x000707d5      53285f5f       subq.b 0x1, 0x5f5f(a0)
+        │   0x000707d9      5452           addq.w 0x2, (a2)
+        │   0x000707db      412c           invalid
+        │   0x000707dd      5452           addq.w 0x2, (a2)
+        │   0x000707df      412c           invalid
+        │   0x000707e1      4652           not.w (a2)
+        │   0x000707e3      4551293b       
+        │   0x000707e4      51293b45       subq.b 0x8, 0x3b45(a1)
+        │   0x000707e8      4c534520       
+        │   0x000707e9      5345           subq.w 0x1, d5
+        │   0x000707eb      205f           movea.l (a7)+, a0
+        │   0x000707ed      5f4d           subq.w 0x7, a5
+        │   0x000707ef      3d504541       move.w (a0), 0x4541(a6)
+        │   0x000707f3      4b53285f       
+        │   0x000707f4      53285f5f       subq.b 0x1, 0x5f5f(a0)
+        │   0x000707f8      5452           addq.w 0x2, (a2)
+        │   0x000707fa      412c           invalid
+        │   0x000707fc      5452           addq.w 0x2, (a2)
+        │   0x000707fe      412c           invalid
         │   0x00070800      414d5029       
         │   0x00070801      4d50293b       
         │   0x00070802      50293b46       addq.b 0x8, 0x3b46(a1)
@@ -155261,138 +155176,98 @@
         │   0x000708f9      504b           addq.w 0x8, a3
         │   0x000708fb      444c4d4f       
         │   0x000708fc      4c4d4f44       
-        │   0x000708fd      4d4f44ff       
-        │   0x000708fe      4f44ff3d       
-        │   0x000708ff      44ff3dff       
-        │   0x00070900      ff3d           invalid
-        │   0x00070902      ff2d           invalid
-        │   0x00070904      ff29           invalid
-        │   0x00070906      ff3b           invalid
-        │   0x00070908      ff3b           invalid
-        │   0x0007090a      ff46           invalid
-        │   0x0007090c      ff41           invalid
-        │   0x0007090e      ff4e           invalid
-        │   0x00070910      ff54           invalid
-        │   0x00070912      ff3b           invalid
-        │   0x00070914      ff50           invalid
-        │   0x00070916      ff3d           invalid
-        │   0x00070918      ff2d           invalid
-        │   0x0007091a      ff36           invalid
-        │   0x0007091c      ff32           invalid
-        │   0x0007091e      ff37           invalid
-        │   0x00070920      ff28           invalid
-        │   0x00070922      ff5f           invalid
-        │   0x00070924      ff3e           invalid
-        │   0x00070926      ff29           invalid
-        │   0x00070928      ff3b           invalid
-        │   0x0007092a      ff41           invalid
-        │   0x0007092c      ff28           invalid
-        │   0x0007092e      ff30           invalid
-        │   0x00070930      ff31           invalid
-        │   0x00070932      ff2a           invalid
-        │   0x00070934      ff28           invalid
-        │   0x00070936      ff5f           invalid
-        │   0x00070938      ff2d           invalid
-        │   0x0007093a      ff29           invalid
-        │   0x0007093c      ff35           invalid
-        │   0x0007093e      ff29           invalid
-        │   0x00070940      ff44           invalid
-        │   0x00070942      ff50           invalid
-        │   0x00070944      ff59           invalid
-        │   0x00070946      ff5f           invalid
-        │   0x00070948      ff4e           invalid
-        │   0x0007094a      ff28           invalid
-        │   0x0007094c      ff2b           invalid
-        │   0x0007094e      ff5f           invalid
-        │   0x00070950      ff4e           invalid
-        │   0x00070952      ff35           invalid
-        │   0x00070954      ff29           invalid
-        │   0x00070956      ff3b           invalid
-        │   0x00070958      ff3b           invalid
-        │   0x0007095a      ff46           invalid
-        │   0x0007095c      ff5f           invalid
-        │   0x0007095e      ff50           invalid
-        │   0x00070960      ff3d           invalid
-        │   0x00070962      ff5f           invalid
-        │   0x00070964      ff29           invalid
-        │   0x00070966      ff5f           invalid
-        │   0x00070968      ff50           invalid
-        │   0x0007096a      ff44           invalid
-        │   0x0007096c      ff44           invalid
-        │   0x0007096e      ff45           invalid
-        │   0x00070970      ff53           invalid
-        │   0x00070972      ff3b           invalid
-        │   0x00070974      ff5f           invalid
-        │   0x00070976      ff4b           invalid
-        │   0x00070978      ff50           invalid
-        │   0x0007097a      ff3b           invalid
-        │   0x0007097c      ff4e           invalid
-        │   0x0007097e      ff49           invalid
-        │   0x00070980      ff3b           invalid
-        │   0x00070982      ff4e           invalid
-        │   0x00070984      ff49           invalid
-        │   0x00070986      ff3b           invalid
-        │   0x00070988      ff4e           invalid
-        │   0x0007098a      ff49           invalid
-        │   0x0007098c      ff28           invalid
-        │   0x0007098e      ff2b           invalid
-        │   0x00070990      ff5f           invalid
-        │   0x00070992      ff3e           invalid
-        │   0x00070994      ff30           invalid
-        │   0x00070996      ff3b           invalid
-        │   0x00070998      ff4e           invalid
-        │   0x0007099a      ff49           invalid
-        │   0x0007099c      ff3b           invalid
-        │   ; CODE XREF from fcn.00000d18 @ +0x4f2
-  ────────> 0x0007099e      ff56           invalid
-        │   0x000709a0      ff00           invalid
-        │   0x000709a2      ff3c           invalid
-        │   0x000709a4      ff70           invalid
-        │   0x000709a6      fffa           invalid
-        │   0x000709a8      ff86           invalid
-        │   0x000709aa      ffb8           invalid
-        │   0x000709ac      ff18           invalid
-        │   0x000709ae      ff5e           invalid
-        │   0x000709b0      ff75           invalid
-        │   0x000709b2      ff50           invalid
-        │   0x000709b4      ff52           invalid
-        │   0x000709b6      ff53           invalid
-        │   0x000709b8      ff5f           invalid
-        │   0x000709ba      ff4e           invalid
-        │   0x000709bc      ff3d           invalid
-        │   0x000709be      ff5f           invalid
-        │   0x000709c0      ff3b           invalid
-        │   0x000709c2      ff5f           invalid
-        │   0x000709c4      ff3d           invalid
-        │   0x000709c6      ff46           invalid
-        │   0x000709c8      ff2b           invalid
-        │   0x000709ca      ff50           invalid
-        │   0x000709cc      ff28           invalid
-        │   0x000709ce      ff5f           invalid
-        │   0x000709d0      ff2d           invalid
-        │   0x000709d2      ff29           invalid
-        │   0x000709d4      ff34           invalid
-        │   0x000709d6      ff30           invalid
-        │   0x000709d8      ff2f           invalid
-        │   0x000709da      ff45           invalid
-        │   0x000709dc      ff3b           invalid
-        │   0x000709de      ff53           invalid
-        │   0x000709e0      ff4c           invalid
-        │   0x000709e2      ff28           invalid
-        │   0x000709e4      ff5f           invalid
-        │   0x000709e6      ff2c           invalid
-        │   0x000709e8      ff5f           invalid
-        │   0x000709ea      ff29           invalid
-        │   0x000709ec      ff43           invalid
-        │   0x000709ee      ff41           invalid
-        │   0x000709f0      ff5f           invalid
-        │   0x000709f2      ff41           invalid
-        │   0x000709f4      ff5f           invalid
-        │   0x000709f6      ff59           invalid
-        │   0x000709f8      ff3b           invalid
-        │   0x000709fa      ff49           invalid
-        │   0x000709fc      ff28           invalid
-        │   0x000709fe      ff5f           invalid
+        │   0x000708fd      4d4f4445       
+        │   0x000708fe      4f44453d       
+        │   0x000708ff      4445           neg.w d5
+        │   0x00070901      3d3d2d31       
+        │   0x00070902      3d2d3129       move.w 0x3129(a5), -(a6)
+        │   0x00070906      293b7d3b4946.  move.l ([0x494d3149, pc, d7.l * 4], 0xaaaaaaaa), -(a4)
+        │   0x00070910      4f54293b       
+        │   0x00070911      54293b7b       addq.b 0x2, 0x3b7b(a1)
+        │   0x00070915      5041           addq.w 0x8, d1
+        │   0x00070917      3d282d33       move.w 0x2d33(a0), -(a6)
+        │   0x0007091b      362b3231       move.w 0x3231(a3), d3
+        │   0x0007091f      372a285f       move.w 0x285f(a2), -(a3)
+        │   0x00070923      5f4e           subq.w 0x7, a6
+        │   0x00070925      3e3529293b50   move.w ([0x3b50, a5, d2.l]), d7
+        │   0x0007092b      413d2834       
+        │   0x0007092c      3d283430       move.w 0x3430(a0), -(a6)
+        │   0x00070930      2d31302a       move.l 0x2a(a1, d3.w), -(a6)
+        │   0x00070934      28285f5f       move.l 0x5f5f(a0), d4
+        │   0x00070938      4e2d3129       
+        │   0x00070939      2d3129253529   move.l ([0x3529, a1], d2.l), -(a6)
+        │   0x0007093f      293b4453       move.l 0x70994(pc, d4.w), -(a4)
+        │   0x00070943      504c           addq.w 0x8, a4
+        │   0x00070945      59285f5f       subq.b 0x4, 0x5f5f(a0)
+        │   0x00070949      4e2c2831       
+        │   0x0007094a      2c28312b       move.l 0x312b(a0), d6
+        │   0x0007094e      285f           movea.l (a7)+, a4
+        │   0x00070950      5f4e           subq.w 0x7, a6
+        │   0x00070952      3e352929293b   move.w ([0x293b, a5, d2.l]), d7
+        │   0x00070958      7d3b4946       
+        │   0x00070959      3b494628       move.w a1, 0x4628(a5)
+        │   0x0007095d      5f5f           subq.w 0x7, (a7)+
+        │   0x0007095f      503c3d5f       
+        │   0x00070960      3c3d5f5f       
+        │   0x00070961      3d5f5f4d       move.w (a7)+, 0x5f4d(a6)
+        │   0x00070965      293b5f5f       move.l ([0x70967pc]), -(a4)
+        │   0x00070969      504b           addq.w 0x8, a3
+        │   0x0007096b      4450           neg.w (a0)
+        │   0x0007096d      443b454c       
+        │   0x0007096e      3b454c53       move.w d5, 0x4c53(a5)
+        │   0x00070972      453b           invalid
+        │   0x00070974      5f5f           subq.w 0x7, (a7)+
+        │   0x00070976      504b           addq.w 0x8, a3
+        │   0x00070978      4250           clr.w (a0)
+        │   0x0007097a      443b454e       
+        │   0x0007097b      3b454e44       move.w d5, 0x4e44(a5)
+        │   0x0007097f      49463b45       
+        │   0x00070980      463b454e       
+        │   0x00070981      3b454e44       move.w d5, 0x4e44(a5)
+        │   0x00070985      49463b55       
+        │   0x00070986      463b554e       
+        │   0x00070987      3b554e54       move.w (a5), 0x4e54(a5)
+        │   0x0007098b      494c282b       
+        │   0x0007098c      4c282b2b       
+        │   0x0007098d      282b2b5f       move.l 0x2b5f(a3), d4
+        │   0x00070991      5f4e           subq.w 0x7, a6
+        │   0x00070993      3e313029       move.w 0x29(a1, d3.w), d7
+        │   0x00070997      3b454e44       move.w d5, 0x4e44(a5)
+        │   0x0007099b      49463b4e       
+        │   0x0007099c      463b4e56       
+        │   0x0007099d      3b4e5600       move.w a6, 0x5600(a5)
+        │   0x000709a1      003f3c02       
+        │   0x000709a2      3f3c0270       move.w 0x270, -(a7)
+        │   0x000709a6      41fafd86       lea.l 0x7072e(pc), a0
+        │   0x000709aa      4eb80d18       jsr   fcn.00000d18
+        │   0x000709ae      4e5e           unlk  a6
+        │   0x000709b0      4e75           rts
+        │   0x000709b2      7b504b52       
+        │   0x000709b3      504b           addq.w 0x8, a3
+        │   0x000709b5      5245           addq.w 0x1, d5
+        │   0x000709b7      535b           subq.w 0x1, (a3)+
+        │   0x000709b9      5f5f           subq.w 0x7, (a7)+
+        │   0x000709bb      4e5d           unlk  a5
+        │   0x000709bd      3d5f5f58       move.w (a7)+, 0x5f58(a6)
+        │   0x000709c1      3b5f5f46       move.w (a7)+, fcn.00005f46(a5)
+        │   0x000709c5      3d284641       move.w 0x4641(a0), -(a6)
+        │   0x000709c9      2b53502a       move.l (a3), 0x502a(a5)
+        │   0x000709cd      285f           movea.l (a7)+, a4
+        │   0x000709cf      5f58           subq.w 0x7, (a0)+
+        │   0x000709d1      2d31292f3430.  move.l ([0x3430, a1], d2.l, 0x30292f31), -(a6)
+        │   0x000709db      4536           invalid
+        │   0x000709dd      3b445350       move.w d4, 0x5350(a5)
+        │   0x000709e1      4c59285f       
+        │   0x000709e2      59285f5f       subq.b 0x4, 0x5f5f(a0)
+        │   0x000709e6      462c5f5f       not.b 0x5f5f(a4)
+        │   0x000709ea      52293b43       addq.b 0x1, 0x3b43(a1)
+        │   0x000709ee      5441           addq.w 0x2, d1
+        │   0x000709f0      285f           movea.l (a7)+, a4
+        │   0x000709f2      5f41           subq.w 0x7, d1
+        │   0x000709f4      2c5f           movea.l (a7)+, a6
+        │   0x000709f6      5f59           subq.w 0x7, (a1)+
+        │   0x000709f8      293b7d49       move.l ([0x709fapc]), -(a4)
+        │   0x000709fc      46285f5f       not.b 0x5f5f(a0)
         │   0x00070a00      553c337c       
         │   0x00070a01      3c337c7c       move.w 0x7c(a3, d7.l), d6
         │   0x00070a05      5f5f           subq.w 0x7, (a7)+
@@ -155485,138 +155360,118 @@
         │   0x00070afb      4e2c2831       
         │   0x00070afc      2c28312b       move.l 0x312b(a0), d6
         │   ; CODE XREF from fcn.0006f3ed @ +0x2291
-       ┌──> 0x00070b00      ff5f           invalid
-       ╎│   0x00070b02      ff4e           invalid
-       ╎│   0x00070b04      ff39           invalid
-       ╎│   0x00070b06      ff29           invalid
-       ╎│   0x00070b08      ff3b           invalid
-       ╎│   0x00070b0a      ff00           invalid
+       ┌──> 0x00070b00      285f           movea.l (a7)+, a4
+       ╎│   0x00070b02      5f4e           subq.w 0x7, a6
+       ╎│   0x00070b04      3e392929293b   move.w 0x2929293b.l, d7
+       ╎│   0x00070b0a      7d004e56       
+       ╎│   0x00070b0b      004e5600       
        ╎│   ; CODE XREF from fcn.00000d18 @ +0xbac
-  ────────> 0x00070b0c      ff56           invalid
-       ╎│   0x00070b0e      ff00           invalid
-       ╎│   0x00070b10      ff3c           invalid
-       ╎│   0x00070b12      ff59           invalid
-       ╎│   0x00070b14      fffa           invalid
-       ╎│   0x00070b16      ff9c           invalid
-       ╎│   0x00070b18      ffb8           invalid
-       ╎│   0x00070b1a      ff18           invalid
-       ╎│   0x00070b1c      ff5e           invalid
-       ╎│   0x00070b1e      ff75           invalid
-       ╎│   0x00070b20      ff45           invalid
-       ╎│   0x00070b22      ff54           invalid
-       ╎│   0x00070b24      ff20           invalid
-       ╎│   0x00070b26      ff20           invalid
-       ╎│   0x00070b28      ff20           invalid
-       ╎│   0x00070b2a      ff20           invalid
-       ╎│   0x00070b2c      ff20           invalid
-       ╎│   0x00070b2e      ff20           invalid
-       ╎│   0x00070b30      ff20           invalid
-       ╎│   0x00070b32      ff20           invalid
-       ╎│   0x00070b34      ff20           invalid
-       ╎│   0x00070b36      ff20           invalid
-       ╎│   0x00070b38      ff20           invalid
-       ╎│   0x00070b3a      ff20           invalid
-       ╎│   0x00070b3c      ff20           invalid
-       ╎│   0x00070b3e      ff3b           invalid
+  ────────> 0x00070b0c      4e560000       link.w a6, 0x0
+       ╎│   0x00070b10      3f3c0159       move.w 0x159, -(a7)
+       ╎│   0x00070b14      41fafe9c       lea.l 0x709b2(pc), a0
+       ╎│   0x00070b18      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x00070b1c      4e5e           unlk  a6
+       ╎│   0x00070b1e      4e75           rts
+       ╎│   0x00070b20      5445           addq.w 0x2, d5
+       ╎│   0x00070b22      5854           addq.w 0x4, (a4)
+       ╎│   0x00070b24      7e20           moveq 0x20, d7
+       ╎│   0x00070b26      2020           move.l -(a0), d0
+       ╎│   0x00070b28      2020           move.l -(a0), d0
+       ╎│   0x00070b2a      2020           move.l -(a0), d0
+       ╎│   0x00070b2c      2020           move.l -(a0), d0
+       ╎│   0x00070b2e      2020           move.l -(a0), d0
+       ╎│   0x00070b30      2020           move.l -(a0), d0
+       ╎│   0x00070b32      2020           move.l -(a0), d0
+       ╎│   0x00070b34      2020           move.l -(a0), d0
+       ╎│   0x00070b36      2020           move.l -(a0), d0
+       ╎│   0x00070b38      2020           move.l -(a0), d0
+       ╎│   0x00070b3a      2020           move.l -(a0), d0
+       ╎│   0x00070b3c      2020           move.l -(a0), d0
+       ╎│   0x00070b3e      7e3b           moveq 0x3b, d7
        ╎│   ; CODE XREF from fcn.00000d18 @ +0xcba
-  ────────> 0x00070b40      ff56           invalid
-       ╎│   0x00070b42      ff00           invalid
-       ╎│   0x00070b44      ff3c           invalid
-       ╎│   0x00070b46      ff20           invalid
-       ╎│   0x00070b48      fffa           invalid
-       ╎│   0x00070b4a      ffd6           invalid
-       ╎│   0x00070b4c      ffb8           invalid
-       ╎│   0x00070b4e      ff18           invalid
-       ╎│   0x00070b50      ff5e           invalid
-       ╎│   0x00070b52      ff75           invalid
-       ╎│   0x00070b54      ff4d           invalid
-       ╎│   0x00070b56      ff41           invalid
-       ╎│   0x00070b58      ff4e           invalid
-       ╎│   0x00070b5a      ff54           invalid
-       ╎│   0x00070b5c      ff3b           invalid
-       ╎│   0x00070b5e      ff49           invalid
-       ╎│   0x00070b60      ff50           invalid
-       ╎│   0x00070b62      ff53           invalid
-       ╎│   0x00070b64      ff38           invalid
-       ╎│   0x00070b66      ff34           invalid
-       ╎│   0x00070b68      ff3b           invalid
-       ╎│   0x00070b6a      ff49           invalid
-       ╎│   0x00070b6c      ff49           invalid
-       ╎│   0x00070b6e      ff49           invalid
-       ╎│   0x00070b70      ff3b           invalid
-       ╎│   0x00070b72      ff4e           invalid
-       ╎│   0x00070b74      ff4f           invalid
-       ╎│   0x00070b76      ff31           invalid
-       ╎│   0x00070b78      ff4f           invalid
-       ╎│   0x00070b7a      ff43           invalid
-       ╎│   0x00070b7c      ff44           invalid
-       ╎│   0x00070b7e      ff41           invalid
-       ╎│   0x00070b80      ff4e           invalid
-       ╎│   0x00070b82      ff54           invalid
-       ╎│   0x00070b84      ff4f           invalid
-       ╎│   0x00070b86      ff43           invalid
-       ╎│   0x00070b88      ff44           invalid
-       ╎│   0x00070b8a      ff57           invalid
-       ╎│   0x00070b8c      ff4e           invalid
-       ╎│   0x00070b8e      ff4f           invalid
-       ╎│   0x00070b90      ff4d           invalid
-       ╎│   0x00070b92      ff00           invalid
+  ────────> 0x00070b40      4e560000       link.w a6, 0x0
+       ╎│   0x00070b44      3f3c0020       move.w 0x20, -(a7)
+       ╎│   0x00070b48      41faffd6       lea.l 0x70b20(pc), a0
+       ╎│   0x00070b4c      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x00070b50      4e5e           unlk  a6
+       ╎│   0x00070b52      4e75           rts
+       ╎│   0x00070b54      454d3b41       
+       ╎│   0x00070b55      4d3b           invalid
+       ╎│   0x00070b57      414e4e4f       
+       ╎│   0x00070b58      4e4e           trap  0xe
+       ╎│   0x00070b5a      4f54303b       
+       ╎│   0x00070b5b      54303b44       addq.b 0x2, (a0, invalid.w)
+       ╎│   0x00070b5f      4953504f       
+       ╎│   0x00070b60      5350           subq.w 0x1, (a0)
+       ╎│   0x00070b62      4f534538       
+       ╎│   0x00070b63      5345           subq.w 0x1, d5
+       ╎│   0x00070b65      38303439       move.w 0x39(a0, d3.w), d4
+       ╎│   0x00070b69      3b57494e       move.w (a7), 0x494e(a5)
+       ╎│   0x00070b6d      494e4954       
+       ╎│   0x00070b6e      4e49           trap  0x9
+       ╎│   0x00070b70      543b414e       
+       ╎│   0x00070b71      3b414e4e       move.w d1, 0x4e4e(a5)
+       ╎│   0x00070b75      4f54313b       
+       ╎│   0x00070b76      54313b4f       addq.b 0x2, ([a1])
+       ╎│   0x00070b7a      4e43           trap  0x3
+       ╎│   0x00070b7c      4d442041       
+       ╎│   0x00070b7d      4420           neg.b -(a0)
+       ╎│   0x00070b7f      414e4e4f       
+       ╎│   0x00070b80      4e4e           trap  0xe
+       ╎│   0x00070b82      4f543b4f       
+       ╎│   0x00070b83      543b4f4e       
+       ╎│   0x00070b84      3b4f4e43       move.w a7, 0x4e43(a5)
+       ╎│   0x00070b88      4d442057       
+       ╎│   0x00070b89      4420           neg.b -(a0)
+       ╎│   0x00070b8b      5749           subq.w 0x3, a1
+       ╎│   0x00070b8d      4e5a           unlk  a2
+       ╎│   0x00070b8f      4f4f4d3b       
+       ╎│   0x00070b90      4f4d3b00       
+       ╎│   0x00070b91      4d3b           invalid
+       ╎│   0x00070b93      004e5600       
        ╎│   ; CODE XREF from fcn.00000d18 @ +0x1f8
-  ────────> 0x00070b94      ff56           invalid
-       ╎│   0x00070b96      ff00           invalid
-       ╎│   0x00070b98      ff3c           invalid
-       ╎│   0x00070b9a      ff3f           invalid
-       ╎│   0x00070b9c      fffa           invalid
-       ╎│   0x00070b9e      ffb6           invalid
-       ╎│   0x00070ba0      ffb8           invalid
-       ╎│   0x00070ba2      ff18           invalid
-       ╎│   0x00070ba4      ff5e           invalid
-       ╎│   0x00070ba6      ff75           invalid
-       ╎│   0x00070ba8      ff4e           invalid
-       ╎│   0x00070baa      ff4f           invalid
-       ╎│   0x00070bac      ff30           invalid
-       ╎│   0x00070bae      ff45           invalid
-       ╎│   0x00070bb0      ff3b           invalid
-       ╎│   0x00070bb2      ff5f           invalid
-       ╎│   0x00070bb4      ff4b           invalid
-       ╎│   0x00070bb6      ff53           invalid
-       ╎│   0x00070bb8      ff3b           invalid
-       ╎│   0x00070bba      ff5f           invalid
-       ╎│   0x00070bbc      ff4b           invalid
-       ╎│   0x00070bbe      ff41           invalid
-       ╎│   0x00070bc0      ff3b           invalid
-       ╎│   0x00070bc2      ff45           invalid
-       ╎│   0x00070bc4      ff44           invalid
-       ╎│   0x00070bc6      ff46           invalid
-       ╎│   0x00070bc8      ff30           invalid
-       ╎│   0x00070bca      ff39           invalid
-       ╎│   0x00070bcc      ff2f           invalid
-       ╎│   0x00070bce      ff44           invalid
-       ╎│   0x00070bd0      ff2f           invalid
-       ╎│   0x00070bd2      ff57           invalid
-       ╎│   0x00070bd4      ff4e           invalid
-       ╎│   0x00070bd6      ff4e           invalid
-       ╎│   0x00070bd8      ff54           invalid
-       ╎│   0x00070bda      ff57           invalid
-       ╎│   0x00070bdc      ff4e           invalid
-       ╎│   0x00070bde      ff50           invalid
-       ╎│   0x00070be0      ff4e           invalid
-       ╎│   0x00070be2      ff5f           invalid
-       ╎│   0x00070be4      ff57           invalid
-       ╎│   0x00070be6      ff30           invalid
-       ╎│   0x00070be8      ff36           invalid
-       ╎│   0x00070bea      ff2c           invalid
-       ╎│   0x00070bec      ff30           invalid
-       ╎│   0x00070bee      ff2c           invalid
-       ╎│   0x00070bf0      ff34           invalid
-       ╎│   0x00070bf2      ff3b           invalid
-       ╎│   0x00070bf4      ff49           invalid
-       ╎│   0x00070bf6      ff49           invalid
-       ╎│   0x00070bf8      ff4d           invalid
-       ╎│   0x00070bfa      ff2d           invalid
-       ╎│   0x00070bfc      ff2c           invalid
-       ╎│   0x00070bfe      ff3b           invalid
-       ╎│   0x00070c00      5749           subq.w 0x3, a1
+  ────────> 0x00070b94      4e560000       link.w a6, 0x0
+       ╎│   0x00070b98      3f3c003f       move.w 0x3f, -(a7)
+       ╎│   0x00070b9c      41faffb6       lea.l 0x70b54(pc), a0
+       ╎│   0x00070ba0      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x00070ba4      4e5e           unlk  a6
+       ╎│   0x00070ba6      4e75           rts
+       ╎│   0x00070ba8      414e4e4f       
+       ╎│   0x00070ba9      4e4e           trap  0xe
+       ╎│   0x00070bab      4f54303b       
+       ╎│   0x00070bac      54303b45       addq.b 0x2, ([a0])
+       ╎│   0x00070bb0      4d3b           invalid
+       ╎│   0x00070bb2      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00070bb4      504b           addq.w 0x8, a3
+       ╎│   0x00070bb6      4e53503b       link.w a3, 0x503b
+       ╎│   0x00070bba      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00070bbc      504b           addq.w 0x8, a3
+       ╎│   0x00070bbe      4e41           trap  0x1
+       ╎│   0x00070bc0      553b4b45       
+       ╎│   0x00070bc1      3b4b4559       move.w a3, 0x4559(a5)
+       ╎│   0x00070bc5      4445           neg.w d5
+       ╎│   0x00070bc7      46383034       not.b 0x3034.w
+       ╎│   0x00070bcb      392c2f48       move.w 0x2f48(a4), -(a4)
+       ╎│   0x00070bcf      443b2f3b       
+       ╎│   0x00070bd0      3b2f3b57       move.w 0x3b57(a7), -(a5)
+       ╎│   0x00070bd4      494e494e       
+       ╎│   0x00070bd5      4e49           trap  0x9
+       ╎│   0x00070bd7      4e49           trap  0x9
+       ╎│   0x00070bd9      543b5749       
+       ╎│   0x00070bda      3b57494e       move.w (a7), 0x494e(a5)
+       ╎│   0x00070bde      4f50454e       
+       ╎│   0x00070bdf      5045           addq.w 0x8, d5
+       ╎│   0x00070be1      4e205f5f       
+       ╎│   0x00070be2      205f           movea.l (a7)+, a0
+       ╎│   0x00070be4      5f57           subq.w 0x7, (a7)
+       ╎│   0x00070be6      2c302c36       move.l 0x36(a0, d2.l), d6
+       ╎│   0x00070bea      302c3430       move.w 0x3430(a4), d0
+       ╎│   0x00070bee      302c3134       move.w 0x3134(a4), d0
+       ╎│   0x00070bf2      303b5749       move.w ([0x70bf4pc]), d0
+       ╎│   0x00070bf6      4e49           trap  0x9
+       ╎│   0x00070bf8      544d           addq.w 0x2, a5
+       ╎│   0x00070bfa      202d312c       move.l 0x312c(a5), d0
+       ╎│   0x00070bfe      313b5749       move.w ([0x70c00pc]), -(a0)
        ╎│   0x00070c02      4e49           trap  0x9
        ╎│   0x00070c04      544d           addq.w 0x2, a5
        ╎│   0x00070c06      20302c31       move.l 0x31(a0, d2.l), d0
@@ -155715,207 +155570,173 @@
        ╎│   0x00070cf6      46284d4b       not.b 0x4d4b(a0)
        ╎│   0x00070cfa      5442           addq.w 0x2, d2
        ╎│   0x00070cfc      4c293b7b       
-       ╎│   0x00070cfd      293b7bff41ff.  move.l ([0x42063afe]), -(a4)
-       ╎│   0x00070d05      35ff50ff       
-       ╎│   0x00070d06      ff50           invalid
-       ╎│   0x00070d08      ff3d           invalid
-       ╎│   0x00070d0a      ff37           invalid
-       ╎│   0x00070d0c      ff54           invalid
-       ╎│   0x00070d0e      ff58           invalid
-       ╎│   0x00070d10      ff28           invalid
-       ╎│   0x00070d12      ff4d           invalid
-       ╎│   0x00070d14      ff72           invalid
-       ╎│   0x00070d16      ff65           invalid
-       ╎│   0x00070d18      ff20           invalid
-       ╎│   0x00070d1a      ff72           invalid
-       ╎│   0x00070d1c      ff63           invalid
-       ╎│   0x00070d1e      ff20           invalid
-       ╎│   0x00070d20      ff79           invalid
-       ╎│   0x00070d22      ff65           invalid
-       ╎│   0x00070d24      ff20           invalid
-       ╎│   0x00070d26      ff20           invalid
-       ╎│   0x00070d28      ff20           invalid
-       ╎│   0x00070d2a      ff46           invalid
-       ╎│   0x00070d2c      ff65           invalid
-       ╎│   0x00070d2e      ff20           invalid
-       ╎│   0x00070d30      ff20           invalid
-       ╎│   0x00070d32      ff69           invalid
-       ╎│   0x00070d34      ff65           invalid
-       ╎│   0x00070d36      ff20           invalid
-       ╎│   0x00070d38      ff20           invalid
-       ╎│   0x00070d3a      ff6d           invalid
-       ╎│   0x00070d3c      ff6c           invalid
-       ╎│   0x00070d3e      ff74           invalid
-       ╎│   0x00070d40      ff64           invalid
-       ╎│   0x00070d42      ff7e           invalid
-       ╎│   0x00070d44      ff3b           invalid
-       ╎│   0x00070d46      ff4f           invalid
-       ╎│   0x00070d48      ff28           invalid
-       ╎│   0x00070d4a      ff5f           invalid
-       ╎│   0x00070d4c      ff3d           invalid
-       ╎│   0x00070d4e      ff3b           invalid
-       ╎│   0x00070d50      ff5f           invalid
-       ╎│   0x00070d52      ff3c           invalid
-       ╎│   0x00070d54      ff3b           invalid
-       ╎│   0x00070d56      ff5f           invalid
-       ╎│   0x00070d58      ff2b           invalid
-       ╎│   0x00070d5a      ff29           invalid
-       ╎│   0x00070d5c      ff7b           invalid
-       ╎│   0x00070d5e      ff41           invalid
-       ╎│   0x00070d60      ff35           invalid
-       ╎│   0x00070d62      ff50           invalid
-       ╎│   0x00070d64      ff3d           invalid
-       ╎│   0x00070d66      ff35           invalid
-       ╎│   0x00070d68      ff5f           invalid
-       ╎│   0x00070d6a      ff4e           invalid
-       ╎│   0x00070d6c      ff31           invalid
-       ╎│   0x00070d6e      ff3b           invalid
-       ╎│   0x00070d70      ff53           invalid
-       ╎│   0x00070d72      ff4c           invalid
-       ╎│   0x00070d74      ff28           invalid
-       ╎│   0x00070d76      ff5f           invalid
-       ╎│   0x00070d78      ff2c           invalid
-       ╎│   0x00070d7a      ff29           invalid
-       ╎│   0x00070d7c      ff54           invalid
-       ╎│   0x00070d7e      ff58           invalid
-       ╎│   0x00070d80      ff28           invalid
-       ╎│   0x00070d82      ff3a           invalid
-       ╎│   0x00070d84      ff29           invalid
-       ╎│   0x00070d86      ff7d           invalid
-       ╎│   0x00070d88      ff7d           invalid
-       ╎│   0x00070d8a      ff45           invalid
-       ╎│   0x00070d8c      ff44           invalid
-       ╎│   0x00070d8e      ff46           invalid
-       ╎│   0x00070d90      ff49           invalid
-       ╎│   0x00070d92      ff28           invalid
-       ╎│   0x00070d94      ff4b           invalid
-       ╎│   0x00070d96      ff42           invalid
-       ╎│   0x00070d98      ff29           invalid
-       ╎│   0x00070d9a      ff50           invalid
-       ╎│   0x00070d9c      ff3b           invalid
-       ╎│   0x00070d9e      ff41           invalid
-       ╎│   0x00070da0      ff31           invalid
-       ╎│   0x00070da2      ff37           invalid
-       ╎│   0x00070da4      ff32           invalid
-       ╎│   0x00070da6      ff50           invalid
-       ╎│   0x00070da8      ff3b           invalid
-       ╎│   0x00070daa      ff37           invalid
-       ╎│   0x00070dac      ff2c           invalid
-       ╎│   0x00070dae      ff2c           invalid
-       ╎│   0x00070db0      ff37           invalid
-       ╎│   0x00070db2      ff2c           invalid
-       ╎│   0x00070db4      ff38           invalid
-       ╎│   0x00070db6      ff31           invalid
-       ╎│   0x00070db8      ff37           invalid
-       ╎│   0x00070dba      ff35           invalid
-       ╎│   0x00070dbc      ff2c           invalid
-       ╎│   0x00070dbe      ff37           invalid
-       ╎│   0x00070dc0      ff2c           invalid
-       ╎│   0x00070dc2      ff3b           invalid
-       ╎│   0x00070dc4      ff55           invalid
-       ╎│   0x00070dc6      ff7b           invalid
-       ╎│   0x00070dc8      ff41           invalid
-       ╎│   0x00070dca      ff2d           invalid
-       ╎│   0x00070dcc      ff39           invalid
-       ╎│   0x00070dce      ff50           invalid
-       ╎│   0x00070dd0      ff3d           invalid
-       ╎│   0x00070dd2      ff30           invalid
-       ╎│   0x00070dd4      ff7d           invalid
-       ╎│   0x00070dd6      ff54           invalid
-       ╎│   0x00070dd8      ff58           invalid
-       ╎│   0x00070dda      ff7e           invalid
-       ╎│   0x00070ddc      ff6b           invalid
-       ╎│   0x00070dde      ff20           invalid
-       ╎│   0x00070de0      ff72           invalid
-       ╎│   0x00070de2      ff71           invalid
-       ╎│   0x00070de4      ff28           invalid
-       ╎│   0x00070de6      ff48           invalid
-       ╎│   0x00070de8      ff29           invalid
-       ╎│   0x00070dea      ff20           invalid
-       ╎│   0x00070dec      ff6d           invalid
-       ╎│   0x00070dee      ff6c           invalid
-       ╎│   0x00070df0      ff74           invalid
-       ╎│   0x00070df2      ff64           invalid
-       ╎│   0x00070df4      ff7e           invalid
-       ╎│   0x00070df6      ff7b           invalid
-       ╎│   0x00070df8      ff41           invalid
-       ╎│   0x00070dfa      ff31           invalid
-       ╎│   0x00070dfc      ff35           invalid
-       ╎│   0x00070dfe      ff50           invalid
-       ╎│   0x00070e00      413d3530       
-       ╎│   0x00070e01      3d35303b       move.w 0x3b(a5, d3.w), -(a6)
-       ╎│   0x00070e05      7d3b5445       
-       ╎│   0x00070e06      3b544558       move.w (a4), 0x4558(a5)
-       ╎│   0x00070e0a      547e506b       
-       ╎│   0x00070e0b      7e50           moveq 0x50, d7
-       ╎│   0x00070e0d      6b20           bmi.b 0x70e2f
-       ╎│   0x00070e0f      2046           movea.l d6, a0
-       ╎│   0x00070e11      7265           moveq 0x65, d1
-       ╎│   0x00070e13      7120284d       
-       ╎│   0x00070e14      20284d48       move.l 0x4d48(a0), d0
-       ╎│   0x00070e18      7a29           moveq 0x29, d5
-       ╎│   0x00070e1a      2020           move.l -(a0), d0
-       ╎│   0x00070e1c      416d706c       
-       ╎│   0x00070e1d      6d70           blt.b 0x70e8f
-       ╎│   0x00070e1f      6c69           bge.b 0x70e8a
-      │╎│   0x00070e21      7475           moveq 0x75, d2
-      │╎│   0x00070e23      6465           bcc.b 0x70e8a
-     ││╎│   0x00070e25      7e3b           moveq 0x3b, d7
-     ││╎│   0x00070e27      454e4449       
-     ││╎│   0x00070e28      4e44           trap  0x4
-     ││╎│   0x00070e2a      49463b4d       
-     ││╎│   0x00070e2b      463b4d4f       
-     ││╎│   0x00070e2c      3b4d4f56       move.w a5, 0x4f56(a5)
-     ││╎│   0x00070e30      205f           movea.l (a7)+, a0
-     ││╎│   0x00070e32      5f47           subq.w 0x7, d7
-     ││╎│   0x00070e34      2c44           movea.l d4, a6
-     ││╎│   0x00070e36      413b           invalid
-     ││╎│   0x00070e38      5f5f           subq.w 0x7, (a7)+
-     ││╎│   0x00070e3a      4a313b00       tst.b (a1, d3.l * 2)
-     ││╎│   ; CODE XREF from fcn.00000d18 @ +0x69c
+       ╎│   0x00070cfd      293b7b50       move.l (a16, invalid.w), -(a4)
+       ╎│   0x00070d01      413d2d33       
+       ╎│   0x00070d02      3d2d3335       move.w 0x3335(a5), -(a6)
+       ╎│   0x00070d06      3b50413d       move.w (a0), 0x413d(a5)
+       ╎│   0x00070d0a      34373b54       move.w (a7, invalid.w), d2
+       ╎│   0x00070d0e      45585428       
+       ╎│   0x00070d0f      5854           addq.w 0x4, (a4)
+       ╎│   0x00070d11      287e4d61       
+       ╎│   0x00070d12      7e4d           moveq 0x4d, d7
+       ╎│   0x00070d14      6172           bsr.b 0x70d88
+      ┌───< 0x00070d16      6b65           bmi.b 0x70d7d
+      │╎│   0x00070d18      7220           moveq 0x20, d1
+      │╎│   0x00070d1a      547261636520.  addq.w 0x2, ([0x6520, a2], 0x54797065)
+      │╎│   0x00070d24      2020           move.l -(a0), d0
+      │╎│   0x00070d26      2020           move.l -(a0), d0
+      │╎│   0x00070d28      2020           move.l -(a0), d0
+      │╎│   0x00070d2a      2046           movea.l d6, a0
+      │╎│   0x00070d2c      7265           moveq 0x65, d1
+      │╎│   0x00070d2e      71202f20       
+      │╎│   0x00070d2f      202f2054       move.l 0x2054(a7), d0
+      │╎│   0x00070d33      696d           bvs.b 0x70da2
+      │╎│   0x00070d35      6520           bcs.b 0x70d57
+      │╎│   0x00070d37      2020           move.l -(a0), d0
+      │╎│   0x00070d39      2041           movea.l d1, a0
+      │╎│   0x00070d3b      6d70           blt.b 0x70dad
+      │╎│   0x00070d3d      6c69           bge.b 0x70da8
+     ││╎│   0x00070d3f      7475           moveq 0x75, d2
+     ││╎│   0x00070d41      6465           bcc.b 0x70da8
+    │││╎│   0x00070d43      7e29           moveq 0x29, d7
+    │││╎│   0x00070d45      3b464f52       move.w d6, 0x4f52(a5)
+    │││╎│   0x00070d49      285f           movea.l (a7)+, a4
+    │││╎│   0x00070d4b      5f4e           subq.w 0x7, a6
+    │││╎│   0x00070d4d      3d313b5f       move.w ([a1]), -(a6)
+    │││╎│   0x00070d51      5f4e           subq.w 0x7, a6
+    │││╎│   0x00070d53      3c353b5f       move.w ([a5]), d6
+    │││╎│   0x00070d57      5f4e           subq.w 0x7, a6
+    │││╎│   0x00070d59      2b2b2920       move.l 0x2920(a3), -(a5)
+    │││╎│   0x00070d5d      7b50413d       
+    │││╎│   0x00070d5e      5041           addq.w 0x8, d1
+    │││╎│   0x00070d60      3d353b50       move.w (a5, invalid.w), -(a6)
+    │││╎│   0x00070d64      413d3435       
+    │││╎│   0x00070d65      3d34352d5f5f   move.w ([0x5f5f, a4], d3.w * 4), -(a6)
+    │││╎│   0x00070d6b      4e2a3130       
+    │││╎│   0x00070d6c      2a31303b       move.l 0x3b(a1, d3.w), d5
+    │││╎│   0x00070d70      4453           neg.w (a3)
+    │││╎│   0x00070d72      504c           addq.w 0x8, a4
+    │││╎│   0x00070d74      59285f5f       subq.b 0x4, 0x5f5f(a0)
+    │││╎│   0x00070d78      4e2c3129       
+    │││╎│   0x00070d79      2c31293b5445.  move.l ([0x54455854, a1, d2.l], 0xaaaaaaaa), d6
+    ││ ╎│   0x00070d83      3a7e293b       
+    ││ ╎│   0x00070d84      7e29           moveq 0x29, d7
+    ││ ╎│   0x00070d86      3b7d3b7d       
+    ││ ╎│   0x00070d87      7d3b7d3b       
+    ││ ╎│   ; CALL XREF from fcn.0006f3ed @ +0x1927
+    ││ ╎│   0x00070d88      3b7d3b45       
+    ││ ╎│   0x00070d89      7d3b454e       
+    ││ ╎│   0x00070d8a      3b454e44       move.w d5, 0x4e44(a5)
+    ││ ╎│   0x00070d8e      49463b49       
+    ││ ╎│   0x00070d8f      463b4946       
+    ││ ╎│   0x00070d90      3b494628       move.w a1, 0x4628(a5)
+    ││ ╎│   0x00070d94      504b           addq.w 0x8, a3
+    ││ ╎│   0x00070d96      5442           addq.w 0x2, d2
+    ││ ╎│   0x00070d98      4c293b50       
+    ││ ╎│   0x00070d99      293b5055       move.l 0x70df0(pc, d5.w), -(a4)
+    ││ ╎│   0x00070d9d      3b50413b       move.w (a0), 0x413b(a5)
+    ││ ╎│   0x00070da1      3137372c323b   move.w 0x323b(a7, d3.w * 8), -(a0)
+    ││ ╎│   0x00070da7      5044           addq.w 0x8, d4
+    ││ ╎│   0x00070da9      3b3137382c32.  move.w 0x2c322c31(a1, d3.w * 8), -(a5)
+    ││ ╎│   0x00070db1      37382c35       move.w 0x2c35.w, -(a3)
+    │  ╎│   0x00070db5      382c3137       move.w 0x3137(a4), d4
+    │  ╎│   0x00070db9      372c3538       move.w 0x3538(a4), -(a3)
+    │  ╎│   0x00070dbd      2c3137372c32.  move.l ([0x2c323b50, a1], d3.w * 8, 0xaaaaaaaa), d6
+       ╎│   0x00070dc7      7b50413d       
+       ╎│   0x00070dc8      5041           addq.w 0x8, d1
+       ╎│   0x00070dca      3d2d3339       move.w 0x3339(a5), -(a6)
+       ╎│   0x00070dce      3b50413d       move.w (a0), 0x413d(a5)
+       ╎│   0x00070dd2      35303b7d3b54.  move.w ([0x3b544558, a0]), -(a2)
+       ╎│   0x00070dda      547e506b       
+       ╎│   0x00070ddb      7e50           moveq 0x50, d7
+       ╎│   0x00070ddd      6b20           bmi.b 0x70dff
+       ╎│   0x00070ddf      2046           movea.l d6, a0
+       ╎│   0x00070de1      7265           moveq 0x65, d1
+       ╎│   0x00070de3      7120284d       
+       ╎│   0x00070de4      20284d48       move.l 0x4d48(a0), d0
+       ╎│   0x00070de8      7a29           moveq 0x29, d5
+       ╎│   0x00070dea      2020           move.l -(a0), d0
+       ╎│   0x00070dec      416d706c       
+       ╎│   0x00070ded      6d70           blt.b 0x70e5f
+       ╎│   0x00070def      6c69           bge.b 0x70e5a
+      │╎│   0x00070df1      7475           moveq 0x75, d2
+      │╎│   0x00070df3      6465           bcc.b 0x70e5a
+     ││╎│   0x00070df5      7e3b           moveq 0x3b, d7
+     ││╎│   0x00070df7      7b50413d       
+     ││╎│   0x00070df8      5041           addq.w 0x8, d1
+     ││╎│   0x00070dfa      3d313835       move.w 0x35(a1, d3.l), -(a6)
+     ││╎│   0x00070dfe      3b50413d       move.w (a0), 0x413d(a5)
+     ││╎│   0x00070e02      35303b7d3b54.  move.w ([0x3b544558, a0]), -(a2)
+     ││╎│   0x00070e0a      547e506b       
+     ││╎│   0x00070e0b      7e50           moveq 0x50, d7
+     ││╎│   0x00070e0d      6b20           bmi.b 0x70e2f
+     ││╎│   0x00070e0f      2046           movea.l d6, a0
+     ││╎│   0x00070e11      7265           moveq 0x65, d1
+     ││╎│   0x00070e13      7120284d       
+     ││╎│   0x00070e14      20284d48       move.l 0x4d48(a0), d0
+     ││╎│   0x00070e18      7a29           moveq 0x29, d5
+     ││╎│   0x00070e1a      2020           move.l -(a0), d0
+     ││╎│   0x00070e1c      416d706c       
+     ││╎│   0x00070e1d      6d70           blt.b 0x70e8f
+     ││╎│   0x00070e1f      6c69           bge.b 0x70e8a
+    │││╎│   0x00070e21      7475           moveq 0x75, d2
+    │││╎│   0x00070e23      6465           bcc.b 0x70e8a
+   ││││╎│   0x00070e25      7e3b           moveq 0x3b, d7
+   ││││╎│   0x00070e27      454e4449       
+   ││││╎│   0x00070e28      4e44           trap  0x4
+   ││││╎│   0x00070e2a      49463b4d       
+   ││││╎│   0x00070e2b      463b4d4f       
+   ││││╎│   0x00070e2c      3b4d4f56       move.w a5, 0x4f56(a5)
+   ││││╎│   0x00070e30      205f           movea.l (a7)+, a0
+   ││││╎│   0x00070e32      5f47           subq.w 0x7, d7
+   ││││╎│   0x00070e34      2c44           movea.l d4, a6
+   ││││╎│   0x00070e36      413b           invalid
+   ││││╎│   0x00070e38      5f5f           subq.w 0x7, (a7)+
+   ││││╎│   0x00070e3a      4a313b00       tst.b (a1, d3.l * 2)
+   ││││╎│   ; CODE XREF from fcn.00000d18 @ +0x69c
   ────────> 0x00070e3e      4e560000       link.w a6, 0x0
-     ││╎│   0x00070e42      3f3c0197       move.w 0x197, -(a7)
-     ││╎│   0x00070e46      41fafe5e       lea.l 0x70ca6(pc), a0
-     ││╎│   0x00070e4a      4eb80d18       jsr   fcn.00000d18
-     ││╎│   0x00070e4e      4e5e           unlk  a6
-     ││╎│   0x00070e50      4e75           rts
-     ││╎│   0x00070e52      4d4f5620       
-     ││╎│   0x00070e53      4f56205f       
-     ││╎│   0x00070e54      5620           addq.b 0x3, -(a0)
-     ││╎│   0x00070e56      5f5f           subq.w 0x7, (a7)+
-     ││╎│   0x00070e58      512c5749       subq.b 0x8, 0x5749(a4)
-     ││╎│   0x00070e5c      4e535441       link.w a3, 0x5441
-     ││╎│   0x00070e60      5420           addq.b 0x2, -(a0)
-     ││╎│   0x00070e62      5749           subq.w 0x3, a1
-     ││╎│   0x00070e64      4e5a           unlk  a2
-     ││╎│   0x00070e66      4f4f4d3b       
-     ││╎│   0x00070e67      4f4d3b49       
-     ││╎│   0x00070e68      4d3b           invalid
-     ││╎│   0x00070e6a      4946285f       
-     ││╎│   0x00070e6b      46285f5f       not.b 0x5f5f(a0)
-     ││╎│   0x00070e6f      51293b5f       subq.b 0x8, 0x3b5f(a1)
-     ││╎│   0x00070e73      5f4a           subq.w 0x7, a2
-     ││╎│   0x00070e75      303b454c       move.w (a16, invalid.w), d0
-     ││╎│   0x00070e79      5345           subq.w 0x1, d5
-     ││╎│   0x00070e7b      3b5f5f50       move.w (a7)+, fcn.00005f50(a5)
-     ││╎│   0x00070e7f      4b495447       
-     ││╎│   0x00070e80      4954473b       
-     ││╎│   0x00070e81      5447           addq.w 0x2, d7
-     ││╎│   0x00070e83      3b494628       move.w a1, 0x4628(a5)
-     ││╎│   0x00070e87      504b           addq.w 0x8, a3
-     ││╎│   0x00070e89      5442           addq.w 0x2, d2
-     ││╎│   0x00070e8b      4c293b5f       
-     ││╎│   0x00070e8c      293b5f5f       move.l ([0x70e8epc]), -(a4)
-     ││╎│   0x00070e90      504b           addq.w 0x8, a3
-     ││╎│   0x00070e92      4450           neg.w (a0)
-     ││╎│   0x00070e94      543b454c       
-     ││╎│   0x00070e95      3b454c53       move.w d5, 0x4c53(a5)
-     │ ╎│   0x00070e99      453b           invalid
-     │ ╎│   0x00070e9b      4946284d       
-     │ ╎│   0x00070e9c      46284d4b       not.b 0x4d4b(a0)
-     │ ╎│   0x00070ea0      5442           addq.w 0x2, d2
-     │ ╎│   0x00070ea2      4c293b5f       
-     │ ╎│   0x00070ea3      293b5f5f       move.l ([0x70ea5pc]), -(a4)
+   ││││╎│   0x00070e42      3f3c0197       move.w 0x197, -(a7)
+   ││││╎│   0x00070e46      41fafe5e       lea.l 0x70ca6(pc), a0
+   ││││╎│   0x00070e4a      4eb80d18       jsr   fcn.00000d18
+   ││││╎│   0x00070e4e      4e5e           unlk  a6
+   ││││╎│   0x00070e50      4e75           rts
+   ││││╎│   0x00070e52      4d4f5620       
+   ││││╎│   0x00070e53      4f56205f       
+   ││││╎│   0x00070e54      5620           addq.b 0x3, -(a0)
+   ││││╎│   0x00070e56      5f5f           subq.w 0x7, (a7)+
+   ││││╎│   0x00070e58      512c5749       subq.b 0x8, 0x5749(a4)
+   ││││╎│   0x00070e5c      4e535441       link.w a3, 0x5441
+   ││││╎│   0x00070e60      5420           addq.b 0x2, -(a0)
+   ││││╎│   0x00070e62      5749           subq.w 0x3, a1
+   ││││╎│   0x00070e64      4e5a           unlk  a2
+   │││└───> 0x00070e66      4f4f4d3b       
+   │││ ╎│   0x00070e67      4f4d3b49       
+   │││ ╎│   0x00070e68      4d3b           invalid
+   │││ ╎│   0x00070e6a      4946285f       
+   │││ ╎│   0x00070e6b      46285f5f       not.b 0x5f5f(a0)
+   │││ ╎│   0x00070e6f      51293b5f       subq.b 0x8, 0x3b5f(a1)
+   │││ ╎│   0x00070e73      5f4a           subq.w 0x7, a2
+   ││  ╎│   0x00070e75      303b454c       move.w (a16, invalid.w), d0
+   ││  ╎│   0x00070e79      5345           subq.w 0x1, d5
+   ││  ╎│   0x00070e7b      3b5f5f50       move.w (a7)+, fcn.00005f50(a5)
+   ││  ╎│   0x00070e7f      4b495447       
+   ││  ╎│   0x00070e80      4954473b       
+   ││  ╎│   0x00070e81      5447           addq.w 0x2, d7
+   ││  ╎│   0x00070e83      3b494628       move.w a1, 0x4628(a5)
+   ││  ╎│   0x00070e87      504b           addq.w 0x8, a3
+   ││  ╎│   0x00070e89      5442           addq.w 0x2, d2
+   ││  ╎│   0x00070e8b      4c293b5f       
+   ││  ╎│   0x00070e8c      293b5f5f       move.l ([0x70e8epc]), -(a4)
+   ││  ╎│   0x00070e90      504b           addq.w 0x8, a3
+   ││  ╎│   0x00070e92      4450           neg.w (a0)
+   ││  ╎│   0x00070e94      543b454c       
+   ││  ╎│   0x00070e95      3b454c53       move.w d5, 0x4c53(a5)
+   │   ╎│   0x00070e99      453b           invalid
+   │   ╎│   0x00070e9b      4946284d       
+   │   ╎│   0x00070e9c      46284d4b       not.b 0x4d4b(a0)
+   │   ╎│   0x00070ea0      5442           addq.w 0x2, d2
+   │   ╎│   0x00070ea2      4c293b5f       
+   │   ╎│   0x00070ea3      293b5f5f       move.l ([0x70ea5pc]), -(a4)
        ╎│   0x00070ea7      504b           addq.w 0x8, a3
        ╎│   0x00070ea9      444d543b       
        ╎│   0x00070eaa      4d543b45       
@@ -155960,135 +155781,109 @@
        ╎│   0x00070efb      4f444529       
        ╎│   0x00070efc      4445           neg.w d5
        ╎│   0x00070efe      2920           move.l -(a0), -(a4)
-       ╎│   0x00070f00      ff45           invalid
-       ╎│   0x00070f02      ff54           invalid
-       ╎│   0x00070f04      ff7e           invalid
-       ╎│   0x00070f06      ff42           invalid
-       ╎│   0x00070f08      ff4c           invalid
-       ╎│   0x00070f0a      ff29           invalid
-       ╎│   0x00070f0c      ff45           invalid
-       ╎│   0x00070f0e      ff53           invalid
-       ╎│   0x00070f10      ff20           invalid
-       ╎│   0x00070f12      ff49           invalid
-       ╎│   0x00070f14      ff28           invalid
-       ╎│   0x00070f16      ff5f           invalid
-       ╎│   0x00070f18      ff43           invalid
-       ╎│   0x00070f1a      ff3d           invalid
-       ╎│   0x00070f1c      ff39           invalid
-       ╎│   0x00070f1e      ff7c           invalid
-       ╎│   0x00070f20      ff5f           invalid
-       ╎│   0x00070f22      ff3d           invalid
-       ╎│   0x00070f24      ff32           invalid
-       ╎│   0x00070f26      ff29           invalid
-       ╎│   0x00070f28      ff26           invalid
-       ╎│   0x00070f2a      ff5f           invalid
-       ╎│   0x00070f2c      ff3c           invalid
-       ╎│   0x00070f2e      ff32           invalid
-       ╎│   0x00070f30      ff20           invalid
-       ╎│   0x00070f32      ff45           invalid
-       ╎│   0x00070f34      ff54           invalid
-       ╎│   0x00070f36      ff7e           invalid
-       ╎│   0x00070f38      ff64           invalid
-       ╎│   0x00070f3a      ff20           invalid
-       ╎│   0x00070f3c      ff7e           invalid
-       ╎│   0x00070f3e      ff3b           invalid
-       ╎│   0x00070f40      ff4c           invalid
-       ╎│   0x00070f42      ff45           invalid
-       ╎│   0x00070f44      ff7b           invalid
-       ╎│   0x00070f46      ff46           invalid
-       ╎│   0x00070f48      ff4d           invalid
-       ╎│   0x00070f4a      ff54           invalid
-       ╎│   0x00070f4c      ff4c           invalid
-       ╎│   0x00070f4e      ff20           invalid
-       ╎│   0x00070f50      ff55           invalid
-       ╎│   0x00070f52      ff53           invalid
-       ╎│   0x00070f54      ff4c           invalid
-       ╎│   0x00070f56      ff28           invalid
-       ╎│   0x00070f58      ff31           invalid
-       ╎│   0x00070f5a      ff2c           invalid
-       ╎│   0x00070f5c      ff29           invalid
-       ╎│   0x00070f5e      ff45           invalid
-       ╎│   0x00070f60      ff53           invalid
-       ╎│   0x00070f62      ff20           invalid
-       ╎│   0x00070f64      ff55           invalid
-       ╎│   0x00070f66      ff53           invalid
-       ╎│   0x00070f68      ff4c           invalid
-       ╎│   0x00070f6a      ff28           invalid
-       ╎│   0x00070f6c      ff31           invalid
-       ╎│   0x00070f6e      ff2c           invalid
-       ╎│   0x00070f70      ff29           invalid
-       ╎│   0x00070f72      ff7d           invalid
-       ╎│   0x00070f74      ff7d           invalid
-       ╎│   0x00070f76      ff7d           invalid
-       ╎│   0x00070f78      ff00           invalid
+       ╎│   0x00070f00      5445           addq.w 0x2, d5
+       ╎│   0x00070f02      5854           addq.w 0x4, (a4)
+       ╎│   0x00070f04      287e6442       
+       ╎│   0x00070f05      7e64           moveq 0x64, d7
+      │╎│   0x00070f07      4244           clr.w d4
+      │╎│   0x00070f09      4c7e293b       
+      │╎│   0x00070f0a      7e29           moveq 0x29, d7
+      │╎│   0x00070f0c      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00070f10      4520           invalid
+      │╎│   0x00070f12      7b494628       
+      │╎│   0x00070f13      49462828       
+      │╎│   0x00070f14      4628285f       not.b 0x285f(a0)
+      │╎│   0x00070f18      5f43           subq.w 0x7, d3
+      │╎│   0x00070f1a      3d3d3139       
+      │╎│   0x00070f1b      3d31397c7c5f.  move.w 0x7c5f5f43(a1, invalid.w), -(a6)
+      │╎│   0x00070f23      3d3d3232       
+      │╎│   0x00070f24      3d323229       move.w 0x29(a2, d3.w), -(a6)
+      │╎│   0x00070f28      2626           move.l -(a6), d3
+      │╎│   0x00070f2a      5f5f           subq.w 0x7, (a7)+
+      │╎│   0x00070f2c      4e3c3e32       
+      │╎│   0x00070f2d      3c3e3229       
+      │╎│   0x00070f2e      3e3229205445   move.w 0x5445(a2, d2.l), d7
+      │╎│   0x00070f34      5854           addq.w 0x4, (a4)
+      │╎│   0x00070f36      287e2064       
+      │╎│   0x00070f37      7e20           moveq 0x20, d7
+      │╎│   0x00070f39      6442           bcc.b 0x70f7d
+      │╎│   0x00070f3b      2020           move.l -(a0), d0
+      │╎│   0x00070f3d      7e29           moveq 0x29, d7
+      │╎│   0x00070f3f      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00070f43      4520           invalid
+      │╎│   0x00070f45      7b494628       
+      │╎│   0x00070f46      4946284d       
+      │╎│   0x00070f47      46284d4b       not.b 0x4d4b(a0)
+       ╎│   0x00070f4b      5442           addq.w 0x2, d2
+       ╎│   0x00070f4d      4c292041       
+       ╎│   0x00070f4e      2920           move.l -(a0), -(a4)
+       ╎│   0x00070f50      41554453       
+       ╎│   0x00070f51      5544           subq.w 0x2, d4
+       ╎│   0x00070f53      5350           subq.w 0x1, (a0)
+       ╎│   0x00070f55      4c592837       
+       ╎│   0x00070f56      59283731       subq.b 0x4, 0x3731(a0)
+       ╎│   0x00070f5a      302c3029       move.w 0x3029(a4), d0
+       ╎│   0x00070f5e      3b454c53       move.w d5, 0x4c53(a5)
+       ╎│   0x00070f62      4520           invalid
+       ╎│   0x00070f64      41554453       
+       ╎│   0x00070f65      5544           subq.w 0x2, d4
+       ╎│   0x00070f67      5350           subq.w 0x1, (a0)
+       ╎│   0x00070f69      4c592835       
+       ╎│   0x00070f6a      59283531       subq.b 0x4, 0x3531(a0)
+       ╎│   0x00070f6e      302c3129       move.w 0x3129(a4), d0
+       ╎│   0x00070f72      3b7d3b7d       
+       ╎│   0x00070f73      7d3b7d3b       
+       ╎│   0x00070f74      3b7d3b7d       
+       ╎│   0x00070f75      7d3b7d3b       
+       ╎│   0x00070f76      3b7d3b00       
+       ╎│   0x00070f77      7d3b004e       
+       ╎│   0x00070f78      3b00           move.w d0, -(a5)
        ╎│   ; CODE XREF from fcn.00000d18 @ +0xd3e
-  ────────> 0x00070f7a      ff56           invalid
-       ╎│   0x00070f7c      ff00           invalid
-       ╎│   0x00070f7e      ff3c           invalid
-       ╎│   0x00070f80      ffa5           invalid
-       ╎│   0x00070f82      fffa           invalid
-       ╎│   0x00070f84      ff50           invalid
-       ╎│   0x00070f86      ffb8           invalid
-       ╎│   0x00070f88      ff18           invalid
-       ╎│   0x00070f8a      ff5e           invalid
-       ╎│   0x00070f8c      ff75           invalid
-       ╎│   0x00070f8e      ff41           invalid
-       ╎│   0x00070f90      ff53           invalid
-       ╎│   0x00070f92      ff5f           invalid
-       ╎│   0x00070f94      ff48           invalid
-       ╎│   0x00070f96      ff5f           invalid
-       ╎│   0x00070f98      ff41           invalid
-       ╎│   0x00070f9a      ff3b           invalid
-       ╎│   0x00070f9c      ff5f           invalid
-       ╎│   0x00070f9e      ff2f           invalid
-       ╎│   0x00070fa0      ff5f           invalid
-       ╎│   0x00070fa2      ff48           invalid
-       ╎│   0x00070fa4      ff46           invalid
-       ╎│   0x00070fa6      ff52           invalid
-       ╎│   0x00070fa8      ff5f           invalid
-       ╎│   0x00070faa      ff45           invalid
-       ╎│   0x00070fac      ff30           invalid
-       ╎│   0x00070fae      ff28           invalid
-       ╎│   0x00070fb0      ff5f           invalid
-       ╎│   0x00070fb2      ff3e           invalid
-       ╎│   0x00070fb4      ff31           invalid
-       ╎│   0x00070fb6      ff30           invalid
-       ╎│   0x00070fb8      ff7c           invalid
-       ╎│   0x00070fba      ff5f           invalid
-       ╎│   0x00070fbc      ff48           invalid
-       ╎│   0x00070fbe      ff31           invalid
-       ╎│   0x00070fc0      ff26           invalid
-       ╎│   0x00070fc2      ff5f           invalid
-       ╎│   0x00070fc4      ff45           invalid
-       ╎│   0x00070fc6      ff2d           invalid
-       ╎│   0x00070fc8      ff38           invalid
-       ╎│   0x00070fca      ff26           invalid
-       ╎│   0x00070fcc      ff5f           invalid
-       ╎│   0x00070fce      ff3c           invalid
-       ╎│   0x00070fd0      ff32           invalid
-       ╎│   0x00070fd2      ff29           invalid
-       ╎│   0x00070fd4      ff7b           invalid
-       ╎│   0x00070fd6      ff46           invalid
-       ╎│   0x00070fd8      ff5f           invalid
-       ╎│   0x00070fda      ff48           invalid
-       ╎│   0x00070fdc      ff31           invalid
-       ╎│   0x00070fde      ff20           invalid
-       ╎│   0x00070fe0      ff5f           invalid
-       ╎│   0x00070fe2      ff48           invalid
-       ╎│   0x00070fe4      ff3d           invalid
-       ╎│   0x00070fe6      ff30           invalid
-       ╎│   0x00070fe8      ff30           invalid
-       ╎│   0x00070fea      ff5f           invalid
-       ╎│   0x00070fec      ff45           invalid
-       ╎│   0x00070fee      ff3d           invalid
-       ╎│   0x00070ff0      ff3b           invalid
-       ╎│   0x00070ff2      ff20           invalid
-       ╎│   0x00070ff4      ff4c           invalid
-       ╎│   0x00070ff6      ff45           invalid
-       ╎│   0x00070ff8      ff7b           invalid
-       ╎│   0x00070ffa      ff5f           invalid
-       ╎│   0x00070ffc      ff2f           invalid
-       ╎│   0x00070ffe      ff31           invalid
+  ────────> 0x00070f7a      4e560000       link.w a6, 0x0
+       ╎│   0x00070f7e      3f3c00a5       move.w 0xa5, -(a7)
+       ╎│   0x00070f82      41faff50       lea.l 0x70ed4(pc), a0
+       ╎│   0x00070f86      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x00070f8a      4e5e           unlk  a6
+       ╎│   0x00070f8c      4e75           rts
+       ╎│   0x00070f8e      7b414253       
+       ╎│   0x00070f8f      41425328       
+       ╎│   0x00070f90      4253           clr.w (a3)
+       ╎│   0x00070f92      285f           movea.l (a7)+, a4
+       ╎│   0x00070f94      5f48           subq.w 0x7, a0
+       ╎│   0x00070f96      2c5f           movea.l (a7)+, a6
+       ╎│   0x00070f98      5f41           subq.w 0x7, d1
+       ╎│   0x00070f9a      293b5f5f       move.l ([0x70f9cpc]), -(a4)
+       ╎│   0x00070f9e      412f           invalid
+       ╎│   0x00070fa0      3d5f5f48       move.w (a7)+, 0x5f48(a6)
+       ╎│   0x00070fa4      3b464f52       move.w d6, 0x4f52(a5)
+       ╎│   0x00070fa8      285f           movea.l (a7)+, a4
+       ╎│   0x00070faa      5f45           subq.w 0x7, d5
+       ╎│   0x00070fac      3d303b285f5f   move.w 0x5f5f(a0, d3.l * 2), -(a6)
+       ╎│   0x00070fb2      483e3d31       
+       ╎│   0x00070fb3      3e3d3130       
+       ╎│   0x00070fb4      3d313030       move.w 0x30(a1, d3.w), -(a6)
+       ╎│   0x00070fb8      307c7c5f       movea.w 0x7c5f, a0
+       ╎│   0x00070fbc      5f48           subq.w 0x7, a0
+       ╎│   0x00070fbe      3c312926265f.  move.w ([0x265f, a1], d2.l, 0x5f45), d6
+       ╎│   0x00070fc6      3e2d3138       move.w 0x3138(a5), d7
+       ╎│   0x00070fca      2626           move.l -(a6), d3
+       ╎│   0x00070fcc      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00070fce      453c           invalid
+       ╎│   0x00070fd0      31323b29207b   move.w ([0x207b, a2, d3.l * 2]), -(a0)
+       ╎│   0x00070fd6      4946285f       
+       ╎│   0x00070fd7      46285f5f       not.b 0x5f5f(a0)
+       ╎│   0x00070fdb      483c3129       
+       ╎│   0x00070fdc      3c3129207b5f   move.w 0x7b5f(a1, d2.l), d6
+       ╎│   0x00070fe2      5f48           subq.w 0x7, a0
+       ╎│   0x00070fe4      2a3d3130       
+       ╎│   0x00070fe5      3d313030       move.w 0x30(a1, d3.w), -(a6)
+       ╎│   0x00070fe9      303b5f5f       move.w ([0x70febpc]), d0
+       ╎│   0x00070fed      452d           invalid
+       ╎│   0x00070fef      3d333b7d2045.  move.w ([0x20454c53, a3]), -(a6)
+       ╎│   0x00070ff7      4520           invalid
+       ╎│   0x00070ff9      7b5f5f48       
+       ╎│   0x00070ffa      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00070ffc      482f3d31       nbcd.b 0x3d31(a7)
        ╎│   0x00071000      3030303b       move.w 0x3b(a0, d3.w), d0
        ╎│   0x00071004      5f5f           subq.w 0x7, (a7)+
        ╎│   0x00071006      452b           invalid
@@ -156196,134 +155991,139 @@
       │╎│   0x000710fb      287eed7e       
       │╎│   0x000710fc      7eed           moveq 0xed, d7
       │╎│   0x000710fe      7e29           moveq 0x29, d7
-      │╎│   0x00071100      ff45           invalid
-      │╎│   0x00071102      ff53           invalid
-      │╎│   0x00071104      ff20           invalid
-      │╎│   0x00071106      ff49           invalid
-      │╎│   0x00071108      ff28           invalid
-      │╎│   0x0007110a      ff5f           invalid
-      │╎│   0x0007110c      ff3d           invalid
-      │╎│   0x0007110e      ff2d           invalid
-      │╎│   0x00071110      ff29           invalid
-      │╎│   0x00071112      ff54           invalid
-      │╎│   0x00071114      ff58           invalid
-      │╎│   0x00071116      ff28           invalid
-      │╎│   0x00071118      ff6d           invalid
-      │╎│   0x0007111a      ff29           invalid
-      │╎│   0x0007111c      ff45           invalid
-      │╎│   0x0007111e      ff53           invalid
-      │╎│   0x00071120      ff20           invalid
-      │╎│   0x00071122      ff49           invalid
-      │╎│   0x00071124      ff28           invalid
-      │╎│   0x00071126      ff5f           invalid
-      └───> 0x00071128      ff3d           invalid
-       ╎│   0x0007112a      ff33           invalid
-       ╎│   0x0007112c      ff20           invalid
-       ╎│   0x0007112e      ff45           invalid
-       ╎│   0x00071130      ff54           invalid
-       ╎│   0x00071132      ff7e           invalid
-       ╎│   0x00071134      ff7e           invalid
-       ╎│   0x00071136      ff3b           invalid
-       ╎│   0x00071138      ff4c           invalid
-       ╎│   0x0007113a      ff45           invalid
-       ╎│   0x0007113c      ff7b           invalid
-       ╎│   0x0007113e      ff46           invalid
-       ╎│   0x00071140      ff5f           invalid
-       ╎│   0x00071142      ff45           invalid
-       ╎│   0x00071144      ff3d           invalid
-       ╎│   0x00071146      ff29           invalid
-       ╎│   0x00071148      ff54           invalid
-       ╎│   0x0007114a      ff58           invalid
-       ╎│   0x0007114c      ff28           invalid
-       ╎│   0x0007114e      ff4d           invalid
-       ╎│   0x00071150      ff29           invalid
-       ╎│   0x00071152      ff45           invalid
-       ╎│   0x00071154      ff53           invalid
-       ╎│   0x00071156      ff20           invalid
-       ╎│   0x00071158      ff49           invalid
-       ╎│   0x0007115a      ff28           invalid
-       ╎│   0x0007115c      ff5f           invalid
-       ╎│   0x0007115e      ff3d           invalid
-       ╎│   0x00071160      ff39           invalid
-       ╎│   0x00071162      ff20           invalid
-       ╎│   0x00071164      ff45           invalid
-       ╎│   0x00071166      ff54           invalid
-       ╎│   0x00071168      ff7e           invalid
-       ╎│   0x0007116a      ff7e           invalid
-       ╎│   0x0007116c      ff3b           invalid
-       ╎│   0x0007116e      ff4c           invalid
-       ╎│   0x00071170      ff45           invalid
-       ╎│   0x00071172      ff7b           invalid
-       ╎│   0x00071174      ff46           invalid
-       ╎│   0x00071176      ff5f           invalid
-       ╎│   0x00071178      ff45           invalid
-       ╎│   0x0007117a      ff3d           invalid
-       ╎│   0x0007117c      ff32           invalid
-       ╎│   0x0007117e      ff20           invalid
-       ╎│   0x00071180      ff45           invalid
-       ╎│   0x00071182      ff54           invalid
-       ╎│   0x00071184      ff7e           invalid
-       ╎│   0x00071186      ff7e           invalid
-       ╎│   0x00071188      ff3b           invalid
-       ╎│   0x0007118a      ff3b           invalid
-       ╎│   0x0007118c      ff3b           invalid
-       ╎│   0x0007118e      ff3b           invalid
-       ╎│   0x00071190      ff3b           invalid
-       ╎│   0x00071192      ff3b           invalid
-       ╎│   0x00071194      ff3b           invalid
-       ╎│   0x00071196      ff3b           invalid
-       ╎│   0x00071198      ff3b           invalid
-       ╎│   0x0007119a      ff3b           invalid
-       ╎│   0x0007119c      ff46           invalid
-       ╎│   0x0007119e      ff4d           invalid
-       ╎│   0x000711a0      ff54           invalid
-       ╎│   0x000711a2      ff4c           invalid
-       ╎│   0x000711a4      ff26           invalid
-       ╎│   0x000711a6      ff4b           invalid
-       ╎│   0x000711a8      ff4c           invalid
-       ╎│   0x000711aa      ff4f           invalid
-       ╎│   0x000711ac      ff45           invalid
-       ╎│   0x000711ae      ff20           invalid
-       ╎│   0x000711b0      ff45           invalid
-       ╎│   0x000711b2      ff54           invalid
-       ╎│   0x000711b4      ff7e           invalid
-       ╎│   0x000711b6      ff44           invalid
-       ╎│   0x000711b8      ff7e           invalid
-       ╎│   0x000711ba      ff3b           invalid
-       ╎│   0x000711bc      ff4c           invalid
-       ╎│   0x000711be      ff45           invalid
-       ╎│   0x000711c0      ff7b           invalid
-       ╎│   0x000711c2      ff46           invalid
-       ╎│   0x000711c4      ff4d           invalid
-       ╎│   0x000711c6      ff54           invalid
-       ╎│   0x000711c8      ff4c           invalid
-       ╎│   0x000711ca      ff26           invalid
-       ╎│   0x000711cc      ff5f           invalid
-       ╎│   0x000711ce      ff43           invalid
-       ╎│   0x000711d0      ff3d           invalid
-       ╎│   0x000711d2      ff39           invalid
-       ╎│   0x000711d4      ff7c           invalid
-       ╎│   0x000711d6      ff5f           invalid
-       ╎│   0x000711d8      ff3d           invalid
-       ╎│   0x000711da      ff32           invalid
-       ╎│   0x000711dc      ff29           invalid
-       ╎│   0x000711de      ff26           invalid
-       ╎│   0x000711e0      ff5f           invalid
-       ╎│   0x000711e2      ff3c           invalid
-       ╎│   0x000711e4      ff32           invalid
-       ╎│   0x000711e6      ff20           invalid
-       ╎│   0x000711e8      ff45           invalid
-       ╎│   0x000711ea      ff54           invalid
-       ╎│   0x000711ec      ff7e           invalid
-       ╎│   0x000711ee      ff20           invalid
-       ╎│   0x000711f0      ff7e           invalid
-       ╎│   0x000711f2      ff3b           invalid
-       ╎│   0x000711f4      ff4c           invalid
-       ╎│   0x000711f6      ff45           invalid
-       ╎│   0x000711f8      ff7b           invalid
-       ╎│   0x000711fa      ff46           invalid
-       ╎│   0x000711fc      ff5f           invalid
-       ╎│   0x000711fe      ff55           invalid
+      │╎│   0x00071100      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00071104      4520           invalid
+      │╎│   0x00071106      7b494628       
+      │╎│   0x00071107      4946285f       
+      │╎│   0x00071108      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x0007110c      453d3d2d       
+      │╎│   0x0007110d      3d3d2d33       
+      │╎│   0x0007110e      3d2d3329       move.w 0x3329(a5), -(a6)
+      │╎│   0x00071112      2054           movea.l (a4), a0
+      │╎│   0x00071114      45585428       
+      │╎│   0x00071115      5854           addq.w 0x4, (a4)
+      │╎│   0x00071117      287e6d7e       
+      │╎│   0x00071118      7e6d           moveq 0x6d, d7
+      │╎│   0x0007111a      7e29           moveq 0x29, d7
+      │╎│   0x0007111c      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00071120      4520           invalid
+      │╎│   0x00071122      7b494628       
+      │╎│   0x00071123      4946285f       
+      │╎│   0x00071124      46285f5f       not.b 0x5f5f(a0)
+      └───> 0x00071128      453d3d33       
+       ╎│   0x00071129      3d3d3329       
+       ╎│   0x0007112a      3d3329205445   move.w 0x5445(a3, d2.l), -(a6)
+       ╎│   0x00071130      5854           addq.w 0x4, (a4)
+       ╎│   0x00071132      287e6b7e       
+       ╎│   0x00071133      7e6b           moveq 0x6b, d7
+      │╎│   0x00071135      7e29           moveq 0x29, d7
+      │╎│   0x00071137      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x0007113b      4520           invalid
+      │╎│   0x0007113d      7b494628       
+      │╎│   0x0007113e      4946285f       
+      │╎│   0x0007113f      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x00071143      453d3d36       
+      │╎│   0x00071144      3d3d3629       
+      │╎│   0x00071145      3d3629205445   move.w 0x5445(a6, d2.l), -(a6)
+      │╎│   0x0007114b      5854           addq.w 0x4, (a4)
+      │╎│   0x0007114d      287e4d7e       
+      │╎│   0x0007114e      7e4d           moveq 0x4d, d7
+      │╎│   0x00071150      7e29           moveq 0x29, d7
+      │╎│   0x00071152      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00071156      4520           invalid
+      │╎│   0x00071158      7b494628       
+      │╎│   0x00071159      4946285f       
+      │╎│   0x0007115a      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x0007115e      453d3d39       
+      │╎│   0x0007115f      3d3d3929       
+      │╎│   0x00071160      3d3929205445   move.w 0x29205445.l, -(a6)
+      │╎│   0x00071166      5854           addq.w 0x4, (a4)
+      │╎│   0x00071168      287e477e       
+      │╎│   0x00071169      7e47           moveq 0x47, d7
+      │╎│   0x0007116b      7e29           moveq 0x29, d7
+      │╎│   0x0007116d      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00071171      4520           invalid
+      │╎│   0x00071173      7b494628       
+      │╎│   0x00071174      4946285f       
+      │╎│   0x00071175      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x00071179      453d3d31       
+      │╎│   0x0007117a      3d3d3132       
+      │╎│   0x0007117b      3d313229       move.w 0x29(a1, d3.w), -(a6)
+      │╎│   0x0007117f      2054           movea.l (a4), a0
+      │╎│   0x00071181      45585428       
+      │╎│   0x00071182      5854           addq.w 0x4, (a4)
+      │╎│   0x00071184      287e547e       
+      │╎│   0x00071185      7e54           moveq 0x54, d7
+      │╎│   0x00071187      7e29           moveq 0x29, d7
+      │╎│   0x00071189      3b7d3b7d       
+      │╎│   0x0007118a      7d3b7d3b       
+      │╎│   0x0007118b      3b7d3b7d       
+      │╎│   0x0007118c      7d3b7d3b       
+      │╎│   0x0007118d      3b7d3b7d       
+      │╎│   0x0007118e      7d3b7d3b       
+      │╎│   0x0007118f      3b7d3b7d       
+      │╎│   0x00071190      7d3b7d3b       
+      │╎│   0x00071191      3b7d3b7d       
+      │╎│   0x00071192      7d3b7d3b       
+      │╎│   0x00071193      3b7d3b7d       
+      │╎│   0x00071194      7d3b7d3b       
+      │╎│   0x00071195      3b7d3b7d       
+      │╎│   0x00071196      7d3b7d3b       
+      │╎│   0x00071197      3b7d3b7d       
+      │╎│   0x00071198      7d3b7d3b       
+      │╎│   0x00071199      3b7d3b49       
+      │╎│   0x0007119a      7d3b4946       
+      │╎│   0x0007119b      3b494628       move.w a1, 0x4628(a5)
+      │╎│   0x0007119f      4d4b5442       
+      │╎│   0x000711a0      4b54424c       
+      │╎│   0x000711a1      5442           addq.w 0x2, d2
+      │╎│   0x000711a3      4c26264d       
+      │╎│   0x000711a4      2626           move.l -(a6), d3
+      │╎│   0x000711a6      4d4b444c       
+      │╎│   0x000711a7      4b444c4d       
+      │╎│   0x000711a8      444c4d4f       
+      │╎│   0x000711a9      4c4d4f44       
+      │╎│   0x000711aa      4d4f4445       
+      │╎│   0x000711ab      4f444529       
+      │╎│   0x000711ac      4445           neg.w d5
+      │╎│   0x000711ae      2920           move.l -(a0), -(a4)
+      │╎│   0x000711b0      5445           addq.w 0x2, d5
+      │╎│   0x000711b2      5854           addq.w 0x4, (a4)
+      └───> 0x000711b4      287e5844       
+       ╎│   0x000711b5      7e58           moveq 0x58, d7
+       ╎│   0x000711b7      444c7e29       
+       ╎│   0x000711b8      4c7e293b       
+       ╎│   0x000711b9      7e29           moveq 0x29, d7
+       ╎│   0x000711bb      3b454c53       move.w d5, 0x4c53(a5)
+       ╎│   0x000711bf      4520           invalid
+       ╎│   0x000711c1      7b494628       
+       ╎│   0x000711c2      4946284d       
+       ╎│   0x000711c3      46284d4b       not.b 0x4d4b(a0)
+       ╎│   0x000711c7      5442           addq.w 0x2, d2
+       ╎│   0x000711c9      4c262628       
+       ╎│   0x000711ca      2626           move.l -(a6), d3
+       ╎│   0x000711cc      285f           movea.l (a7)+, a4
+       ╎│   0x000711ce      5f43           subq.w 0x7, d3
+       ╎│   0x000711d0      3d3d3139       
+       ╎│   0x000711d1      3d31397c7c5f.  move.w 0x7c5f5f43(a1, invalid.w), -(a6)
+       ╎│   0x000711d9      3d3d3232       
+       ╎│   0x000711da      3d323229       move.w 0x29(a2, d3.w), -(a6)
+       ╎│   0x000711de      2626           move.l -(a6), d3
+       ╎│   0x000711e0      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x000711e2      4e3c3e32       
+       ╎│   0x000711e3      3c3e3229       
+       ╎│   0x000711e4      3e3229205445   move.w 0x5445(a2, d2.l), d7
+       ╎│   0x000711ea      5854           addq.w 0x4, (a4)
+       ╎│   0x000711ec      287e5820       
+       ╎│   0x000711ed      7e58           moveq 0x58, d7
+       ╎│   0x000711ef      2020           move.l -(a0), d0
+       ╎│   0x000711f1      7e29           moveq 0x29, d7
+       ╎│   0x000711f3      3b454c53       move.w d5, 0x4c53(a5)
+       ╎│   0x000711f7      4520           invalid
+       ╎│   0x000711f9      7b494628       
+       ╎│   0x000711fa      4946285f       
+       ╎│   0x000711fb      46285f5f       not.b 0x5f5f(a0)
+       ╎│   0x000711ff      553d3d33       
        ╎│   0x00071200      3d3d3329       
        ╎│   0x00071201      3d3329205445   move.w 0x5445(a3, d2.l), -(a6)
        ╎│   0x00071207      5854           addq.w 0x4, (a4)
@@ -156434,149 +156234,139 @@
        ╎│   0x000712ee      483d3135       
        ╎│   0x000712ef      3d31353b454c.  move.w ([0x454c5345, a1, d3.w * 4], 0xaaaaaaaa), -(a6)
        ╎│   0x000712f9      5f48           subq.w 0x7, a0
-       ╎│   0x000712fb      3d31352e32ff.  move.w ([0x32ff, a1], d3.w * 4, 0x30ff), -(a6)
-       ╎│   0x00071303      31ff28ff       
-       ╎│   0x00071304      ff28           invalid
-       ╎│   0x00071306      ff5f           invalid
-       ╎│   0x00071308      ff3c           invalid
-       ╎│   0x0007130a      ff30           invalid
-       ╎│   0x0007130c      ff29           invalid
-       ╎│   0x0007130e      ff30           invalid
-       ╎│   0x00071310      ff31           invalid
-       ╎│   0x00071312      ff28           invalid
-       ╎│   0x00071314      ff5f           invalid
-       ╎│   0x00071316      ff3c           invalid
-       ╎│   0x00071318      ff30           invalid
-       ╎│   0x0007131a      ff26           invalid
-       ╎│   0x0007131c      ff5f           invalid
-       ╎│   0x0007131e      ff3e           invalid
-       ╎│   0x00071320      ff39           invalid
-       ╎│   0x00071322      ff3b           invalid
-       ╎│   0x00071324      ff53           invalid
-       ╎│   0x00071326      ff4c           invalid
-       ╎│   0x00071328      ff28           invalid
-       ╎│   0x0007132a      ff5f           invalid
-       ╎│   0x0007132c      ff2c           invalid
-       ╎│   0x0007132e      ff5f           invalid
-       ╎│   0x00071330      ff29           invalid
-       ╎│   0x00071332      ff54           invalid
-       ╎│   0x00071334      ff58           invalid
-       ╎│   0x00071336      ff28           invalid
-       ╎│   0x00071338      ff20           invalid
-       ╎│   0x0007133a      ff29           invalid
-       ╎│   0x0007133c      ff49           invalid
-       ╎│   0x0007133e      ff28           invalid
-       ╎│   0x00071340      ff5f           invalid
-       ╎│   0x00071342      ff3d           invalid
-       ╎│   0x00071344      ff2d           invalid
-       ╎│   0x00071346      ff32           invalid
-       ╎│   0x00071348      ff20           invalid
-       ╎│   0x0007134a      ff45           invalid
-       ╎│   0x0007134c      ff54           invalid
-       ╎│   0x0007134e      ff7e           invalid
-       ╎│   0x00071350      ff7e           invalid
-       ╎│   0x00071352      ff3b           invalid
-       ╎│   0x00071354      ff4c           invalid
-       ╎│   0x00071356      ff45           invalid
-       ╎│   0x00071358      ff7b           invalid
-       ╎│   0x0007135a      ff46           invalid
-       ╎│   0x0007135c      ff5f           invalid
-       ╎│   0x0007135e      ff45           invalid
-       ╎│   0x00071360      ff3d           invalid
-       ╎│   0x00071362      ff39           invalid
-       ╎│   0x00071364      ff20           invalid
-       ╎│   0x00071366      ff45           invalid
-       ╎│   0x00071368      ff54           invalid
-       ╎│   0x0007136a      ff7e           invalid
-       ╎│   0x0007136c      ff7e           invalid
-       ╎│   0x0007136e      ff3b           invalid
-       ╎│   0x00071370      ff4c           invalid
-       ╎│   0x00071372      ff45           invalid
-       ╎│   0x00071374      ff7b           invalid
-       ╎│   0x00071376      ff46           invalid
-       ╎│   0x00071378      ff5f           invalid
-       ╎│   0x0007137a      ff45           invalid
-       ╎│   0x0007137c      ff3d           invalid
-       ╎│   0x0007137e      ff36           invalid
-       ╎│   0x00071380      ff20           invalid
-       ╎│   0x00071382      ff45           invalid
-       ╎│   0x00071384      ff54           invalid
-       ╎│   0x00071386      ff7e           invalid
-       ╎│   0x00071388      ff7e           invalid
-       ╎│   0x0007138a      ff3b           invalid
-       ╎│   0x0007138c      ff4c           invalid
-       ╎│   0x0007138e      ff45           invalid
-       ╎│   0x00071390      ff7b           invalid
-       ╎│   0x00071392      ff46           invalid
-       ╎│   0x00071394      ff5f           invalid
-       ╎│   0x00071396      ff45           invalid
-       ╎│   0x00071398      ff3d           invalid
-       ╎│   0x0007139a      ff33           invalid
-       ╎│   0x0007139c      ff20           invalid
-       ╎│   0x0007139e      ff45           invalid
-       ╎│   0x000713a0      ff54           invalid
-       ╎│   0x000713a2      ff7e           invalid
-       ╎│   0x000713a4      ff7e           invalid
-       ╎│   0x000713a6      ff3b           invalid
-       ╎│   0x000713a8      ff4c           invalid
-       ╎│   0x000713aa      ff45           invalid
-       ╎│   0x000713ac      ff7b           invalid
-       ╎│   0x000713ae      ff46           invalid
-       ╎│   0x000713b0      ff5f           invalid
-       ╎│   0x000713b2      ff45           invalid
-       ╎│   0x000713b4      ff20           invalid
-       ╎│   0x000713b6      ff45           invalid
-       ╎│   0x000713b8      ff54           invalid
-       ╎│   0x000713ba      ff7e           invalid
-       ╎│   0x000713bc      ff7e           invalid
-       ╎│   0x000713be      ff3b           invalid
-       ╎│   0x000713c0      ff4c           invalid
-       ╎│   0x000713c2      ff45           invalid
-       ╎│   0x000713c4      ff54           invalid
-       ╎│   0x000713c6      ff58           invalid
-       ╎│   0x000713c8      ff28           invalid
-       ╎│   0x000713ca      ff20           invalid
-       ╎│   0x000713cc      ff29           invalid
-       ╎│   0x000713ce      ff7d           invalid
-       ╎│   0x000713d0      ff7d           invalid
-       ╎│   0x000713d2      ff7d           invalid
-       ╎│   0x000713d4      ff7d           invalid
-       ╎│   0x000713d6      ff54           invalid
-       ╎│   0x000713d8      ff58           invalid
-       ╎│   0x000713da      ff28           invalid
-       ╎│   0x000713dc      ff53           invalid
-       ╎│   0x000713de      ff7e           invalid
-       ╎│   0x000713e0      ff3b           invalid
-       ╎│   0x000713e2      ff3b           invalid
-       ╎│   ; CODE XREF from fcn.00000d18 @ +0x552
-  ────────> 0x000713e4      ff56           invalid
-       ╎│   0x000713e6      ff00           invalid
-       ╎│   0x000713e8      ff3c           invalid
-       ╎│   0x000713ea      ff50           invalid
-       ╎│   0x000713ec      fffa           invalid
-       ╎│   0x000713ee      ffa6           invalid
-       ╎│   0x000713f0      ffb8           invalid
-       ╎│   0x000713f2      ff18           invalid
-       ╎│   0x000713f4      ff5e           invalid
-       ╎│   0x000713f6      ff75           invalid
-       ╎│   0x000713f8      ff41           invalid
-       ╎│   0x000713fa      ff53           invalid
-       ╎│   0x000713fc      ff5f           invalid
-       ╎│   0x000713fe      ff48           invalid
-       ╎│   0x00071400      2c5f           movea.l (a7)+, a6
-       ╎│   0x00071402      5f46           subq.w 0x7, d6
-       ╎│   0x00071404      293b5f5f       move.l ([0x71406pc]), -(a4)
-       ╎│   0x00071408      462f3d5f       not.b 0x3d5f(a7)
-       ╎│   0x0007140c      5f48           subq.w 0x7, a0
-       ╎│   0x0007140e      3b464f52       move.w d6, 0x4f52(a5)
-       ╎│   0x00071412      285f           movea.l (a7)+, a4
-       ╎│   0x00071414      5f45           subq.w 0x7, d5
-       ╎│   0x00071416      3d303b5f       move.w ([a0]), -(a6)
-       ╎│   0x0007141a      5f48           subq.w 0x7, a0
-       ╎│   0x0007141c      3e3d3130       
-       ╎│   0x0007141d      3d313030       move.w 0x30(a1, d3.w), -(a6)
-       ╎│   0x00071421      3026           move.w -(a6), d0
-       ╎│   0x00071423      265f           movea.l (a7)+, a3
+       ╎│   0x000712fb      3d31352e322b.  move.w ([0x322b, a1], d3.w * 4, 0x302e), -(a6)
+       ╎│   0x00071303      312a285f       move.w 0x285f(a2), -(a0)
+       ╎│   0x00071307      5f54           subq.w 0x7, (a4)
+       ╎│   0x00071309      3c313030       move.w 0x30(a1, d3.w), d6
+       ╎│   0x0007130d      292b302e       move.l 0x302e(a3), -(a4)
+       ╎│   0x00071311      312a285f       move.w 0x285f(a2), -(a0)
+       ╎│   0x00071315      5f54           subq.w 0x7, (a4)
+       ╎│   0x00071317      3c313026       move.w 0x26(a1, d3.w), d6
+       ╎│   0x0007131b      265f           movea.l (a7)+, a3
+       ╎│   0x0007131d      5f45           subq.w 0x7, d5
+       ╎│   0x0007131f      3e2d3929       move.w 0x3929(a5), d7
+       ╎│   0x00071323      3b445350       move.w d4, 0x5350(a5)
+       ╎│   0x00071327      4c59285f       
+       ╎│   0x00071328      59285f5f       subq.b 0x4, 0x5f5f(a0)
+       ╎│   0x0007132c      542c5f5f       addq.b 0x2, 0x5f5f(a4)
+       ╎│   0x00071330      48293b54       nbcd.b 0x3b54(a1)
+       ╎│   0x00071334      45585428       
+       ╎│   0x00071335      5854           addq.w 0x4, (a4)
+       ╎│   0x00071337      287e207e       
+       ╎│   0x00071338      7e20           moveq 0x20, d7
+       ╎│   0x0007133a      7e29           moveq 0x29, d7
+       ╎│   0x0007133c      3b494628       move.w a1, 0x4628(a5)
+       ╎│   0x00071340      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00071342      453d3d2d       
+       ╎│   0x00071343      3d3d2d31       
+       ╎│   0x00071344      3d2d3132       move.w 0x3132(a5), -(a6)
+       ╎│   0x00071348      2920           move.l -(a0), -(a4)
+       ╎│   0x0007134a      5445           addq.w 0x2, d5
+       ╎│   0x0007134c      5854           addq.w 0x4, (a4)
+       ╎│   0x0007134e      287e707e       
+       ╎│   0x0007134f      7e70           moveq 0x70, d7
+       ╎│   0x00071351      7e29           moveq 0x29, d7
+       ╎│   0x00071353      3b454c53       move.w d5, 0x4c53(a5)
+       ╎│   0x00071357      4520           invalid
+       ╎│   0x00071359      7b494628       
+       ╎│   0x0007135a      4946285f       
+       ╎│   0x0007135b      46285f5f       not.b 0x5f5f(a0)
+       ╎│   0x0007135f      453d3d2d       
+       ╎│   0x00071360      3d3d2d39       
+       ╎│   0x00071361      3d2d3929       move.w 0x3929(a5), -(a6)
+       ╎│   0x00071365      2054           movea.l (a4), a0
+       ╎│   0x00071367      45585428       
+       ╎│   0x00071368      5854           addq.w 0x4, (a4)
+       ╎│   0x0007136a      287e6e7e       
+       ╎│   0x0007136b      7e6e           moveq 0x6e, d7
+      │╎│   0x0007136d      7e29           moveq 0x29, d7
+      │╎│   0x0007136f      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x00071373      4520           invalid
+      │╎│   0x00071375      7b494628       
+      │╎│   0x00071376      4946285f       
+      │╎│   0x00071377      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x0007137b      453d3d2d       
+      │╎│   0x0007137c      3d3d2d36       
+      │╎│   0x0007137d      3d2d3629       move.w 0x3629(a5), -(a6)
+      │╎│   0x00071381      2054           movea.l (a4), a0
+      │╎│   0x00071383      45585428       
+      │╎│   0x00071384      5854           addq.w 0x4, (a4)
+      │╎│   0x00071386      287eed7e       
+      │╎│   0x00071387      7eed           moveq 0xed, d7
+      │╎│   0x00071389      7e29           moveq 0x29, d7
+      │╎│   0x0007138b      3b454c53       move.w d5, 0x4c53(a5)
+      │╎│   0x0007138f      4520           invalid
+      │╎│   0x00071391      7b494628       
+      │╎│   0x00071392      4946285f       
+      │╎│   0x00071393      46285f5f       not.b 0x5f5f(a0)
+      │╎│   0x00071397      453d3d2d       
+      │╎│   0x00071398      3d3d2d33       
+      │╎│   0x00071399      3d2d3329       move.w 0x3329(a5), -(a6)
+      │╎│   0x0007139d      2054           movea.l (a4), a0
+      │╎│   0x0007139f      45585428       
+      │╎│   0x000713a0      5854           addq.w 0x4, (a4)
+      │╎│   0x000713a2      287e6d7e       
+      │╎│   0x000713a3      7e6d           moveq 0x6d, d7
+     ││╎│   0x000713a5      7e29           moveq 0x29, d7
+     ││╎│   0x000713a7      3b454c53       move.w d5, 0x4c53(a5)
+     ││╎│   0x000713ab      4520           invalid
+     ││╎│   0x000713ad      7b494628       
+     ││╎│   0x000713ae      4946285f       
+     ││╎│   0x000713af      46285f5f       not.b 0x5f5f(a0)
+     ││╎│   0x000713b3      4529           invalid
+     ││╎│   0x000713b5      2054           movea.l (a4), a0
+     ││╎│   0x000713b7      45585428       
+     ││╎│   0x000713b8      5854           addq.w 0x4, (a4)
+     ││╎│   0x000713ba      287e3f7e       
+     ││╎│   0x000713bb      7e3f           moveq 0x3f, d7
+     ││╎│   0x000713bd      7e29           moveq 0x29, d7
+     ││╎│   0x000713bf      3b454c53       move.w d5, 0x4c53(a5)
+     ││╎│   0x000713c3      4520           invalid
+     ││╎│   0x000713c5      5445           addq.w 0x2, d5
+     ││╎│   0x000713c7      5854           addq.w 0x4, (a4)
+     ││╎│   0x000713c9      287e207e       
+     ││╎│   0x000713ca      7e20           moveq 0x20, d7
+     ││╎│   0x000713cc      7e29           moveq 0x29, d7
+     ││╎│   0x000713ce      3b7d3b7d       
+     ││╎│   0x000713cf      7d3b7d3b       
+     ││╎│   0x000713d0      3b7d3b7d       
+     ││╎│   0x000713d1      7d3b7d3b       
+     ││╎│   0x000713d2      3b7d3b7d       
+     ││╎│   0x000713d3      7d3b7d3b       
+     ││╎│   0x000713d4      3b7d3b54       
+     ││╎│   0x000713d5      7d3b5445       
+     ││╎│   0x000713d6      3b544558       move.w (a4), 0x4558(a5)
+     ││╎│   0x000713da      54287e53       addq.b 0x2, 0x7e53(a0)
+     ││╎│   0x000713de      207e293b       
+     ││╎│   0x000713df      7e29           moveq 0x29, d7
+     ││╎│   0x000713e1      3b7d3b4e       
+     ││╎│   0x000713e2      7d3b4e56       
+     ││╎│   0x000713e3      3b4e5600       move.w a6, 0x5600(a5)
+     ││╎│   0x000713e7      003f3c01       
+     ││╎│   0x000713e8      3f3c0150       move.w 0x150, -(a7)
+     │└───> 0x000713ec      41fafea6       lea.l 0x71294(pc), a0
+     │ ╎│   0x000713f0      4eb80d18       jsr   fcn.00000d18
+     │ ╎│   0x000713f4      4e5e           unlk  a6
+     │ ╎│   0x000713f6      4e75           rts
+     │ ╎│   0x000713f8      7b414253       
+     │ ╎│   0x000713f9      41425328       
+     │ ╎│   0x000713fa      4253           clr.w (a3)
+     │ ╎│   0x000713fc      285f           movea.l (a7)+, a4
+     │ ╎│   0x000713fe      5f48           subq.w 0x7, a0
+     │ ╎│   0x00071400      2c5f           movea.l (a7)+, a6
+     │ ╎│   0x00071402      5f46           subq.w 0x7, d6
+     │ ╎│   0x00071404      293b5f5f       move.l ([0x71406pc]), -(a4)
+     │ ╎│   0x00071408      462f3d5f       not.b 0x3d5f(a7)
+     │ ╎│   0x0007140c      5f48           subq.w 0x7, a0
+     │ ╎│   0x0007140e      3b464f52       move.w d6, 0x4f52(a5)
+     │ ╎│   0x00071412      285f           movea.l (a7)+, a4
+     │ ╎│   0x00071414      5f45           subq.w 0x7, d5
+     │ ╎│   0x00071416      3d303b5f       move.w ([a0]), -(a6)
+     │ ╎│   0x0007141a      5f48           subq.w 0x7, a0
+     │ ╎│   0x0007141c      3e3d3130       
+     │ ╎│   0x0007141d      3d313030       move.w 0x30(a1, d3.w), -(a6)
+     │ ╎│   0x00071421      3026           move.w -(a6), d0
+     │ ╎│   0x00071423      265f           movea.l (a7)+, a3
        ╎│   0x00071425      5f45           subq.w 0x7, d5
        ╎│   0x00071427      3c393b5f5f48   move.w 0x3b5f5f48.l, d6
        ╎│   0x0007142d      2f3d3130       
@@ -156654,137 +156444,113 @@
        ╎│   0x000714f5      46285f5f       not.b 0x5f5f(a0)
        ╎│   0x000714f9      453d3d33       
        ╎│   0x000714fa      3d3d3329       
-       ╎│   0x000714fb      3d33292054ff   move.w 0x54ff(a3, d2.l), -(a6)
-       ╎│   0x00071501      58ff28ff       
-       ╎│   0x00071502      ff28           invalid
-       ╎│   0x00071504      ff6b           invalid
-       ╎│   0x00071506      ff29           invalid
-       ╎│   0x00071508      ff45           invalid
-       ╎│   0x0007150a      ff53           invalid
-       ╎│   0x0007150c      ff20           invalid
-       ╎│   0x0007150e      ff49           invalid
-       ╎│   0x00071510      ff28           invalid
-       ╎│   0x00071512      ff5f           invalid
-       ╎│   0x00071514      ff29           invalid
-       ╎│   0x00071516      ff54           invalid
-       ╎│   0x00071518      ff58           invalid
-       ╎│   0x0007151a      ff28           invalid
-       ╎│   0x0007151c      ff3f           invalid
-       ╎│   0x0007151e      ff29           invalid
-       ╎│   0x00071520      ff7d           invalid
-       ╎│   0x00071522      ff7d           invalid
-       ╎│   0x00071524      ff7d           invalid
-       ╎│   0x00071526      ff54           invalid
-       ╎│   0x00071528      ff58           invalid
-       ╎│   0x0007152a      ff28           invalid
-       ╎│   0x0007152c      ff48           invalid
-       ╎│   0x0007152e      ff7e           invalid
-       ╎│   0x00071530      ff3b           invalid
-       ╎│   0x00071532      ff46           invalid
-       ╎│   0x00071534      ff21           invalid
-       ╎│   0x00071536      ff5f           invalid
-       ╎│   0x00071538      ff29           invalid
-       ╎│   0x0007153a      ff54           invalid
-       ╎│   0x0007153c      ff58           invalid
-       ╎│   0x0007153e      ff28           invalid
-       ╎│   0x00071540      ff20           invalid
-       ╎│   0x00071542      ff29           invalid
-       ╎│   0x00071544      ff7d           invalid
-       ╎│   0x00071546      ff00           invalid
+       ╎│   0x000714fb      3d3329205445   move.w 0x5445(a3, d2.l), -(a6)
+       ╎│   0x00071501      5854           addq.w 0x4, (a4)
+       ╎│   0x00071503      287e6b7e       
+       ╎│   0x00071504      7e6b           moveq 0x6b, d7
+       ╎│   0x00071506      7e29           moveq 0x29, d7
+       ╎│   0x00071508      3b454c53       move.w d5, 0x4c53(a5)
+       ╎│   0x0007150c      4520           invalid
+       ╎│   0x0007150e      7b494628       
+       ╎│   0x0007150f      4946285f       
+       ╎│   0x00071510      46285f5f       not.b 0x5f5f(a0)
+       ╎│   0x00071514      4529           invalid
+       ╎│   0x00071516      2054           movea.l (a4), a0
+       ╎│   0x00071518      45585428       
+       ╎│   0x00071519      5854           addq.w 0x4, (a4)
+       ╎│   0x0007151b      287e3f7e       
+       ╎│   0x0007151c      7e3f           moveq 0x3f, d7
+       ╎│   0x0007151e      7e29           moveq 0x29, d7
+       ╎│   0x00071520      3b7d3b7d       
+       ╎│   0x00071521      7d3b7d3b       
+       ╎│   0x00071522      3b7d3b7d       
+       ╎│   0x00071523      7d3b7d3b       
+       ╎│   0x00071524      3b7d3b54       
+       ╎│   0x00071525      7d3b5445       
+       ╎│   0x00071526      3b544558       move.w (a4), 0x4558(a5)
+       ╎│   0x0007152a      54287e48       addq.b 0x2, 0x7e48(a0)
+       ╎│   0x0007152e      7a7e           moveq 0x7e, d5
+       ╎│   0x00071530      293b4946       move.l ([0x71532pc]), -(a4)
+       ╎│   0x00071534      2821           move.l -(a1), d4
+       ╎│   0x00071536      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00071538      4529           invalid
+       ╎│   0x0007153a      2054           movea.l (a4), a0
+       ╎│   0x0007153c      45585428       
+       ╎│   0x0007153d      5854           addq.w 0x4, (a4)
+       ╎│   0x0007153f      287e207e       
+       ╎│   0x00071540      7e20           moveq 0x20, d7
+       ╎│   0x00071542      7e29           moveq 0x29, d7
+       ╎│   0x00071544      3b7d3b00       
+       ╎│   0x00071545      7d3b004e       
+       ╎│   0x00071546      3b00           move.w d0, -(a5)
        ╎│   ; CODE XREF from fcn.00000d18 @ +0xb3a
-  ────────> 0x00071548      ff56           invalid
-       ╎│   0x0007154a      ff00           invalid
-       ╎│   0x0007154c      ff3c           invalid
-       ╎│   0x0007154e      ff4f           invalid
-       ╎│   0x00071550      fffa           invalid
-       ╎│   0x00071552      ffa6           invalid
-       ╎│   0x00071554      ffb8           invalid
-       ╎│   0x00071556      ff18           invalid
-       ╎│   0x00071558      ff5e           invalid
-       ╎│   0x0007155a      ff75           invalid
-       ╎│   0x0007155c      ff49           invalid
-       ╎│   0x0007155e      ff28           invalid
-       ╎│   0x00071560      ff50           invalid
-       ╎│   0x00071562      ff20           invalid
-       ╎│   0x00071564      ff4f           invalid
-       ╎│   0x00071566      ff28           invalid
-       ╎│   0x00071568      ff5f           invalid
-       ╎│   0x0007156a      ff3d           invalid
-       ╎│   0x0007156c      ff36           invalid
-       ╎│   0x0007156e      ff5f           invalid
-       ╎│   0x00071570      ff48           invalid
-       ╎│   0x00071572      ff53           invalid
-       ╎│   0x00071574      ff3b           invalid
-       ╎│   0x00071576      ff5f           invalid
-       ╎│   0x00071578      ff3e           invalid
-       ╎│   0x0007157a      ff31           invalid
-       ╎│   0x0007157c      ff26           invalid
-       ╎│   0x0007157e      ff5f           invalid
-       ╎│   0x00071580      ff3e           invalid
-       ╎│   0x00071582      ff35           invalid
-       ╎│   0x00071584      ff5f           invalid
-       ╎│   0x00071586      ff48           invalid
-       ╎│   0x00071588      ff3d           invalid
-       ╎│   0x0007158a      ff30           invalid
-       ╎│   0x0007158c      ff5f           invalid
-       ╎│   0x0007158e      ff52           invalid
-       ╎│   0x00071590      ff3d           invalid
-       ╎│   0x00071592      ff31           invalid
-       ╎│   0x00071594      ff3b           invalid
-       ╎│   0x00071596      ff4c           invalid
-       ╎│   0x00071598      ff45           invalid
-       ╎│   0x0007159a      ff5f           invalid
-       ╎│   0x0007159c      ff52           invalid
-       ╎│   0x0007159e      ff31           invalid
-       ╎│   0x000715a0      ff2e           invalid
-       ╎│   0x000715a2      ff2b           invalid
-       ╎│   0x000715a4      ff31           invalid
-       ╎│   0x000715a6      ff28           invalid
-       ╎│   0x000715a8      ff42           invalid
-       ╎│   0x000715aa      ff31           invalid
-       ╎│   0x000715ac      ff35           invalid
-       ╎│   0x000715ae      ff3b           invalid
-       ╎│   0x000715b0      ff58           invalid
-       ╎│   0x000715b2      ff28           invalid
-       ╎│   0x000715b4      ff5f           invalid
-       ╎│   0x000715b6      ff2c           invalid
-       ╎│   0x000715b8      ff5f           invalid
-       ╎│   0x000715ba      ff2c           invalid
-       ╎│   0x000715bc      ff35           invalid
-       ╎│   0x000715be      ff3b           invalid
-       ╎│   0x000715c0      ff46           invalid
-       ╎│   0x000715c2      ff50           invalid
-       ╎│   0x000715c4      ff54           invalid
-       ╎│   0x000715c6      ff4c           invalid
-       ╎│   0x000715c8      ff20           invalid
-       ╎│   0x000715ca      ff5f           invalid
-       ╎│   0x000715cc      ff2d           invalid
-       ╎│   0x000715ce      ff33           invalid
-       ╎│   0x000715d0      ff5f           invalid
-       ╎│   0x000715d2      ff53           invalid
-       ╎│   0x000715d4      ff53           invalid
-       ╎│   0x000715d6      ff3b           invalid
-       ╎│   0x000715d8      ff5f           invalid
-       ╎│   0x000715da      ff3d           invalid
-       ╎│   0x000715dc      ff42           invalid
-       ╎│   0x000715de      ff7d           invalid
-       ╎│   0x000715e0      ff00           invalid
+  ────────> 0x00071548      4e560000       link.w a6, 0x0
+       ╎│   0x0007154c      3f3c014f       move.w 0x14f, -(a7)
+       ╎│   0x00071550      41fafea6       lea.l 0x713f8(pc), a0
+       ╎│   0x00071554      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x00071558      4e5e           unlk  a6
+       ╎│   0x0007155a      4e75           rts
+       ╎│   0x0007155c      7b494628       
+       ╎│   0x0007155d      49462853       
+       ╎│   0x0007155e      46285350       not.b 0x5350(a0)
+       ╎│   0x00071562      2920           move.l -(a0), -(a4)
+       ╎│   0x00071564      464f5228       
+       ╎│   0x00071565      4f52285f       
+       ╎│   0x00071566      52285f5f       addq.b 0x1, 0x5f5f(a0)
+       ╎│   0x0007156a      523d3136       
+       ╎│   0x0007156b      3d31362c       move.w 0x2c(a1, d3.w), -(a6)
+       ╎│   0x0007156f      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00071571      483d5350       
+       ╎│   0x00071572      3d53503b       move.w (a3), 0x503b(a6)
+       ╎│   0x00071576      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00071578      483e3d31       
+       ╎│   0x00071579      3e3d3126       
+       ╎│   0x0007157a      3d312626       move.w 0x26(a1, d2.w), -(a6)
+       ╎│   0x0007157e      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x00071580      523e3135       
+       ╎│   0x00071581      3e31353b5f5f.  move.w ([0x5f5f482f, a1, d3.w * 4], 0xaaaaaaaa), d7
+       ╎│   0x0007158b      302c5f5f       move.w 0x5f5f(a4), d0
+       ╎│   0x0007158f      522d3d2e       addq.b 0x1, 0x3d2e(a5)
+       ╎│   0x00071593      31293b45       move.w 0x3b45(a1), -(a0)
+       ╎│   0x00071597      4c534520       
+       ╎│   0x00071598      5345           subq.w 0x1, d5
+       ╎│   0x0007159a      205f           movea.l (a7)+, a0
+       ╎│   0x0007159c      5f52           subq.w 0x7, (a2)
+       ╎│   0x0007159e      3d31362e       move.w 0x2e(a1, d3.w), -(a6)
+       ╎│   0x000715a2      332b2e31       move.w 0x2e31(a3), -(a1)
+       ╎│   0x000715a6      2a285242       move.l 0x5242(a0), d5
+       ╎│   0x000715aa      3c314535293b.  move.w ([0x293b4d58, a1], d4.w * 4), d6
+       ╎│   0x000715b2      4d28           invalid
+       ╎│   0x000715b4      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x000715b6      522c5f5f       addq.b 0x1, 0x5f5f(a4)
+       ╎│   0x000715ba      522c3135       addq.b 0x1, 0x3135(a4)
+       ╎│   0x000715be      293b4946       move.l ([0x715c0pc]), -(a4)
+       ╎│   0x000715c2      2850           movea.l (a0), a4
+       ╎│   0x000715c4      4b54424c       
+       ╎│   0x000715c5      5442           addq.w 0x2, d2
+       ╎│   0x000715c7      4c29205f       
+       ╎│   0x000715c8      2920           move.l -(a0), -(a4)
+       ╎│   0x000715ca      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x000715cc      522d3d33       addq.b 0x1, 0x3d33(a5)
+       ╎│   0x000715d0      3b5f5f53       move.w (a7)+, 0x5f53(a5)
+       ╎│   0x000715d4      3d53503b       move.w (a3), 0x503b(a6)
+       ╎│   0x000715d8      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x000715da      493d5242       
+       ╎│   0x000715db      3d52423b       move.w (a2), 0x423b(a6)
+       ╎│   0x000715df      7d3b004e       
+       ╎│   0x000715e0      3b00           move.w d0, -(a5)
        ╎│   ; CODE XREF from fcn.00000d18 @ +0x102
-  ────────> 0x000715e2      ff56           invalid
-       ╎│   0x000715e4      ff00           invalid
-       ╎│   0x000715e6      ff3c           invalid
-       ╎│   0x000715e8      ff85           invalid
-       ╎│   0x000715ea      fffa           invalid
-       ╎│   0x000715ec      ff70           invalid
-       ╎│   0x000715ee      ffb8           invalid
-       ╎│   0x000715f0      ff18           invalid
-       ╎│   0x000715f2      ff5e           invalid
-       ╎│   0x000715f4      ff75           invalid
-       ╎│   0x000715f6      ff4f           invalid
-       ╎│   0x000715f8      ff20           invalid
-       ╎│   0x000715fa      ff5f           invalid
-       ╎│   0x000715fc      ff2c           invalid
-       ╎│   0x000715fe      ff55           invalid
+  ────────> 0x000715e2      4e560000       link.w a6, 0x0
+       ╎│   0x000715e6      3f3c0085       move.w 0x85, -(a7)
+       ╎│   0x000715ea      41faff70       lea.l 0x7155c(pc), a0
+       ╎│   0x000715ee      4eb80d18       jsr   fcn.00000d18
+       ╎│   0x000715f2      4e5e           unlk  a6
+       ╎│   0x000715f4      4e75           rts
+       ╎│   0x000715f6      4d4f5620       
+       ╎│   0x000715f7      4f56205f       
+       ╎│   0x000715f8      5620           addq.b 0x3, -(a0)
+       ╎│   0x000715fa      5f5f           subq.w 0x7, (a7)+
+       ╎│   0x000715fc      552c4155       subq.b 0x2, 0x4155(a4)
        ╎│   0x00071600      4e49           trap  0x9
        ╎│   0x00071602      5453           addq.w 0x2, (a3)
        ╎│   0x00071604      3b00           move.w d0, -(a5)
@@ -156891,1043 +156657,895 @@
             0x000716f5      001f1616       ori.b 0x16, (a7)+
             0x000716f9      00200021       ori.b 0x21, -(a0)
             0x000716fd      1600           move.b d0, d3
-            0x000716ff      22ff16ff       
-            0x00071700      ff16           invalid
-            0x00071702      ff23           invalid
-            0x00071704      ff1b           invalid
-            0x00071706      ff24           invalid
-            0x00071708      ff43           invalid
-            0x0007170a      ff25           invalid
-            0x0007170c      ff26           invalid
-            0x0007170e      ff27           invalid
-            0x00071710      ff16           invalid
-            0x00071712      ff16           invalid
-            0x00071714      ff00           invalid
-            0x00071716      ff03           invalid
-            0x00071718      ff29           invalid
-            0x0007171a      ff00           invalid
-            0x0007171c      ff16           invalid
-            0x0007171e      ff2b           invalid
-            0x00071720      ff00           invalid
-            0x00071722      ff16           invalid
-            0x00071724      ff2d           invalid
-            0x00071726      ff2e           invalid
-            0x00071728      ff00           invalid
-            0x0007172a      ff00           invalid
-            0x0007172c      ff00           invalid
-            0x0007172e      ff00           invalid
-            0x00071730      ff00           invalid
-            0x00071732      ff03           invalid
-            0x00071734      ff03           invalid
-            0x00071736      ff34           invalid
-            0x00071738      ff03           invalid
-            0x0007173a      ff00           invalid
-            0x0007173c      ff00           invalid
-            0x0007173e      ff00           invalid
-            0x00071740      ff00           invalid
-            0x00071742      ff19           invalid
-            0x00071744      ff39           invalid
-            0x00071746      ff16           invalid
-            0x00071748      ff3a           invalid
-            0x0007174a      ff16           invalid
-            0x0007174c      ff3b           invalid
-            0x0007174e      ff19           invalid
-            0x00071750      ff3c           invalid
-            0x00071752      ff19           invalid
-            0x00071754      ff00           invalid
-            0x00071756      ff00           invalid
-            0x00071758      ff18           invalid
-            0x0007175a      ff3f           invalid
-            0x0007175c      ff16           invalid
-            0x0007175e      ff16           invalid
-            0x00071760      ff40           invalid
-            0x00071762      ff00           invalid
-            0x00071764      ff18           invalid
-            0x00071766      ff42           invalid
-            0x00071768      ff43           invalid
-            0x0007176a      ff44           invalid
-            0x0007176c      ff16           invalid
-            0x0007176e      ff16           invalid
-            0x00071770      ff45           invalid
-            0x00071772      ff46           invalid
-            0x00071774      ff00           invalid
-            0x00071776      ff00           invalid
-            0x00071778      ff46           invalid
-            0x0007177a      ff49           invalid
-            0x0007177c      ff00           invalid
-            0x0007177e      ff03           invalid
-            0x00071780      ff03           invalid
-            0x00071782      ff4b           invalid
-            0x00071784      ff00           invalid
-            0x00071786      ff03           invalid
-            0x00071788      ff4d           invalid
-            0x0007178a      ff00           invalid
-            0x0007178c      ff16           invalid
-            0x0007178e      ff19           invalid
-            0x00071790      ff00           invalid
-            0x00071792      ff00           invalid
-            0x00071794      ff00           invalid
-            0x00071796      ff00           invalid
-            0x00071798      ff16           invalid
-            0x0007179a      ff16           invalid
-            0x0007179c      ff03           invalid
-            0x0007179e      ff00           invalid
-            0x000717a0      ff16           invalid
-            0x000717a2      ff16           invalid
-            0x000717a4      ff54           invalid
-            0x000717a6      ff4a           invalid
-            0x000717a8      ff55           invalid
-            0x000717aa      ff56           invalid
-            0x000717ac      ff57           invalid
-            0x000717ae      ff58           invalid
-            0x000717b0      ff10           invalid
-            0x000717b2      ff59           invalid
-            0x000717b4      ff16           invalid
-            0x000717b6      ff00           invalid
-            0x000717b8      ff1d           invalid
-            0x000717ba      ff16           invalid
-            0x000717bc      ff5b           invalid
-            0x000717be      ff00           invalid
-            0x000717c0      ff00           invalid
-            0x000717c2      ff00           invalid
-            0x000717c4      ff4b           invalid
-            0x000717c6      ff5f           invalid
-            0x000717c8      ff60           invalid
-            0x000717ca      ff03           invalid
-            0x000717cc      ff00           invalid
-            0x000717ce      ff00           invalid
-            0x000717d0      ff16           invalid
-            0x000717d2      ff63           invalid
-            0x000717d4      ff00           invalid
-            0x000717d6      ff16           invalid
-            0x000717d8      ff65           invalid
-            0x000717da      ff00           invalid
-            0x000717dc      ff00           invalid
-            0x000717de      ff16           invalid
-            0x000717e0      ff00           invalid
-            0x000717e2      ff1d           invalid
-            0x000717e4      ff00           invalid
-            0x000717e6      ff03           invalid
-            0x000717e8      ff03           invalid
-            0x000717ea      ff6a           invalid
-            0x000717ec      ff03           invalid
-            0x000717ee      ff6b           invalid
-            0x000717f0      ff00           invalid
-            0x000717f2      ff00           invalid
-            0x000717f4      ff00           invalid
-            0x000717f6      ff03           invalid
-            0x000717f8      ff00           invalid
-            0x000717fa      ff03           invalid
-            0x000717fc      ff70           invalid
-            0x000717fe      ff00           invalid
-            0x00071800      71030300       
-            0x00071801      0303           btst.l d1, d3
-            0x00071803      007200731900   ori.w 0x73, (a2, d1.l)
-            0x00071809      7401           moveq 0x1, d2
-            0x0007180b      00754e007616   ori.w 0x4e00, 0x16(a5, d7.w)
-            0x00071811      007700780079   ori.w 0x78, 0x79(a7, d0.w)
-            0x00071817      4f00           invalid
-            0x00071819      7a01           moveq 0x1, d5
-            0x0007181b      007b0100       
-            0x0007181c      7b01007c       
-            0x0007181d      0100           btst.l d0, d0
-            0x0007181f      7c03           moveq 0x3, d6
-            0x00071821      007d007e       
-            0x00071822      7d007e03       
-            0x00071823      007e0300       
-            0x00071824      7e03           moveq 0x3, d7
-            0x00071826      007f0080       
-            0x00071827      7f008003       
-            0x00071828      008003008116   ori.l 0x3008116, d0
-            0x0007182e      1d00           move.b d0, -(a6)
-            0x00071830      8216           or.b  (a6), d1
-            0x00071832      1603           move.b d3, d3
-            0x00071834      008300840085   ori.l 0x840085, d3
-            0x0007183a      008616008701   ori.l 0x16008701, d6
-            0x00071840      00880303       
-            0x00071841      8803           or.b  d3, d4
-            0x00071843      0300           btst.l d1, d0
-            0x00071845      8916           or.b  d4, (a6)
-            0x00071847      008a0303       
-            0x00071848      8a03           or.b  d3, d5
-            0x0007184a      0300           btst.l d1, d0
-            0x0007184c      8b00           sbcd.b d0, d5
-            0x0007184e      8c00           or.b  d0, d6
-            0x00071850      8d00           sbcd.b d0, d6
-            0x00071852      8e00           or.b  d0, d7
-            0x00071854      8f00           sbcd.b d0, d7
-            0x00071856      9000           sub.b d0, d0
-            0x00071858      9100           subx.b d0, d0
-            0x0007185a      9216           sub.b (a6), d1
-            0x0007185c      0303           btst.l d1, d3
-            0x0007185e      009351009416   ori.l 0x51009416, (a3)
-            0x00071864      0303           btst.l d1, d3
-            0x00071866      009516031616   ori.l 0x16031616, (a5)
-            0x0007186c      009616009716   ori.l 0x16009716, (a6)
-            0x00071872      0300           btst.l d1, d0
-            0x00071874      9800           sub.b d0, d4
-            0x00071876      9903           subx.b d3, d4
-            0x00071878      009a03161600   ori.l 0x3161600, (a2)+
-            0x0007187e      9b00           subx.b d0, d5
-            0x00071880      9c03           sub.b d3, d6
-            0x00071882      009d009e090e   ori.l 0x9e090e, (a5)+
-            0x00071888      5400           addq.b 0x2, d0
-            0x0007188a      9f00           subx.b d0, d7
-            0x0007188c      a003           invalid
-            0x0007188e      00a10300a203   ori.l 0x300a203, -(a1)
-            0x00071894      00a300a40300   ori.l 0xa40300, -(a3)
-            0x0007189a      a507           invalid
-            0x0007189c      0e5700a6       
-            0x0007189d      5700           subq.b 0x3, d0
-            0x0007189f      a600           invalid
-            0x000718a1      a703           invalid
-            0x000718a3      1600           move.b d0, d3
-            0x000718a5      a803           invalid
-            0x000718a7      1616           move.b (a6), d3
-            0x000718a9      1600           move.b d0, d3
-            0x000718ab      a903           invalid
-            0x000718ad      0300           btst.l d1, d0
-            0x000718af      aa00           invalid
-            0x000718b1      ab5a           invalid
-            0x000718b3      00ac00ad1816.  ori.l 0xad1816, 0xae(a4)
-            0x000718bb      1803           move.b d3, d4
-            0x000718bd      00af00b00300.  ori.l 0xb00300, -0x4efd(a7)
-            0x000718c5      00b200b300b4.  ori.l 0xb300b4, ([a2], d0.w * 2, 0x1603)
-            0x000718cf      1600           move.b d0, d3
-            0x000718d1      b503           eor.b d2, d3
-            0x000718d3      0303           btst.l d1, d3
-            0x000718d5      00b60300b703.  ori.l 0x300b703, -0x48(a6, d0.w)
-            0x000718dd      0303           btst.l d1, d3
-            0x000718df      00b900ba1000.  ori.l 0xba1000, 0xbb00bc00.l
-            0x000718e9      bd03           eor.b d6, d3
-            0x000718eb      00be0300       
-            0x000718ec      be03           cmp.b d3, d7
-            0x000718ee      00bf0300       
-            0x000718ef      bf03           eor.b d7, d3
-            0x000718f1      00c00300       
-            0x000718f2      c003           and.b d3, d0
-            0x000718f4      00c10300       
-            0x000718f5      c103           abcd.b d3, d0
-            0x000718f7      00c20303       
-            0x000718f8      c203           and.b d3, d1
-            0x000718fa      0303           btst.l d1, d3
-            0x000718fc      00c30303       
-            0x000718fd      c303           abcd.b d3, d1
-            0x000718ff      03ffc4ff       
-            0x00071900      ffc4           invalid
-            0x00071902      ff03           invalid
-            0x00071904      ff00           invalid
-            0x00071906      ff18           invalid
-            0x00071908      ffc6           invalid
-            0x0007190a      ff00           invalid
-            0x0007190c      ff16           invalid
-            0x0007190e      ff00           invalid
-            0x00071910      ff16           invalid
-            0x00071912      ff16           invalid
-            0x00071914      ffc9           invalid
-            0x00071916      ff16           invalid
-            0x00071918      ffca           invalid
-            0x0007191a      ff16           invalid
-            0x0007191c      ffcb           invalid
-            0x0007191e      ff03           invalid
-            0x00071920      ff00           invalid
-            0x00071922      ff03           invalid
-            0x00071924      ffcd           invalid
-            0x00071926      ff16           invalid
-            0x00071928      ffce           invalid
-            0x0007192a      ff00           invalid
-            0x0007192c      ff16           invalid
-            0x0007192e      ffd0           invalid
-            0x00071930      ffd1           invalid
-            0x00071932      ff03           invalid
-            0x00071934      ffd2           invalid
-            0x00071936      ff03           invalid
-            0x00071938      ffd3           invalid
-            0x0007193a      ff03           invalid
-            0x0007193c      ffd4           invalid
-            0x0007193e      ff00           invalid
-            0x00071940      ff03           invalid
-            0x00071942      ffd6           invalid
-            0x00071944      ff00           invalid
-            0x00071946      ff03           invalid
-            0x00071948      ffd8           invalid
-            0x0007194a      ff00           invalid
-            0x0007194c      ff03           invalid
-            0x0007194e      ffda           invalid
-            0x00071950      ff00           invalid
-            0x00071952      ff03           invalid
-            0x00071954      ffdc           invalid
-            0x00071956      ff03           invalid
-            0x00071958      ffdd           invalid
-            0x0007195a      ffde           invalid
-            0x0007195c      ff00           invalid
-            0x0007195e      ff16           invalid
-            0x00071960      ff03           invalid
-            0x00071962      ffe0           invalid
-            0x00071964      ffe1           invalid
-            0x00071966      ff03           invalid
-            0x00071968      ff16           invalid
-            0x0007196a      ffe2           invalid
-            0x0007196c      ff19           invalid
-            0x0007196e      ffe3           invalid
-            0x00071970      ff03           invalid
-            0x00071972      ff00           invalid
-            0x00071974      ff03           invalid
-            0x00071976      ff00           invalid
-            0x00071978      ff03           invalid
-            0x0007197a      ff03           invalid
-            0x0007197c      ffe6           invalid
-            0x0007197e      ff00           invalid
-            0x00071980      ff03           invalid
-            0x00071982      ffe8           invalid
-            0x00071984      ff19           invalid
-            0x00071986      ff19           invalid
-            0x00071988      ffe9           invalid
-            0x0007198a      ffea           invalid
-            0x0007198c      ff00           invalid
-            0x0007198e      ff60           invalid
-            0x00071990      ffec           invalid
-            0x00071992      ff00           invalid
-            0x00071994      ff03           invalid
-            0x00071996      ffee           invalid
-            0x00071998      ff00           invalid
-            0x0007199a      ff16           invalid
-            0x0007199c      fff0           invalid
-            0x0007199e      fff1           invalid
-            0x000719a0      ff19           invalid
-            0x000719a2      fff2           invalid
-            0x000719a4      ff00           invalid
-            0x000719a6      ff01           invalid
-            0x000719a8      fff4           invalid
-            0x000719aa      ff16           invalid
-            0x000719ac      fff5           invalid
-            0x000719ae      fff6           invalid
-            0x000719b0      ff00           invalid
-            0x000719b2      ff18           invalid
-            0x000719b4      fff8           invalid
-            0x000719b6      ff00           invalid
-            0x000719b8      ff00           invalid
-            0x000719ba      ff00           invalid
-            0x000719bc      ff61           invalid
-            0x000719be      fffc           invalid
-            0x000719c0      fffd           invalid
-            0x000719c2      ff00           invalid
-            0x000719c4      ff16           invalid
-            0x000719c6      ffff           invalid
-            0x000719c8      ff01           invalid
-            0x000719ca      ff03           invalid
-            0x000719cc      ff01           invalid
-            0x000719ce      ff03           invalid
-            0x000719d0      ff02           invalid
-            0x000719d2      ff03           invalid
-            0x000719d4      ff01           invalid
-            0x000719d6      ff01           invalid
-            0x000719d8      ff07           invalid
-            0x000719da      ff0e           invalid
-            0x000719dc      ff01           invalid
-            0x000719de      ff09           invalid
-            0x000719e0      ff0e           invalid
-            0x000719e2      ff01           invalid
-            0x000719e4      ff01           invalid
-            0x000719e6      ff18           invalid
-            0x000719e8      ff09           invalid
-            0x000719ea      ff16           invalid
-            0x000719ec      ff0a           invalid
-            0x000719ee      ff0b           invalid
-            0x000719f0      ff0c           invalid
-            0x000719f2      ff01           invalid
-            0x000719f4      ff03           invalid
-            0x000719f6      ff01           invalid
-            0x000719f8      ff01           invalid
-            0x000719fa      ff0f           invalid
-            0x000719fc      ff03           invalid
-            0x000719fe      ff10           invalid
-            0x00071a00      0111           btst.l d0, (a1)
-            0x00071a02      1601           move.b d1, d3
-            0x00071a04      1201           move.b d1, d1
-            0x00071a06      1303           move.b d3, -(a1)
-            0x00071a08      0114           btst.l d0, (a4)
-            0x00071a0a      1403           move.b d3, d2
-            0x00071a0c      0301           btst.l d1, d1
-            0x00071a0e      1518           move.b (a0)+, -(a2)
-            0x00071a10      1b01           move.b d1, -(a5)
-            0x00071a12      1618           move.b (a0)+, d3
-            0x00071a14      1801           move.b d1, d4
-            0x00071a16      1718           move.b (a0)+, -(a3)
-            0x00071a18      1901           move.b d1, -(a4)
-            0x00071a1a      1803           move.b d3, d4
-            0x00071a1c      0303           btst.l d1, d3
-            0x00071a1e      0119           btst.l d0, (a1)+
-            0x00071a20      0301           btst.l d1, d1
-            0x00071a22      1a03           move.b d3, d5
-            0x00071a24      011b           btst.l d0, (a3)+
-            0x00071a26      0301           btst.l d1, d1
-            0x00071a28      1c03           move.b d3, d6
-            0x00071a2a      011d           btst.l d0, (a5)+
-            0x00071a2c      1901           move.b d1, -(a4)
-            0x00071a2e      1e16           move.b (a6), d7
-            0x00071a30      1616           move.b (a6), d3
-            0x00071a32      1601           move.b d1, d3
-            0x00071a34      1f16           move.b (a6), -(a7)
-            0x00071a36      0120           btst.l d0, -(a0)
-            0x00071a38      0303           btst.l d1, d3
-            0x00071a3a      1901           move.b d1, -(a4)
-            0x00071a3c      2103           move.l d3, -(a0)
-            0x00071a3e      0319           btst.l d1, (a1)+
-            0x00071a40      0122           btst.l d0, -(a2)
-            0x00071a42      0123           btst.l d0, -(a3)
-            0x00071a44      0316           btst.l d1, (a6)
-            0x00071a46      0124           btst.l d0, -(a4)
-            0x00071a48      0301           btst.l d1, d1
-            0x00071a4a      0125           btst.l d0, -(a5)
-            0x00071a4c      1616           move.b (a6), d3
-            0x00071a4e      1616           move.b (a6), d3
-            0x00071a50      0301           btst.l d1, d1
-            0x00071a52      2603           move.l d3, d3
-            0x00071a54      0127           btst.l d0, -(a7)
-            0x00071a56      01280303       btst.l d0, 0x303(a0)
-            0x00071a5a      0301           btst.l d1, d1
-            0x00071a5c      2901           move.l d1, -(a4)
-            0x00071a5e      2a6d012b       movea.l 0x12b(a5), a5
-            0x00071a62      1601           move.b d1, d3
-            0x00071a64      2c03           move.l d3, d6
-            0x00071a66      0301           btst.l d1, d1
-            0x00071a68      2d16           move.l (a6), -(a6)
-            0x00071a6a      012e1601       btst.l d0, 0x1601(a6)
-            0x00071a6e      2f03           move.l d3, -(a7)
-            0x00071a70      1d01           move.b d1, -(a6)
-            0x00071a72      3003           move.w d3, d0
-            0x00071a74      01311601       btst.l d0, 0x1(a1, d1.w)
-            0x00071a78      3216           move.w (a6), d1
-            0x00071a7a      01330301       btst.l d0, ([a3, d0.w * 2])
-            0x00071a7e      346e0135       movea.w 0x135(a6), a2
-            0x00071a82      0301           btst.l d1, d1
-            0x00071a84      3603           move.w d3, d3
-            0x00071a86      1d01           move.b d1, -(a6)
-            0x00071a88      3709           move.w a1, -(a3)
-            0x00071a8a      01380303       btst.l d0, 0x303.w
-            0x00071a8e      013916161603   btst.l d0, 0x16161603.l
-            0x00071a94      1601           move.b d1, d3
-            0x00071a96      3a16           move.w (a6), d5
-            0x00071a98      013b013c013d.  btst.l d0, 0x13d013e(a16, d0.w)
-            0x00071aa0      1616           move.b (a6), d3
-            0x00071aa2      013f1603       
-            0x00071aa3      3f16           move.w (a6), -(a7)
-            0x00071aa5      0301           btst.l d1, d1
-            0x00071aa7      4001           negx.b d1
-            0x00071aa9      4103           invalid
-            0x00071aab      1616           move.b (a6), d3
-            0x00071aad      1616           move.b (a6), d3
-            0x00071aaf      0142           bchg.b d0, d2
-            0x00071ab1      1616           move.b (a6), d3
-            0x00071ab3      0143           bchg.b d0, d3
-            0x00071ab5      0301           btst.l d1, d1
-            0x00071ab7      4416           neg.b (a6)
-            0x00071ab9      0145           bchg.b d0, d5
-            0x00071abb      0146           bchg.b d0, d6
-            0x00071abd      0147           bchg.b d0, d7
-            0x00071abf      0303           btst.l d1, d3
-            0x00071ac1      01480303       movep.l 0x303(a0), d0
-            0x00071ac5      0301           btst.l d1, d1
-            0x00071ac7      4901           invalid
-            0x00071ac9      4a16           tst.b (a6)
-            0x00071acb      1919           move.b (a1)+, -(a4)
-            0x00071acd      1919           move.b (a1)+, -(a4)
-            0x00071acf      014b0316       movep.l fcn.00000316(a3), d0
-            0x00071ad3      014c0303       movep.l 0x303(a4), d0
-            0x00071ad7      014d0301       movep.l 0x301(a5), d0
-            0x00071adb      4e161601       
-            0x00071adc      1616           move.b (a6), d3
-            0x00071ade      014f0303       movep.l 0x303(a7), d0
-            0x00071ae2      0150           bchg.b d0, (a0)
-            0x00071ae4      1601           move.b d1, d3
-            0x00071ae6      5103           subq.b 0x8, d3
-            0x00071ae8      0301           btst.l d1, d1
-            0x00071aea      5203           addq.b 0x1, d3
-            0x00071aec      0301           btst.l d1, d1
-            0x00071aee      5316           subq.b 0x1, (a6)
-            0x00071af0      0154           bchg.b d0, (a4)
-        ┌─< 0x00071af2      6f01           ble.b 0x71af5
-        │   0x00071af4      5501           subq.b 0x2, d1
-            0x00071af6      5614           addq.b 0x3, (a4)
-            0x00071af8      1601           move.b d1, d3
-            0x00071afa      5701           subq.b 0x3, d1
-            0x00071afc      5801           addq.b 0x4, d1
-            0x00071afe      5901           subq.b 0x4, d1
-            0x00071b00      ff01           invalid
-            0x00071b02      ff01           invalid
-            0x00071b04      ff01           invalid
-            0x00071b06      ff01           invalid
-            0x00071b08      ff01           invalid
-            0x00071b0a      ff01           invalid
-            0x00071b0c      ff01           invalid
-            0x00071b0e      ff01           invalid
-            0x00071b10      ff01           invalid
-            0x00071b12      ff01           invalid
-            0x00071b14      ff01           invalid
-            0x00071b16      ff01           invalid
-            0x00071b18      ff01           invalid
-            0x00071b1a      ff01           invalid
-            0x00071b1c      ff01           invalid
-            0x00071b1e      ff01           invalid
-            0x00071b20      ff01           invalid
-            0x00071b22      ff01           invalid
-            0x00071b24      ff01           invalid
-            0x00071b26      ff01           invalid
-            0x00071b28      ff01           invalid
-            0x00071b2a      ff01           invalid
-            0x00071b2c      ff01           invalid
-            0x00071b2e      ff01           invalid
-            0x00071b30      ff01           invalid
-            0x00071b32      ff01           invalid
-            0x00071b34      ff01           invalid
-            0x00071b36      ff01           invalid
-            0x00071b38      ff01           invalid
-            0x00071b3a      ff01           invalid
-            0x00071b3c      ff01           invalid
-            0x00071b3e      ff01           invalid
-            0x00071b40      ff01           invalid
-            0x00071b42      ff01           invalid
-            0x00071b44      ff01           invalid
-            0x00071b46      ff01           invalid
-            0x00071b48      ff01           invalid
-            0x00071b4a      ff01           invalid
-            0x00071b4c      ff01           invalid
-            0x00071b4e      ff01           invalid
-            0x00071b50      ff01           invalid
-            0x00071b52      ff01           invalid
-            0x00071b54      ff01           invalid
-            0x00071b56      ff01           invalid
-            0x00071b58      ff01           invalid
-            0x00071b5a      ff01           invalid
-            0x00071b5c      ff01           invalid
-            0x00071b5e      ff01           invalid
-            0x00071b60      ff01           invalid
-            0x00071b62      ff01           invalid
-            0x00071b64      ff01           invalid
-            0x00071b66      ff01           invalid
-            0x00071b68      ff01           invalid
-            0x00071b6a      ff01           invalid
-            0x00071b6c      ff01           invalid
-            0x00071b6e      ff01           invalid
-            0x00071b70      ff01           invalid
-            0x00071b72      ff01           invalid
-            0x00071b74      ff01           invalid
-            0x00071b76      ff01           invalid
-            0x00071b78      ff01           invalid
-            0x00071b7a      ff01           invalid
-            0x00071b7c      ff01           invalid
-            0x00071b7e      ff01           invalid
-            0x00071b80      ff01           invalid
-            0x00071b82      ff01           invalid
-            0x00071b84      ff01           invalid
-            0x00071b86      ff01           invalid
-            0x00071b88      ff01           invalid
-            0x00071b8a      ff01           invalid
-            0x00071b8c      ff01           invalid
-            0x00071b8e      ff01           invalid
-            0x00071b90      ff01           invalid
-            0x00071b92      ff01           invalid
-            0x00071b94      ff01           invalid
-            0x00071b96      ff01           invalid
-            0x00071b98      ff01           invalid
-            0x00071b9a      ff01           invalid
-            0x00071b9c      ff01           invalid
-            0x00071b9e      ff01           invalid
-            0x00071ba0      ff01           invalid
-            0x00071ba2      ff01           invalid
-            0x00071ba4      ff01           invalid
-            0x00071ba6      ff01           invalid
-            0x00071ba8      ff01           invalid
-            0x00071baa      ff01           invalid
-            0x00071bac      ff01           invalid
-            0x00071bae      ff01           invalid
-            0x00071bb0      ff01           invalid
-            0x00071bb2      ff01           invalid
-            0x00071bb4      ff01           invalid
-            0x00071bb6      ff01           invalid
-            0x00071bb8      ff01           invalid
-            0x00071bba      ff01           invalid
-            0x00071bbc      ff01           invalid
-            0x00071bbe      ff01           invalid
-            0x00071bc0      ff01           invalid
-            0x00071bc2      ff01           invalid
-            0x00071bc4      ff01           invalid
-            0x00071bc6      ff01           invalid
-            0x00071bc8      ff01           invalid
-            0x00071bca      ff01           invalid
-            0x00071bcc      ff01           invalid
-            0x00071bce      ff01           invalid
-            0x00071bd0      ff01           invalid
-            0x00071bd2      ff01           invalid
-            0x00071bd4      ff01           invalid
-            0x00071bd6      ff01           invalid
-            0x00071bd8      ff01           invalid
-            0x00071bda      ff01           invalid
-            0x00071bdc      ff01           invalid
-            0x00071bde      ff01           invalid
-            0x00071be0      ff01           invalid
-            0x00071be2      ff01           invalid
-            0x00071be4      ff01           invalid
-            0x00071be6      ff01           invalid
-            0x00071be8      ff01           invalid
-            0x00071bea      ff01           invalid
-            0x00071bec      ff01           invalid
-            0x00071bee      ff01           invalid
-            0x00071bf0      ff01           invalid
-            0x00071bf2      ff01           invalid
-            0x00071bf4      ff01           invalid
-            0x00071bf6      ff01           invalid
-            0x00071bf8      ff01           invalid
-            0x00071bfa      ff01           invalid
-            0x00071bfc      ff01           invalid
-            0x00071bfe      ff01           invalid
-            0x00071c00      da01           add.b d1, d5
-            0x00071c02      db01           addx.b d1, d5
-            0x00071c04      dc01           add.b d1, d6
-            0x00071c06      dd01           addx.b d1, d6
-            0x00071c08      de01           add.b d1, d7
-            0x00071c0a      df01           addx.b d1, d7
-            0x00071c0c      e001           asr.b 0x8, d1
-            0x00071c0e      e101           asl.b 0x8, d1
-            0x00071c10      e201           asr.b 0x1, d1
-            0x00071c12      e301           asl.b 0x1, d1
-            0x00071c14      e401           asr.b 0x2, d1
-            0x00071c16      e501           asl.b 0x2, d1
-            0x00071c18      e601           asr.b 0x3, d1
-            0x00071c1a      e701           asl.b 0x3, d1
-            0x00071c1c      e801           asr.b 0x4, d1
-            0x00071c1e      e901           asl.b 0x4, d1
-            0x00071c20      ea01           asr.b 0x5, d1
-            0x00071c22      eb01           asl.b 0x5, d1
-            0x00071c24      ec01           asr.b 0x6, d1
-            0x00071c26      ed01           asl.b 0x6, d1
-            0x00071c28      ee01           asr.b 0x7, d1
-            0x00071c2a      ef01           asl.b 0x7, d1
-            0x00071c2c      f001           invalid
-            0x00071c2e      f101           invalid
-            0x00071c30      f201           invalid
-            0x00071c32      f301           invalid
-            0x00071c34      f401           invalid
-            0x00071c36      f501           invalid
-            0x00071c38      f601f701f801   invalid
-            0x00071c3e      f901           invalid
-            0x00071c40      fa01           invalid
-            0x00071c42      fb01           invalid
-            0x00071c44      fc01           invalid
-            0x00071c46      fd01           invalid
-            0x00071c48      fe01           invalid
-            0x00071c4a      ff02           invalid
-            0x00071c4c      00020102       ori.b 0x2, d2
-            0x00071c50      02020302       andi.b 0x2, d2
-            0x00071c54      04020502       subi.b 0x2, d2
-            0x00071c58      06020702       addi.b 0x2, d2
-            0x00071c5c      08020902       
-            0x00071c5d      0209020a       
-            0x00071c5e      0902           btst.l d4, d2
-            0x00071c60      0a020b02       eori.b 0x2, d2
-            0x00071c64      0c020d02       cmpi.b 0x2, d2
-            0x00071c68      0e020f02       
-            0x00071c69      020f0210       
-            0x00071c6a      0f02           btst.l d7, d2
-            0x00071c6c      1002           move.b d2, d0
-            0x00071c6e      1102           move.b d2, -(a0)
-            0x00071c70      1202           move.b d2, d1
-            0x00071c72      1302           move.b d2, -(a1)
-            0x00071c74      1402           move.b d2, d2
-            0x00071c76      1502           move.b d2, -(a2)
-            0x00071c78      1602           move.b d2, d3
-            0x00071c7a      1702           move.b d2, -(a3)
-            0x00071c7c      1802           move.b d2, d4
-            0x00071c7e      1902           move.b d2, -(a4)
-            0x00071c80      1a02           move.b d2, d5
-            0x00071c82      1b02           move.b d2, -(a5)
-            0x00071c84      1c02           move.b d2, d6
-            0x00071c86      1d02           move.b d2, -(a6)
-            0x00071c88      1e02           move.b d2, d7
-            0x00071c8a      1f02           move.b d2, -(a7)
-            0x00071c8c      2002           move.l d2, d0
-            0x00071c8e      2102           move.l d2, -(a0)
-            0x00071c90      2202           move.l d2, d1
-            0x00071c92      2302           move.l d2, -(a1)
-            0x00071c94      2402           move.l d2, d2
-            0x00071c96      2502           move.l d2, -(a2)
-            0x00071c98      2602           move.l d2, d3
-            0x00071c9a      2702           move.l d2, -(a3)
-            0x00071c9c      2802           move.l d2, d4
-            0x00071c9e      2902           move.l d2, -(a4)
-            0x00071ca0      2a02           move.l d2, d5
-            0x00071ca2      2b02           move.l d2, -(a5)
-            0x00071ca4      2c02           move.l d2, d6
-            0x00071ca6      2d02           move.l d2, -(a6)
-            0x00071ca8      2e02           move.l d2, d7
-            0x00071caa      2f02           move.l d2, -(a7)
-            0x00071cac      3002           move.w d2, d0
-            0x00071cae      3102           move.w d2, -(a0)
-            0x00071cb0      3202           move.w d2, d1
-            0x00071cb2      3302           move.w d2, -(a1)
-            0x00071cb4      3402           move.w d2, d2
-            0x00071cb6      3502           move.w d2, -(a2)
-            0x00071cb8      3602           move.w d2, d3
-            0x00071cba      3702           move.w d2, -(a3)
-            0x00071cbc      3802           move.w d2, d4
-            0x00071cbe      3902           move.w d2, -(a4)
-            0x00071cc0      3a02           move.w d2, d5
-            0x00071cc2      3b02           move.w d2, -(a5)
-            0x00071cc4      3c02           move.w d2, d6
-            0x00071cc6      3d02           move.w d2, -(a6)
-            0x00071cc8      3e02           move.w d2, d7
-            0x00071cca      3f02           move.w d2, -(a7)
-            0x00071ccc      4002           negx.b d2
-            0x00071cce      4102           invalid
-            0x00071cd0      4202           clr.b d2
-            0x00071cd2      4302           invalid
-            0x00071cd4      4402           neg.b d2
-            0x00071cd6      4502           invalid
-            0x00071cd8      4602           not.b d2
-            0x00071cda      4702           invalid
-            0x00071cdc      4802           nbcd.b d2
-            0x00071cde      4902           invalid
-            0x00071ce0      4a02           tst.b d2
-            0x00071ce2      4b02           invalid
-            0x00071ce4      4c024d02       
-            0x00071ce5      024d024e       
-            0x00071ce6      4d02           invalid
-            0x00071ce8      4e024f02       
-            0x00071ce9      024f0250       
-            0x00071cea      4f02           invalid
-            0x00071cec      5002           addq.b 0x8, d2
-            0x00071cee      5102           subq.b 0x8, d2
-            0x00071cf0      5202           addq.b 0x1, d2
-            0x00071cf2      5302           subq.b 0x1, d2
-            0x00071cf4      5402           addq.b 0x2, d2
-            0x00071cf6      5502           subq.b 0x2, d2
-            0x00071cf8      5602           addq.b 0x3, d2
-            0x00071cfa      5702           subq.b 0x3, d2
-            0x00071cfc      5802           addq.b 0x4, d2
-            0x00071cfe      5902           subq.b 0x4, d2
-            0x00071d00      ff02           invalid
-            0x00071d02      ff02           invalid
-            0x00071d04      ff02           invalid
-            0x00071d06      ff02           invalid
-            0x00071d08      ff02           invalid
-            0x00071d0a      ff02           invalid
-            0x00071d0c      ff02           invalid
-            0x00071d0e      ff02           invalid
-            0x00071d10      ff02           invalid
-            0x00071d12      ff02           invalid
-            0x00071d14      ff02           invalid
-            0x00071d16      ff02           invalid
-            0x00071d18      ff02           invalid
-            0x00071d1a      df02           addx.b d2, d7
-            0x00071d1c      ff02           invalid
-            0x00071d1e      ff02           invalid
-            0x00071d20      ff02           invalid
-            0x00071d22      ff02           invalid
-            0x00071d24      ff02           invalid
-            0x00071d26      ff02           invalid
-            0x00071d28      ff02           invalid
-            0x00071d2a      ff02           invalid
-            0x00071d2c      ff02           invalid
-            0x00071d2e      ff02           invalid
-            0x00071d30      ff02           invalid
-            0x00071d32      ff02           invalid
-            0x00071d34      ff02           invalid
-            0x00071d36      ff02           invalid
-            0x00071d38      ff02           invalid
-            0x00071d3a      ff02           invalid
-            0x00071d3c      ff02           invalid
-            0x00071d3e      ff02           invalid
-            0x00071d40      ff02           invalid
-            0x00071d42      ff02           invalid
-            0x00071d44      ff02           invalid
-            0x00071d46      ff02           invalid
-            0x00071d48      ff02           invalid
-            0x00071d4a      ff02           invalid
-            0x00071d4c      ff02           invalid
-            0x00071d4e      ff02           invalid
-            0x00071d50      ff02           invalid
-            0x00071d52      ff02           invalid
-            0x00071d54      ff02           invalid
-            0x00071d56      ff02           invalid
-            0x00071d58      ff02           invalid
-            0x00071d5a      ff02           invalid
-            0x00071d5c      ff02           invalid
-            0x00071d5e      ff02           invalid
-            0x00071d60      ff02           invalid
-            0x00071d62      ff02           invalid
-            0x00071d64      ff02           invalid
-            0x00071d66      ff02           invalid
-            0x00071d68      ff02           invalid
-            0x00071d6a      ff02           invalid
-            0x00071d6c      ff02           invalid
-            0x00071d6e      ff02           invalid
-            0x00071d70      ff02           invalid
-            0x00071d72      ff02           invalid
-            0x00071d74      ff00           invalid
-            ; CODE XREF from fcn.00000a6c @ +0x6
-  ────────> 0x00071d76      ff04           invalid
-            0x00071d78      ff36           invalid
-            0x00071d7a      ff03           invalid
-            0x00071d7c      ffe0           invalid
-            0x00071d7e      ff03           invalid
-            0x00071d80      ffd8           invalid
-            0x00071d82      ff00           invalid
-            0x00071d84      ff54           invalid
-            0x00071d86      ff01           invalid
-            0x00071d88      ff22           invalid
-            0x00071d8a      ff01           invalid
-            0x00071d8c      ffc4           invalid
-            0x00071d8e      ff05           invalid
-            0x00071d90      ff22           invalid
-            0x00071d92      ff04           invalid
-            0x00071d94      ff60           invalid
-            0x00071d96      ff01           invalid
-            0x00071d98      ff42           invalid
-            0x00071d9a      ff04           invalid
-            0x00071d9c      ff62           invalid
-            0x00071d9e      ff02           invalid
-            0x00071da0      ffba           invalid
-            0x00071da2      ff03           invalid
-            0x00071da4      ff68           invalid
-            0x00071da6      ff02           invalid
-            0x00071da8      ff18           invalid
-            0x00071daa      ff02           invalid
-            0x00071dac      ff12           invalid
-            0x00071dae      ff02           invalid
-            0x00071db0      ffb2           invalid
-            0x00071db2      ff00           invalid
-            0x00071db4      ff1a           invalid
-            0x00071db6      ff00           invalid
-            0x00071db8      ff8a           invalid
-            0x00071dba      ff03           invalid
-            0x00071dbc      ff62           invalid
-            0x00071dbe      ff04           invalid
-            0x00071dc0      ff5c           invalid
-            0x00071dc2      ff02           invalid
-            0x00071dc4      ff06           invalid
-            0x00071dc6      ff03           invalid
-            0x00071dc8      ffde           invalid
-            0x00071dca      ff03           invalid
-            0x00071dcc      ffb6           invalid
-            0x00071dce      ff03           invalid
-            0x00071dd0      ffa2           invalid
-            0x00071dd2      ff03           invalid
-            0x00071dd4      ff8a           invalid
-            0x00071dd6      ff03           invalid
-            0x00071dd8      ffd6           invalid
-            0x00071dda      ff03           invalid
-            0x00071ddc      ff58           invalid
-            0x00071dde      ff03           invalid
-            0x00071de0      ffaa           invalid
-            0x00071de2      ff04           invalid
-            0x00071de4      ffea           invalid
-            0x00071de6      ff04           invalid
-            0x00071de8      ff5c           invalid
-            0x00071dea      ff04           invalid
-            0x00071dec      ffb4           invalid
-            0x00071dee      ff04           invalid
-            0x00071df0      ffe2           invalid
-            0x00071df2      ff04           invalid
-            0x00071df4      ffc0           invalid
-            0x00071df6      ff04           invalid
-            0x00071df8      ff46           invalid
-            0x00071dfa      ff04           invalid
-            0x00071dfc      ff7e           invalid
-            0x00071dfe      ff02           invalid
-            0x00071e00      578e           subq.l 0x3, a6
-            0x00071e02      0004c530       ori.b 0x30, d4
-            0x00071e06      00029bfc       ori.b 0xfc, d2
-            0x00071e0a      00029be4       ori.b 0xe4, d2
-            0x00071e0e      00029bcc       ori.b 0xcc, d2
-            0x00071e12      00057e86       ori.b 0x86, d5
-            0x00071e16      0003e202       ori.b 0x2, d3
-            0x00071e1a      00037d70       ori.b 0x70, d3
-            0x00071e1e      00037d12       ori.b 0x12, d3
-            0x00071e22      00037fc4       ori.b 0xc4, d3
-            0x00071e26      000175e4       ori.b 0xe4, d1
-            0x00071e2a      000179fe       ori.b 0xfe, d1
-            0x00071e2e      0003f15e       ori.b 0x5e, d3
-            0x00071e32      00006fe6       ori.b 0xe6, d0
-            0x00071e36      00031882       ori.b 0x82, d3
-            0x00071e3a      00017fb4       ori.b 0xb4, d1
-            0x00071e3e      00055336       ori.b 0x36, d5
-            0x00071e42      0003ede4       ori.b 0xe4, d3
-            0x00071e46      00040668       ori.b 0x68, d4
-            0x00071e4a      00007cd6       ori.b 0xd6, d0
-            0x00071e4e      0003971e       ori.b 0x1e, d3
-            0x00071e52      0003972e       ori.b 0x2e, d3
-            0x00071e56      00004c48       ori.b 0x48, d0
-            0x00071e5a      0000ba7c       ori.b 0x7c, d0
-            0x00071e5e      0003f7ee       ori.b 0xee, d3
-            0x00071e62      0003f84a       ori.b 0x4a, d3
-            0x00071e66      0003f870       ori.b 0x70, d3
-            0x00071e6a      00040384       ori.b 0x84, d4
-            0x00071e6e      0005f1fe       ori.b 0xfe, d5
-            0x00071e72      0005f28c       ori.b 0x8c, d5
-            0x00071e76      0005f210       ori.b 0x10, d5
-            0x00071e7a      0005f276       ori.b 0x76, d5
-            0x00071e7e      0005f1cc       ori.b 0xcc, d5
-            0x00071e82      0005ecc4       ori.b 0xc4, d5
-            0x00071e86      0005f3d2       ori.b 0xd2, d5
-            0x00071e8a      0005ecee       ori.b 0xee, d5
-            0x00071e8e      0005f188       ori.b 0x88, d5
-            0x00071e92      00039a44       ori.b 0x44, d3
-            0x00071e96      000310b8       ori.b 0xb8, d3
-            0x00071e9a      00039b08       ori.b 0x8, d3
-            0x00071e9e      00040670       ori.b 0x70, d4
-            0x00071ea2      0003afb6       ori.b 0xb6, d3
-            0x00071ea6      0003b094       ori.b 0x94, d3
-            0x00071eaa      0003b056       ori.b 0x56, d3
-            0x00071eae      0003127e       ori.b 0x7e, d3
-            0x00071eb2      00031266       ori.b 0x66, d3
-            0x00071eb6      00031272       ori.b 0x72, d3
-            0x00071eba      0003f8a8       ori.b 0xa8, d3
-            0x00071ebe      00057c0e       ori.b 0xe, d5
-            0x00071ec2      0005deda       ori.b 0xda, d5
-            0x00071ec6      0003de3a       ori.b 0x3a, d3
-            0x00071eca      0004393e       ori.b 0x3e, d4
-            0x00071ece      00043884       ori.b 0x84, d4
-            0x00071ed2      00046920       ori.b 0x20, d4
-            0x00071ed6      0000ef6e       ori.b 0x6e, d0
-            0x00071eda      0000f1d2       ori.b 0xd2, d0
-            0x00071ede      0000f22e       ori.b 0x2e, d0
-            0x00071ee2      0005970e       ori.b 0xe, d5
-            0x00071ee6      0002d574       ori.b 0x74, d2
-            0x00071eea      0002d320       ori.b 0x20, d2
-            0x00071eee      00059202       ori.b 0x2, d5
-            0x00071ef2      0002d448       ori.b 0x48, d2
-            0x00071ef6      00055144       ori.b 0x44, d5
-            0x00071efa      00011e38       ori.b 0x38, d1
-            0x00071efe      0005ff4e       ori.b 0x4e, d5
-            0x00071f02      ff05           invalid
-            0x00071f04      ff9e           invalid
-            0x00071f06      ff05           invalid
-            0x00071f08      ff2a           invalid
-            0x00071f0a      ff05           invalid
-            0x00071f0c      ff92           invalid
-            0x00071f0e      ff05           invalid
-            0x00071f10      ffc4           invalid
-            0x00071f12      ff01           invalid
-            0x00071f14      ff4c           invalid
-            0x00071f16      ff00           invalid
-            0x00071f18      fff4           invalid
-            0x00071f1a      df04           addx.b d4, d7
-            0x00071f1c      ffda           invalid
-            0x00071f1e      ff04           invalid
-            0x00071f20      ff2e           invalid
-            0x00071f22      ff04           invalid
-            0x00071f24      ff6c           invalid
-            0x00071f26      ff01           invalid
-            0x00071f28      ff76           invalid
-            0x00071f2a      ff02           invalid
-            0x00071f2c      ff9a           invalid
-            0x00071f2e      ff02           invalid
-            0x00071f30      ff2e           invalid
-            0x00071f32      ff01           invalid
-            0x00071f34      ff9a           invalid
-            0x00071f36      ff03           invalid
-            0x00071f38      ff98           invalid
-            0x00071f3a      ff03           invalid
-            0x00071f3c      ff4c           invalid
-            0x00071f3e      ff04           invalid
-            0x00071f40      ff36           invalid
-            0x00071f42      ff04           invalid
-            0x00071f44      ffbc           invalid
-            0x00071f46      ff02           invalid
-            0x00071f48      ffce           invalid
-            0x00071f4a      ff02           invalid
-            0x00071f4c      ffc0           invalid
-            0x00071f4e      ff02           invalid
-            0x00071f50      ff7c           invalid
-            0x00071f52      ff02           invalid
-            0x00071f54      ff18           invalid
-            0x00071f56      ff05           invalid
-            0x00071f58      ff26           invalid
-            0x00071f5a      ff05           invalid
-            0x00071f5c      fff4           invalid
-            0x00071f5e      ff02           invalid
-            0x00071f60      ffee           invalid
-            0x00071f62      ff03           invalid
-            0x00071f64      ff24           invalid
-            0x00071f66      ff02           invalid
-            0x00071f68      ff88           invalid
-            0x00071f6a      ff02           invalid
-            0x00071f6c      ffd4           invalid
-            0x00071f6e      ff02           invalid
-            0x00071f70      ffe6           invalid
-            0x00071f72      ff02           invalid
-            0x00071f74      ffe6           invalid
-            0x00071f76      ff02           invalid
-            0x00071f78      ff72           invalid
-            0x00071f7a      ff05           invalid
-            0x00071f7c      ffa2           invalid
-            0x00071f7e      ff05           invalid
-            0x00071f80      ffd0           invalid
-            0x00071f82      ff00           invalid
-            0x00071f84      ffda           invalid
-            0x00071f86      ff01           invalid
-            0x00071f88      ff2a           invalid
-            0x00071f8a      ff01           invalid
-            0x00071f8c      ff00           invalid
-            0x00071f8e      ff01           invalid
-            0x00071f90      fffe           invalid
-            0x00071f92      ff05           invalid
-            0x00071f94      fff2           invalid
-            0x00071f96      ff04           invalid
-            0x00071f98      ffa0           invalid
-            0x00071f9a      ff05           invalid
-            0x00071f9c      ff9e           invalid
-            0x00071f9e      ff04           invalid
-            0x00071fa0      ff2e           invalid
-            0x00071fa2      ff05           invalid
-            0x00071fa4      ffb2           invalid
-            0x00071fa6      ff05           invalid
-            0x00071fa8      ff08           invalid
-            0x00071faa      ff03           invalid
-            0x00071fac      ffd2           invalid
-            0x00071fae      ff05           invalid
-            0x00071fb0      ff00           invalid
-            0x00071fb2      ff05           invalid
-            0x00071fb4      ff62           invalid
-            0x00071fb6      ff05           invalid
-            0x00071fb8      ff42           invalid
-            0x00071fba      ff05           invalid
-            0x00071fbc      ff22           invalid
-            0x00071fbe      ff03           invalid
-            0x00071fc0      ffb6           invalid
-            0x00071fc2      ff04           invalid
-            0x00071fc4      ff16           invalid
-            0x00071fc6      ff03           invalid
-            0x00071fc8      ff42           invalid
-            0x00071fca      ff03           invalid
-            0x00071fcc      ff8c           invalid
-            0x00071fce      ff03           invalid
-            0x00071fd0      ff3c           invalid
-            0x00071fd2      ff03           invalid
-            0x00071fd4      ff74           invalid
-            0x00071fd6      ff03           invalid
-            0x00071fd8      ffc4           invalid
-            0x00071fda      ff03           invalid
-            0x00071fdc      ffc0           invalid
-            0x00071fde      ff03           invalid
-            0x00071fe0      ffa2           invalid
-            0x00071fe2      ff02           invalid
-            0x00071fe4      ffc0           invalid
-            0x00071fe6      ff02           invalid
-            0x00071fe8      ffa6           invalid
-            0x00071fea      ff02           invalid
-            0x00071fec      ff2a           invalid
-            0x00071fee      ff02           invalid
-            0x00071ff0      ff64           invalid
-            0x00071ff2      ff02           invalid
-            0x00071ff4      ff52           invalid
-            0x00071ff6      ff02           invalid
-            0x00071ff8      ffc8           invalid
-            0x00071ffa      ff02           invalid
-            0x00071ffc      ff16           invalid
-            0x00071ffe      ff02           invalid
-            0x00072000      eebc           ror.l d7, d4
+            0x000716ff      2219           move.l (a1)+, d1
+            0x00071701      1600           move.b d0, d3
+            0x00071703      2303           move.l d3, -(a1)
+            0x00071705      1b00           move.b d0, -(a5)
+            0x00071707      2403           move.l d3, d2
+            0x00071709      4300           invalid
+            0x0007170b      2500           move.l d0, -(a2)
+            0x0007170d      2600           move.l d0, d3
+            0x0007170f      2716           move.l (a6), -(a3)
+            0x00071711      1616           move.b (a6), d3
+            0x00071713      1603           move.b d3, d3
+            0x00071715      002803002903   ori.b 0x0, 0x2903(a0)
+            0x0007171b      002a16002b16   ori.b 0x0, 0x2b16(a2)
+            0x00071721      002c16002d00   ori.b 0x0, 0x2d00(a4)
+            0x00071727      2e03           move.l d3, d7
+            0x00071729      002f00300031   ori.b 0x30, 0x31(a7)
+            0x0007172f      003200330303.  ori.b 0x33, ([a2, d0.w * 2], 0x3003403)
+            0x00071739      0303           btst.l d1, d3
+            0x0007173b      003500360037   ori.b 0x36, 0x37(a5, d0.w)
+            0x00071741      003819003916   ori.b 0x0, 0x3916.w
+            0x00071747      1600           move.b d0, d3
+            0x00071749      3a03           move.w d3, d5
+            0x0007174b      1600           move.b d0, d3
+            0x0007174d      3b03           move.w d3, -(a5)
+            0x0007174f      1900           move.b d0, -(a4)
+            0x00071751      3c03           move.w d3, d6
+            0x00071753      1916           move.b (a6), -(a4)
+            0x00071755      003d003e       
+            0x00071756      3d00           move.w d0, -(a6)
+            0x00071758      3e18           move.w (a0)+, d7
+            0x0007175a      003f0316       
+            0x0007175b      3f03           move.w d3, -(a7)
+            0x0007175d      1618           move.b (a0)+, d3
+            0x0007175f      1600           move.b d0, d3
+            0x00071761      4018           negx.b (a0)+
+            0x00071763      00411800       ori.w 0x1800, d1
+            0x00071767      4200           clr.b d0
+            0x00071769      4300           invalid
+            0x0007176b      4403           neg.b d3
+            0x0007176d      1618           move.b (a0)+, d3
+            0x0007176f      1600           move.b d0, d3
+            0x00071771      4500           invalid
+            0x00071773      4618           not.b (a0)+
+            0x00071775      00470048       ori.w 0x48, d7
+            0x00071779      4600           not.b d0
+            0x0007177b      4903           invalid
+            0x0007177d      004a0303       
+            0x0007177e      4a03           tst.b d3
+            0x00071780      0303           btst.l d1, d3
+            0x00071782      004b0300       
+            0x00071783      4b03           invalid
+            0x00071785      004c0300       
+            0x00071786      4c03004d       
+            0x00071787      0300           btst.l d1, d0
+            0x00071789      4d03           invalid
+            0x0007178b      004e1616       
+            0x0007178c      4e161619       
+            0x0007178d      1616           move.b (a6), d3
+            0x0007178f      1903           move.b d3, -(a4)
+            0x00071791      004f0050       
+            0x00071792      4f00           invalid
+            0x00071794      5000           addq.b 0x8, d0
+            0x00071796      5100           subq.b 0x8, d0
+            0x00071798      5216           addq.b 0x1, (a6)
+            0x0007179a      1616           move.b (a6), d3
+            0x0007179c      1603           move.b d3, d3
+            0x0007179e      0300           btst.l d1, d0
+            0x000717a0      5316           subq.b 0x1, (a6)
+            0x000717a2      1616           move.b (a6), d3
+            0x000717a4      0054494a       ori.w 0x494a, (a4)
+            0x000717a8      00550056       ori.w 0x56, (a5)
+            0x000717ac      00570058       ori.w 0x58, (a7)
+            0x000717b0      1d10           move.b (a0), -(a6)
+            0x000717b2      00591d16       ori.w 0x1d16, (a1)+
+            0x000717b6      1600           move.b d0, d3
+            0x000717b8      5a1d           addq.b 0x5, (a5)+
+            0x000717ba      1616           move.b (a6), d3
+            0x000717bc      005b0300       ori.w 0x300, (a3)+
+            0x000717c0      5c00           addq.b 0x6, d0
+            0x000717c2      5d00           subq.b 0x6, d0
+            0x000717c4      5e4b           addq.w 0x7, a3
+            0x000717c6      005f0060       ori.w 0x60, (a7)+
+            0x000717ca      1603           move.b d3, d3
+            0x000717cc      0300           btst.l d1, d0
+            0x000717ce      61006216       bsr.w fcn.000779e6
+            0x000717d2      00631900       ori.w 0x1900, -(a3)
+        ┌─< 0x000717d6      6416           bcc.b 0x717ee
+        │   0x000717d8      00651600       ori.w 0x1600, -(a5)
+       ┌──< 0x000717dc      66006716       bne.w 0x77ef4
+       ││   0x000717e0      1600           move.b d0, d3
+      ┌───< 0x000717e2      681d           bvc.b 0x71801
+      │││   0x000717e4      1000           move.b d0, d0
+     ┌────< 0x000717e6      6903           bvs.b 0x717eb
+     ││││   0x000717e8      0303           btst.l d1, d3
+     ││││   0x000717ea      006a0303006b   ori.w 0x303, 0x6b(a2)
+      ││    0x000717f0      1600           move.b d0, d3
+      ││┌─< 0x000717f2      6c006d00       bge.w 0x784f4
+     ┌────< 0x000717f6      6e03           bgt.b 0x717fb
+     ││││   0x000717f8      1600           move.b d0, d3
+    ┌─────< 0x000717fa      6f03           ble.b 0x717ff
+    │ │││   0x000717fc      007003007103.  ori.w 0x300, ([a0, d7.w], 0x3007200)
+       ││   0x00071806      73190074       
+       ││   0x00071807      1900           move.b d0, -(a4)
+       ││   0x00071809      7401           moveq 0x1, d2
+       ││   0x0007180b      00754e007616   ori.w 0x4e00, 0x16(a5, d7.w)
+       ││   0x00071811      007700780079   ori.w 0x78, 0x79(a7, d0.w)
+       ││   0x00071817      4f00           invalid
+       ││   0x00071819      7a01           moveq 0x1, d5
+       ││   0x0007181b      007b0100       
+       ││   0x0007181c      7b01007c       
+       ││   0x0007181d      0100           btst.l d0, d0
+       ││   0x0007181f      7c03           moveq 0x3, d6
+       ││   0x00071821      007d007e       
+       ││   0x00071822      7d007e03       
+       ││   0x00071823      007e0300       
+       ││   0x00071824      7e03           moveq 0x3, d7
+       ││   0x00071826      007f0080       
+       ││   0x00071827      7f008003       
+       ││   0x00071828      008003008116   ori.l 0x3008116, d0
+       ││   0x0007182e      1d00           move.b d0, -(a6)
+       ││   0x00071830      8216           or.b  (a6), d1
+       ││   0x00071832      1603           move.b d3, d3
+       ││   0x00071834      008300840085   ori.l 0x840085, d3
+       ││   0x0007183a      008616008701   ori.l 0x16008701, d6
+       ││   0x00071840      00880303       
+       ││   0x00071841      8803           or.b  d3, d4
+       ││   0x00071843      0300           btst.l d1, d0
+       ││   0x00071845      8916           or.b  d4, (a6)
+       ││   0x00071847      008a0303       
+       ││   0x00071848      8a03           or.b  d3, d5
+       ││   0x0007184a      0300           btst.l d1, d0
+       ││   0x0007184c      8b00           sbcd.b d0, d5
+       ││   0x0007184e      8c00           or.b  d0, d6
+       ││   0x00071850      8d00           sbcd.b d0, d6
+       ││   0x00071852      8e00           or.b  d0, d7
+       ││   0x00071854      8f00           sbcd.b d0, d7
+       ││   0x00071856      9000           sub.b d0, d0
+       ││   0x00071858      9100           subx.b d0, d0
+       ││   0x0007185a      9216           sub.b (a6), d1
+       ││   0x0007185c      0303           btst.l d1, d3
+       ││   0x0007185e      009351009416   ori.l 0x51009416, (a3)
+       ││   0x00071864      0303           btst.l d1, d3
+       ││   0x00071866      009516031616   ori.l 0x16031616, (a5)
+       ││   0x0007186c      009616009716   ori.l 0x16009716, (a6)
+       ││   0x00071872      0300           btst.l d1, d0
+       ││   0x00071874      9800           sub.b d0, d4
+       ││   0x00071876      9903           subx.b d3, d4
+       ││   0x00071878      009a03161600   ori.l 0x3161600, (a2)+
+       ││   0x0007187e      9b00           subx.b d0, d5
+       ││   0x00071880      9c03           sub.b d3, d6
+       ││   0x00071882      009d009e090e   ori.l 0x9e090e, (a5)+
+       ││   0x00071888      5400           addq.b 0x2, d0
+       ││   0x0007188a      9f00           subx.b d0, d7
+       ││   0x0007188c      a003           invalid
+       ││   0x0007188e      00a10300a203   ori.l 0x300a203, -(a1)
+       ││   0x00071894      00a300a40300   ori.l 0xa40300, -(a3)
+       ││   0x0007189a      a507           invalid
+       ││   0x0007189c      0e5700a6       
+       ││   0x0007189d      5700           subq.b 0x3, d0
+       ││   0x0007189f      a600           invalid
+       ││   0x000718a1      a703           invalid
+       ││   0x000718a3      1600           move.b d0, d3
+       ││   0x000718a5      a803           invalid
+       ││   0x000718a7      1616           move.b (a6), d3
+       ││   0x000718a9      1600           move.b d0, d3
+       ││   0x000718ab      a903           invalid
+       ││   0x000718ad      0300           btst.l d1, d0
+       ││   0x000718af      aa00           invalid
+       ││   0x000718b1      ab5a           invalid
+       ││   0x000718b3      00ac00ad1816.  ori.l 0xad1816, 0xae(a4)
+       ││   0x000718bb      1803           move.b d3, d4
+       ││   0x000718bd      00af00b00300.  ori.l 0xb00300, -0x4efd(a7)
+       ││   0x000718c5      00b200b300b4.  ori.l 0xb300b4, ([a2], d0.w * 2, 0x1603)
+       ││   0x000718cf      1600           move.b d0, d3
+       ││   0x000718d1      b503           eor.b d2, d3
+       ││   0x000718d3      0303           btst.l d1, d3
+       ││   0x000718d5      00b60300b703.  ori.l 0x300b703, -0x48(a6, d0.w)
+       ││   0x000718dd      0303           btst.l d1, d3
+       ││   0x000718df      00b900ba1000.  ori.l 0xba1000, 0xbb00bc00.l
+       ││   0x000718e9      bd03           eor.b d6, d3
+       ││   0x000718eb      00be0300       
+       ││   0x000718ec      be03           cmp.b d3, d7
+       ││   0x000718ee      00bf0300       
+       ││   0x000718ef      bf03           eor.b d7, d3
+       ││   0x000718f1      00c00300       
+       ││   0x000718f2      c003           and.b d3, d0
+       ││   0x000718f4      00c10300       
+       ││   0x000718f5      c103           abcd.b d3, d0
+       ││   0x000718f7      00c20303       
+       ││   0x000718f8      c203           and.b d3, d1
+       ││   0x000718fa      0303           btst.l d1, d3
+       ││   0x000718fc      00c30303       
+       ││   0x000718fd      c303           abcd.b d3, d1
+       ││   0x000718ff      0300           btst.l d1, d0
+       ││   0x00071901      c403           and.b d3, d2
+       ││   0x00071903      0303           btst.l d1, d3
+       ││   0x00071905      00c51800       
+       ││   0x00071906      c518           and.b d2, (a0)+
+       ││   0x00071908      00c61800       
+       ││   0x00071909      c618           and.b (a0)+, d3
+       ││   0x0007190b      00c71616       
+       ││   0x0007190c      c716           and.b d3, (a6)
+       ││   0x0007190e      1600           move.b d0, d3
+       ││   0x00071910      c816           and.b (a6), d4
+       ││   0x00071912      1616           move.b (a6), d3
+       ││   0x00071914      00c91816       
+       ││   0x00071915      c918           and.b d4, (a0)+
+       ││   0x00071917      1600           move.b d0, d3
+       ││   0x00071919      ca18           and.b (a0)+, d5
+       ││   0x0007191b      1600           move.b d0, d3
+       ││   0x0007191d      cb03           abcd.b d3, d5
+       ││   0x0007191f      0303           btst.l d1, d3
+       ││   0x00071921      00cc0300       
+       ││   0x00071922      cc03           and.b d3, d6
+       ││   0x00071924      00cd0316       
+       ││   0x00071925      cd03           abcd.b d3, d6
+       ││   0x00071927      1600           move.b d0, d3
+       ││   0x00071929      ce5d           and.w (a5)+, d7
+       ││   0x0007192b      00cf1600       
+       ││   0x0007192c      cf16           and.b d7, (a6)
+       ││   0x0007192e      00d000d1       
+       ││   0x0007192f      d000           add.b d0, d0
+       ││   0x00071931      d103           addx.b d3, d0
+       ││   0x00071933      0300           btst.l d1, d0
+       ││   0x00071935      d219           add.b (a1)+, d1
+       ││   0x00071937      0300           btst.l d1, d0
+       ││   0x00071939      d319           add.b d1, (a1)+
+       ││   0x0007193b      0300           btst.l d1, d0
+       ││   0x0007193d      d403           add.b d3, d2
+       ││   0x0007193f      00d50300       
+       ││   0x00071940      d503           addx.b d3, d2
+       ││   0x00071942      00d60300       
+       ││   0x00071943      d603           add.b d3, d3
+       ││   0x00071945      00d70300       
+       ││   0x00071946      d703           addx.b d3, d3
+       ││   0x00071948      00d80300       
+       ││   0x00071949      d803           add.b d3, d4
+       ││   0x0007194b      00d90300       
+       ││   0x0007194c      d903           addx.b d3, d4
+       ││   0x0007194e      00da0300       
+       ││   0x0007194f      da03           add.b d3, d5
+       ││   0x00071951      00db0300       
+       ││   0x00071952      db03           addx.b d3, d5
+       ││   0x00071954      00dc1b03       
+       ││   0x00071955      dc1b           add.b (a3)+, d6
+       ││   0x00071957      0300           btst.l d1, d0
+       ││   0x00071959      dd00           addx.b d0, d6
+       ││   0x0007195b      de16           add.b (a6), d7
+       ││   0x0007195d      00df1603       
+       ││   0x0007195e      df16           add.b d7, (a6)
+       ││   0x00071960      0303           btst.l d1, d3
+       ││   0x00071962      00e000e1       
+       ││   0x00071963      e000           asr.b 0x8, d0
+       ││   0x00071965      e103           asl.b 0x8, d3
+       ││   0x00071967      0316           btst.l d1, (a6)
+       ││   0x00071969      1600           move.b d0, d3
+       ││   0x0007196b      e21d           ror.b 0x1, d5
+       ││   0x0007196d      1900           move.b d0, -(a4)
+       ││   0x0007196f      e303           asl.b 0x1, d3
+       ││   0x00071971      0310           btst.l d1, (a0)
+       ││   0x00071973      00e40303       
+       ││   0x00071974      e403           asr.b 0x2, d3
+       ││   0x00071976      0300           btst.l d1, d0
+       ││   0x00071978      e503           asl.b 0x2, d3
+       ││   0x0007197a      0303           btst.l d1, d3
+       ││   0x0007197c      00e60100       
+       ││   0x0007197d      e601           asr.b 0x3, d1
+       ││   0x0007197f      00e70300       
+       ││   0x00071980      e703           asl.b 0x3, d3
+       ││   0x00071982      00e81919       
+       ││   0x00071983      e819           ror.b 0x4, d1
+       ││   0x00071985      1919           move.b (a1)+, -(a4)
+       ││   0x00071987      1900           move.b d0, -(a4)
+       ││   0x00071989      e900           asl.b 0x4, d0
+       ││   0x0007198b      ea03           asr.b 0x5, d3
+       ││   0x0007198d      00eb           invalid
+       ││   0x0007198f      6000ec16       bra.w 0x705a7
+       ││   0x00071993      00ed0300       
+       ││   0x00071994      ed03           asl.b 0x6, d3
+       ││   0x00071996      00ee1600       
+       ││   0x00071997      ee16           roxr.b 0x7, d6
+       ││   0x00071999      00ef1600       
+       ││   0x0007199a      ef16           roxl.b 0x7, d6
+       ││   0x0007199c      00f000f1       
+       ││   0x0007199d      f000           invalid
+       ││   0x0007199f      f103           invalid
+       ││   0x000719a1      1900           move.b d0, -(a4)
+       ││   0x000719a3      f201           invalid
+       ││   0x000719a5      00f30100       
+       ││   0x000719a6      f301           invalid
+       ││   0x000719a8      00f40316       
+       ││   0x000719a9      f403           invalid
+       ││   0x000719ab      1600           move.b d0, d3
+       ││   0x000719ad      f500           invalid
+       ││   0x000719af      f61800f71800   invalid
+       ││   0x000719b5      f818           invalid
+       ││   0x000719b7      00f900fa       
+       ││   0x000719b8      f900           invalid
+       ││   0x000719ba      fa00           invalid
+       ││   0x000719bc      fb61           invalid
+       ││   0x000719be      00fc00fd       
+       ││   0x000719bf      fc00           invalid
+       ││   0x000719c1      fd03           invalid
+       ││   0x000719c3      00fe1600       
+       ││   0x000719c4      fe16           invalid
+       ││   0x000719c6      00ff1601       
+       ││   0x000719c7      ff16           invalid
+       ││   0x000719c9      0100           btst.l d0, d0
+       ││   0x000719cb      0316           btst.l d1, (a6)
+       ││   0x000719cd      0101           btst.l d0, d1
+       ││   0x000719cf      0301           btst.l d1, d1
+       ││   0x000719d1      02010316       andi.b 0x16, d1
+       ││   0x000719d5      0104           btst.l d0, d4
+       ││   0x000719d7      0105           btst.l d0, d5
+       ││   0x000719d9      070e0e64       movep.w 0xe64(a6), d3
+      │││   0x000719dd      0106           btst.l d0, d6
+      └───> 0x000719df      090e0e65       movep.w 0xe65(a6), d4
+      │││   0x000719e3      0107           btst.l d0, d7
+      └───> 0x000719e5      01081801       movep.w 0x1801(a0), d0
+       ││   0x000719e9      0916           btst.l d4, (a6)
+       ││   0x000719eb      1601           move.b d1, d3
+       ││   0x000719ed      0a010b01       eori.b 0x1, d1
+       ││   0x000719f1      0c19010d       cmpi.b 0xd, (a1)+
+       ││   0x000719f5      0316           btst.l d1, (a6)
+       ││   0x000719f7      010e0101       movep.w 0x101(a6), d0
+       ││   0x000719fb      0f03           btst.l d7, d3
+       ││   0x000719fd      0301           btst.l d1, d1
+       ││   0x000719ff      1001           move.b d1, d0
+       ││   0x00071a01      1116           move.b (a6), -(a0)
+       ││   0x00071a03      0112           btst.l d0, (a2)
+       ││   0x00071a05      0113           btst.l d0, (a3)
+       ││   0x00071a07      0301           btst.l d1, d1
+       ││   0x00071a09      1414           move.b (a4), d2
+       ││   0x00071a0b      0303           btst.l d1, d3
+       ││   0x00071a0d      0115           btst.l d0, (a5)
+       ││   0x00071a0f      181b           move.b (a3)+, d4
+       ││   0x00071a11      0116           btst.l d0, (a6)
+       ││   0x00071a13      1818           move.b (a0)+, d4
+       ││   0x00071a15      0117           btst.l d0, (a7)
+       ││   0x00071a17      1819           move.b (a1)+, d4
+       ││   0x00071a19      0118           btst.l d0, (a0)+
+       ││   0x00071a1b      0303           btst.l d1, d3
+       ││   0x00071a1d      0301           btst.l d1, d1
+       ││   0x00071a1f      1903           move.b d3, -(a4)
+       ││   0x00071a21      011a           btst.l d0, (a2)+
+       ││   0x00071a23      0301           btst.l d1, d1
+       ││   0x00071a25      1b03           move.b d3, -(a5)
+       ││   0x00071a27      011c           btst.l d0, (a4)+
+       ││   0x00071a29      0301           btst.l d1, d1
+       ││   0x00071a2b      1d19           move.b (a1)+, -(a6)
+       ││   0x00071a2d      011e           btst.l d0, (a6)+
+       ││   0x00071a2f      1616           move.b (a6), d3
+       ││   0x00071a31      1616           move.b (a6), d3
+       ││   0x00071a33      011f           btst.l d0, (a7)+
+       ││   0x00071a35      1601           move.b d1, d3
+       ││   0x00071a37      2003           move.l d3, d0
+       ││   0x00071a39      0319           btst.l d1, (a1)+
+       ││   0x00071a3b      0121           btst.l d0, -(a1)
+       ││   0x00071a3d      0303           btst.l d1, d3
+       ││   0x00071a3f      1901           move.b d1, -(a4)
+       ││   0x00071a41      2201           move.l d1, d1
+       ││   0x00071a43      2303           move.l d3, -(a1)
+       ││   0x00071a45      1601           move.b d1, d3
+       ││   0x00071a47      2403           move.l d3, d2
+       ││   0x00071a49      0101           btst.l d0, d1
+       ││   0x00071a4b      2516           move.l (a6), -(a2)
+       ││   0x00071a4d      1616           move.b (a6), d3
+       ││   0x00071a4f      1603           move.b d3, d3
+       ││   0x00071a51      0126           btst.l d0, -(a6)
+       ││   0x00071a53      0301           btst.l d1, d1
+       ││   0x00071a55      2701           move.l d1, -(a3)
+       ││   0x00071a57      2803           move.l d3, d4
+       ││   0x00071a59      0303           btst.l d1, d3
+       ││   0x00071a5b      0129012a       btst.l d0, fcn.0000012a(a1)
+       ││   0x00071a5f      6d01           blt.b 0x71a62
+       ││   0x00071a61      2b16           move.l (a6), -(a5)
+       ││   0x00071a63      012c0303       btst.l d0, 0x303(a4)
+       ││   0x00071a67      012d1601       btst.l d0, 0x1601(a5)
+       ││   0x00071a6b      2e16           move.l (a6), d7
+       ││   0x00071a6d      012f031d       btst.l d0, 0x31d(a7)
+       ││   0x00071a71      01300301       btst.l d0, ([a0, d0.w * 2])
+       ││   0x00071a75      3116           move.w (a6), -(a0)
+       ││   0x00071a77      01321601       btst.l d0, 0x1(a2, d1.w)
+       ││   0x00071a7b      3303           move.w d3, -(a1)
+       ││   0x00071a7d      01346e01       btst.l d0, 0x1(a4, d6.l)
+       ││   0x00071a81      3503           move.w d3, -(a2)
+       ││   0x00071a83      0136031d       btst.l d0, ([a6], d0.w * 2)
+       ││   0x00071a87      01370901       btst.l d0, ([a7, d0.l])
+       ││   0x00071a8b      3803           move.w d3, d4
+       ││   0x00071a8d      0301           btst.l d1, d1
+       ││   0x00071a8f      3916           move.w (a6), -(a4)
+       ││   0x00071a91      1616           move.b (a6), d3
+       ││   0x00071a93      0316           btst.l d1, (a6)
+       ││   0x00071a95      013a1601       btst.l d0, 0x73098(pc)
+       ││   0x00071a99      3b01           move.w d1, -(a5)
+       ││   0x00071a9b      3c01           move.w d1, d6
+       ││   0x00071a9d      3d01           move.w d1, -(a6)
+       ││   0x00071a9f      3e16           move.w (a6), d7
+       ││   0x00071aa1      1601           move.b d1, d3
+       ││   0x00071aa3      3f16           move.w (a6), -(a7)
+       ││   0x00071aa5      0301           btst.l d1, d1
+       ││   0x00071aa7      4001           negx.b d1
+       ││   0x00071aa9      4103           invalid
+       ││   0x00071aab      1616           move.b (a6), d3
+       ││   0x00071aad      1616           move.b (a6), d3
+       ││   0x00071aaf      0142           bchg.b d0, d2
+       ││   0x00071ab1      1616           move.b (a6), d3
+       ││   0x00071ab3      0143           bchg.b d0, d3
+       ││   0x00071ab5      0301           btst.l d1, d1
+       ││   0x00071ab7      4416           neg.b (a6)
+       ││   0x00071ab9      0145           bchg.b d0, d5
+       ││   0x00071abb      0146           bchg.b d0, d6
+       ││   0x00071abd      0147           bchg.b d0, d7
+       ││   0x00071abf      0303           btst.l d1, d3
+       ││   0x00071ac1      01480303       movep.l 0x303(a0), d0
+       ││   0x00071ac5      0301           btst.l d1, d1
+       ││   0x00071ac7      4901           invalid
+       ││   0x00071ac9      4a16           tst.b (a6)
+       ││   0x00071acb      1919           move.b (a1)+, -(a4)
+       ││   0x00071acd      1919           move.b (a1)+, -(a4)
+       ││   0x00071acf      014b0316       movep.l fcn.00000316(a3), d0
+       ││   0x00071ad3      014c0303       movep.l 0x303(a4), d0
+       ││   0x00071ad7      014d0301       movep.l 0x301(a5), d0
+       ││   0x00071adb      4e161601       
+       ││   0x00071adc      1616           move.b (a6), d3
+       ││   0x00071ade      014f0303       movep.l 0x303(a7), d0
+       ││   0x00071ae2      0150           bchg.b d0, (a0)
+       ││   0x00071ae4      1601           move.b d1, d3
+       ││   0x00071ae6      5103           subq.b 0x8, d3
+       ││   0x00071ae8      0301           btst.l d1, d1
+       ││   0x00071aea      5203           addq.b 0x1, d3
+       ││   0x00071aec      0301           btst.l d1, d1
+       ││   0x00071aee      5316           subq.b 0x1, (a6)
+       ││   0x00071af0      0154           bchg.b d0, (a4)
+      ┌───< 0x00071af2      6f01           ble.b 0x71af5
+      │││   0x00071af4      5501           subq.b 0x2, d1
+       ││   0x00071af6      5614           addq.b 0x3, (a4)
+       ││   0x00071af8      1601           move.b d1, d3
+       ││   0x00071afa      5701           subq.b 0x3, d1
+       ││   0x00071afc      5801           addq.b 0x4, d1
+       ││   0x00071afe      5901           subq.b 0x4, d1
+       ││   0x00071b00      5a01           addq.b 0x5, d1
+       ││   0x00071b02      5b01           subq.b 0x5, d1
+       ││   0x00071b04      5c01           addq.b 0x6, d1
+       ││   0x00071b06      5d01           subq.b 0x6, d1
+       ││   0x00071b08      5e01           addq.b 0x7, d1
+       ││   0x00071b0a      5f01           subq.b 0x7, d1
+      ┌───< 0x00071b0c      6001           bra.b 0x71b0f
+      │││   0x00071b0e      6101           bsr.b fcn.00071b11
+      ┌───< 0x00071b10  ~   6201           bhi.b 0x71b13               ; fcn.00071b11+0x2
+      │││   ; CALL XREF from fcn.0006f3ed @ +0x2721
+┌ fcn.00071b11();
+│     │││   0x00071b11      0163           bchg.b d0, -(a3)
+│    │└───> 0x00071b13      0164           bchg.b d0, -(a4)
+│    └────> 0x00071b15      0165           bchg.b d0, -(a5)
+│    │└───> 0x00071b17      0166           bchg.b d0, -(a6)
+│    └────> 0x00071b19      0167           bchg.b d0, -(a7)
+│    │└───> 0x00071b1b      01680169       bchg.b d0, 0x169(a0)
+│    │└───> 0x00071b1f      016a016b       bchg.b d0, 0x16b(a2)
+│    │└───> 0x00071b23      016c016d       bchg.b d0, 0x16d(a4)
+│    │└───> 0x00071b27      016e016f       bchg.b d0, 0x16f(a6)
+│    │└───> 0x00071b2b      017001710172.  bchg.b d0, ([0x1720173, a0])
+│      ││   0x00071b33      017401750176.  bchg.b d0, ([0x1760177, a4])
+└      ││   0x00071b3b      01780179       bchg.b d0, 0x179
+       ││   0x00071b3f      017a017b       
+       ││   0x00071b40      7a01           moveq 0x1, d5
+       ││   0x00071b42      7b017c01       
+       ││   0x00071b43      017c017d       
+       ││   0x00071b44      7c01           moveq 0x1, d6
+       ││   0x00071b46      7d017e01       
+       ││   0x00071b47      017e017f       
+       ││   0x00071b48      7e01           moveq 0x1, d7
+       ││   0x00071b4a      7f018001       
+       ││   0x00071b4b      0180           bclr.b d0, d0
+       ││   0x00071b4d      0181           bclr.b d0, d1
+       ││   0x00071b4f      0182           bclr.b d0, d2
+       ││   0x00071b51      0183           bclr.b d0, d3
+       ││   0x00071b53      0184           bclr.b d0, d4
+       ││   0x00071b55      0185           bclr.b d0, d5
+       ││   0x00071b57      0186           bclr.b d0, d6
+       ││   0x00071b59      0187           bclr.b d0, d7
+       ││   0x00071b5b      01880189       movep.w d0, 0x189(a0)
+       ││   0x00071b5f      018a018b       movep.w d0, 0x18b(a2)
+       ││   0x00071b63      018c018d       movep.w d0, 0x18d(a4)
+       ││   0x00071b67      018e018f       movep.w d0, 0x18f(a6)
+       ││   0x00071b6b      0190           bclr.b d0, (a0)
+       ││   0x00071b6d      0191           bclr.b d0, (a1)
+       ││   0x00071b6f      0192           bclr.b d0, (a2)
+       ││   0x00071b71      0193           bclr.b d0, (a3)
+       ││   0x00071b73      0194           bclr.b d0, (a4)
+       ││   0x00071b75      0195           bclr.b d0, (a5)
+       ││   0x00071b77      0196           bclr.b d0, (a6)
+       ││   0x00071b79      0197           bclr.b d0, (a7)
+       ││   0x00071b7b      0198           bclr.b d0, (a0)+
+       ││   0x00071b7d      0199           bclr.b d0, (a1)+
+       ││   0x00071b7f      019a           bclr.b d0, (a2)+
+       ││   0x00071b81      019b           bclr.b d0, (a3)+
+       ││   0x00071b83      019c           bclr.b d0, (a4)+
+       ││   0x00071b85      019d           bclr.b d0, (a5)+
+       ││   0x00071b87      019e           bclr.b d0, (a6)+
+       ││   0x00071b89      019f           bclr.b d0, (a7)+
+       ││   0x00071b8b      01a0           bclr.b d0, -(a0)
+       ││   0x00071b8d      01a1           bclr.b d0, -(a1)
+       ││   0x00071b8f      01a2           bclr.b d0, -(a2)
+       ││   0x00071b91      01a3           bclr.b d0, -(a3)
+       ││   0x00071b93      01a4           bclr.b d0, -(a4)
+       ││   0x00071b95      01a5           bclr.b d0, -(a5)
+       ││   0x00071b97      01a6           bclr.b d0, -(a6)
+       ││   0x00071b99      01a7           bclr.b d0, -(a7)
+       ││   0x00071b9b      01a801a9       bclr.b d0, 0x1a9(a0)
+       ││   0x00071b9f      01aa01ab       bclr.b d0, 0x1ab(a2)
+       ││   0x00071ba3      01ac01ad       bclr.b d0, 0x1ad(a4)
+       ││   0x00071ba7      01ae01af       bclr.b d0, 0x1af(a6)
+       ││   0x00071bab      01b001b101b2.  bclr.b d0, ([0x1b201b3, d0.w])
+       ││   0x00071bb3      01b401b501b6.  bclr.b d0, ([0x1b601b7], d0.w)
+       ││   0x00071bbb      01b801b9       bclr.b d0, 0x1b9.w
+       ││   0x00071bbf      01ba01bb       
+       ││   0x00071bc0      ba01           cmp.b d1, d5
+       ││   0x00071bc2      bb01           eor.b d5, d1
+       ││   0x00071bc4      bc01           cmp.b d1, d6
+       ││   0x00071bc6      bd01           eor.b d6, d1
+       ││   0x00071bc8      be01           cmp.b d1, d7
+       ││   0x00071bca      bf01           eor.b d7, d1
+       ││   0x00071bcc      c001           and.b d1, d0
+       ││   0x00071bce      c101           abcd.b d1, d0
+       ││   0x00071bd0      c201           and.b d1, d1
+       ││   0x00071bd2      c301           abcd.b d1, d1
+       ││   0x00071bd4      c401           and.b d1, d2
+       ││   0x00071bd6      c501           abcd.b d1, d2
+       ││   0x00071bd8      c601           and.b d1, d3
+       ││   0x00071bda      c701           abcd.b d1, d3
+       ││   0x00071bdc      c801           and.b d1, d4
+       ││   0x00071bde      c901           abcd.b d1, d4
+       ││   0x00071be0      ca01           and.b d1, d5
+       ││   0x00071be2      cb01           abcd.b d1, d5
+       ││   0x00071be4      cc01           and.b d1, d6
+       ││   0x00071be6      cd01           abcd.b d1, d6
+       ││   0x00071be8      ce01           and.b d1, d7
+       ││   0x00071bea      cf01           abcd.b d1, d7
+       ││   0x00071bec      d001           add.b d1, d0
+       ││   0x00071bee      d101           addx.b d1, d0
+       ││   0x00071bf0      d201           add.b d1, d1
+       ││   0x00071bf2      d301           addx.b d1, d1
+       ││   0x00071bf4      d401           add.b d1, d2
+       ││   0x00071bf6      d501           addx.b d1, d2
+       ││   0x00071bf8      d601           add.b d1, d3
+       ││   0x00071bfa      d701           addx.b d1, d3
+       ││   0x00071bfc      d801           add.b d1, d4
+       ││   0x00071bfe      d901           addx.b d1, d4
+       ││   0x00071c00      da01           add.b d1, d5
+       ││   0x00071c02      db01           addx.b d1, d5
+       ││   0x00071c04      dc01           add.b d1, d6
+       ││   0x00071c06      dd01           addx.b d1, d6
+       ││   0x00071c08      de01           add.b d1, d7
+       ││   0x00071c0a      df01           addx.b d1, d7
+       ││   0x00071c0c      e001           asr.b 0x8, d1
+       ││   0x00071c0e      e101           asl.b 0x8, d1
+       ││   0x00071c10      e201           asr.b 0x1, d1
+       ││   0x00071c12      e301           asl.b 0x1, d1
+       ││   0x00071c14      e401           asr.b 0x2, d1
+       ││   0x00071c16      e501           asl.b 0x2, d1
+       ││   0x00071c18      e601           asr.b 0x3, d1
+       ││   0x00071c1a      e701           asl.b 0x3, d1
+       ││   0x00071c1c      e801           asr.b 0x4, d1
+       ││   0x00071c1e      e901           asl.b 0x4, d1
+       ││   0x00071c20      ea01           asr.b 0x5, d1
+       ││   0x00071c22      eb01           asl.b 0x5, d1
+       ││   0x00071c24      ec01           asr.b 0x6, d1
+       ││   0x00071c26      ed01           asl.b 0x6, d1
+       ││   0x00071c28      ee01           asr.b 0x7, d1
+       ││   0x00071c2a      ef01           asl.b 0x7, d1
+       ││   0x00071c2c      f001           invalid
+       ││   0x00071c2e      f101           invalid
+       ││   0x00071c30      f201           invalid
+       ││   0x00071c32      f301           invalid
+       ││   0x00071c34      f401           invalid
+       ││   0x00071c36      f501           invalid
+       ││   0x00071c38      f601f701f801   invalid
+       ││   0x00071c3e      f901           invalid
+       ││   0x00071c40      fa01           invalid
+       ││   0x00071c42      fb01           invalid
+       ││   0x00071c44      fc01           invalid
+       ││   0x00071c46      fd01           invalid
+       ││   0x00071c48      fe01           invalid
+       ││   0x00071c4a      ff02           invalid
+       ││   0x00071c4c      00020102       ori.b 0x2, d2
+       ││   0x00071c50      02020302       andi.b 0x2, d2
+       ││   0x00071c54      04020502       subi.b 0x2, d2
+       ││   0x00071c58      06020702       addi.b 0x2, d2
+       ││   0x00071c5c      08020902       
+       ││   0x00071c5d      0209020a       
+       ││   0x00071c5e      0902           btst.l d4, d2
+       ││   0x00071c60      0a020b02       eori.b 0x2, d2
+       ││   0x00071c64      0c020d02       cmpi.b 0x2, d2
+       ││   0x00071c68      0e020f02       
+       ││   0x00071c69      020f0210       
+       ││   0x00071c6a      0f02           btst.l d7, d2
+       ││   0x00071c6c      1002           move.b d2, d0
+       ││   0x00071c6e      1102           move.b d2, -(a0)
+       ││   0x00071c70      1202           move.b d2, d1
+       ││   0x00071c72      1302           move.b d2, -(a1)
+       ││   0x00071c74      1402           move.b d2, d2
+       ││   0x00071c76      1502           move.b d2, -(a2)
+       ││   0x00071c78      1602           move.b d2, d3
+       ││   0x00071c7a      1702           move.b d2, -(a3)
+       ││   0x00071c7c      1802           move.b d2, d4
+       ││   0x00071c7e      1902           move.b d2, -(a4)
+       ││   0x00071c80      1a02           move.b d2, d5
+       ││   0x00071c82      1b02           move.b d2, -(a5)
+       ││   0x00071c84      1c02           move.b d2, d6
+       ││   0x00071c86      1d02           move.b d2, -(a6)
+       ││   0x00071c88      1e02           move.b d2, d7
+       ││   0x00071c8a      1f02           move.b d2, -(a7)
+       ││   0x00071c8c      2002           move.l d2, d0
+       ││   0x00071c8e      2102           move.l d2, -(a0)
+       ││   0x00071c90      2202           move.l d2, d1
+       ││   0x00071c92      2302           move.l d2, -(a1)
+       ││   0x00071c94      2402           move.l d2, d2
+       ││   0x00071c96      2502           move.l d2, -(a2)
+       ││   0x00071c98      2602           move.l d2, d3
+       ││   0x00071c9a      2702           move.l d2, -(a3)
+       ││   0x00071c9c      2802           move.l d2, d4
+       ││   0x00071c9e      2902           move.l d2, -(a4)
+       ││   0x00071ca0      2a02           move.l d2, d5
+       ││   0x00071ca2      2b02           move.l d2, -(a5)
+       ││   0x00071ca4      2c02           move.l d2, d6
+       ││   0x00071ca6      2d02           move.l d2, -(a6)
+       ││   0x00071ca8      2e02           move.l d2, d7
+       ││   0x00071caa      2f02           move.l d2, -(a7)
+       ││   0x00071cac      3002           move.w d2, d0
+       ││   0x00071cae      3102           move.w d2, -(a0)
+       ││   0x00071cb0      3202           move.w d2, d1
+       ││   0x00071cb2      3302           move.w d2, -(a1)
+       ││   0x00071cb4      3402           move.w d2, d2
+       ││   0x00071cb6      3502           move.w d2, -(a2)
+       ││   0x00071cb8      3602           move.w d2, d3
+       ││   0x00071cba      3702           move.w d2, -(a3)
+       ││   0x00071cbc      3802           move.w d2, d4
+       ││   0x00071cbe      3902           move.w d2, -(a4)
+       ││   0x00071cc0      3a02           move.w d2, d5
+       ││   0x00071cc2      3b02           move.w d2, -(a5)
+       ││   0x00071cc4      3c02           move.w d2, d6
+       ││   0x00071cc6      3d02           move.w d2, -(a6)
+       ││   0x00071cc8      3e02           move.w d2, d7
+       ││   0x00071cca      3f02           move.w d2, -(a7)
+       ││   0x00071ccc      4002           negx.b d2
+       ││   0x00071cce      4102           invalid
+       ││   0x00071cd0      4202           clr.b d2
+       ││   0x00071cd2      4302           invalid
+       ││   0x00071cd4      4402           neg.b d2
+       ││   0x00071cd6      4502           invalid
+       ││   0x00071cd8      4602           not.b d2
+       ││   0x00071cda      4702           invalid
+       ││   0x00071cdc      4802           nbcd.b d2
+       ││   0x00071cde      4902           invalid
+       ││   0x00071ce0      4a02           tst.b d2
+       ││   0x00071ce2      4b02           invalid
+       ││   0x00071ce4      4c024d02       
+       ││   0x00071ce5      024d024e       
+       ││   0x00071ce6      4d02           invalid
+       ││   0x00071ce8      4e024f02       
+       ││   0x00071ce9      024f0250       
+       ││   0x00071cea      4f02           invalid
+       ││   0x00071cec      5002           addq.b 0x8, d2
+       ││   0x00071cee      5102           subq.b 0x8, d2
+       ││   0x00071cf0      5202           addq.b 0x1, d2
+       ││   0x00071cf2      5302           subq.b 0x1, d2
+       ││   0x00071cf4      5402           addq.b 0x2, d2
+       ││   0x00071cf6      5502           subq.b 0x2, d2
+       ││   0x00071cf8      5602           addq.b 0x3, d2
+       ││   0x00071cfa      5702           subq.b 0x3, d2
+       ││   0x00071cfc      5802           addq.b 0x4, d2
+       ││   0x00071cfe      5902           subq.b 0x4, d2
+       ││   0x00071d00      5a02           addq.b 0x5, d2
+       ││   0x00071d02      5b02           subq.b 0x5, d2
+       ││   0x00071d04      5c02           addq.b 0x6, d2
+       ││   0x00071d06      5d02           subq.b 0x6, d2
+       ││   0x00071d08      5e02           addq.b 0x7, d2
+       ││   0x00071d0a      5f02           subq.b 0x7, d2
+      ┌───< 0x00071d0c      6002           bra.b 0x71d10
+      │││   0x00071d0e      6102           bsr.b fcn.00071d12
+      │││   ; CODE XREF from fcn.00071b11 @ +0x1fb
+     ┌└───> 0x00071d10      6202           bhi.b 0x71d14               ; fcn.00071d12+0x2
+     │ ││   ; CALL XREF from fcn.00071b11 @ +0x1fd
+┌ fcn.00071d12();
+│    │┌───< 0x00071d12      6302           bls.b 0x71d16
+│   ┌└────> 0x00071d14      6402           bcc.b 0x71d18
+│   │┌└───> 0x00071d16      6502           bcs.b 0x71d1a
+│   └─┌───< 0x00071d18      6602           bne.b 0x71d1c
+│   ┌└────> 0x00071d1a      6702           beq.b 0x71d1e
+│   │┌└───> 0x00071d1c      6802           bvc.b 0x71d20
+│   └─┌───< 0x00071d1e      6902           bvs.b 0x71d22
+│   ┌└────> 0x00071d20      6a02           bpl.b 0x71d24
+│   │┌└───> 0x00071d22      6b02           bmi.b 0x71d26
+│   └─┌───< 0x00071d24      6c02           bge.b 0x71d28
+│   ┌└────> 0x00071d26      6d02           blt.b 0x71d2a
+│   │┌└───> 0x00071d28      6e02           bgt.b 0x71d2c
+│   └─┌───< 0x00071d2a      6f02           ble.b 0x71d2e
+└    └────> 0x00071d2c      7002           moveq 0x2, d0
+      └───> 0x00071d2e      71027202       
+       ││   0x00071d2f      027202730274   andi.w 0x273, 0x74(a2, d0.w)
+       ││   0x00071d35      027502760277   andi.w 0x276, 0x77(a5, d0.w)
+       ││   0x00071d3b      02780279027a   andi.w 0x279, 0x27a.w
+       ││   0x00071d41      027b027c       
+       ││   0x00071d42      7b027c02       
+       ││   0x00071d43      027c027d       andi.w 0x27d, sr
+       ││   0x00071d47      027e027f       
+       ││   0x00071d48      7e02           moveq 0x2, d7
+       ││   0x00071d4a      7f028002       
+       ││   0x00071d4b      028002810282   andi.l 0x2810282, d0
+       ││   0x00071d51      028302840285   andi.l 0x2840285, d3
+       ││   0x00071d57      028602870288   andi.l 0x2870288, d6
+       ││   0x00071d5d      0289028a       
+       ││   0x00071d5e      8902           sbcd.b d2, d4
+       ││   0x00071d60      8a02           or.b  d2, d5
+       ││   0x00071d62      8b02           sbcd.b d2, d5
+       ││   0x00071d64      8c02           or.b  d2, d6
+       ││   0x00071d66      8d02           sbcd.b d2, d6
+       ││   0x00071d68      8e02           or.b  d2, d7
+       ││   0x00071d6a      8f02           sbcd.b d2, d7
+       ││   0x00071d6c      9002           sub.b d2, d0
+       ││   0x00071d6e      9102           subx.b d2, d0
+       ││   0x00071d70      9202           sub.b d2, d1
+       ││   0x00071d72      9302           subx.b d2, d1
+       ││   0x00071d74      9400           sub.b d0, d2
+       ││   ; CODE XREF from fcn.00000a6c @ +0x6
+  ────────> 0x00071d76      00040636       ori.b 0x36, d4
+       ││   0x00071d7a      0003a9e0       ori.b 0xe0, d3
+       ││   0x00071d7e      00036fd8       ori.b 0xd8, d3
+       ││   0x00071d82      00009554       ori.b 0x54, d0
+       ││   0x00071d86      00011a22       ori.b 0x22, d1
+       ││   0x00071d8a      000172c4       ori.b 0xc4, d1
+       ││   0x00071d8e      0005f922       ori.b 0x22, d5
+       ││   0x00071d92      00040660       ori.b 0x60, d4
+       ││   0x00071d96      00011742       ori.b 0x42, d1
+       ││   0x00071d9a      0004be62       ori.b 0x62, d4
+       ││   0x00071d9e      0002d4ba       ori.b 0xba, d2
+       ││   0x00071da2      0003d468       ori.b 0x68, d3
+       ││   0x00071da6      00026818       ori.b 0x18, d2
+       ││   0x00071daa      00026512       ori.b 0x12, d2
+       ││   0x00071dae      000267b2       ori.b 0xb2, d2
+       ││   0x00071db2      00004d1a       ori.b 0x1a, d0
+       ││   0x00071db6      0000ef8a       ori.b 0x8a, d0
+       ││   0x00071dba      0003fe62       ori.b 0x62, d3
+       ││   0x00071dbe      0004065c       ori.b 0x5c, d4
+       ││   0x00071dc2      00028506       ori.b 0x6, d2
+       ││   0x00071dc6      000397de       ori.b 0xde, d3
+       ││   0x00071dca      000397b6       ori.b 0xb6, d3
+       ││   0x00071dce      0003f1a2       ori.b 0xa2, d3
+       ││   0x00071dd2      0003d28a       ori.b 0x8a, d3
+       ││   0x00071dd6      000396d6       ori.b 0xd6, d3
+       ││   0x00071dda      00039658       ori.b 0x58, d3
+       ││   0x00071dde      0003d2aa       ori.b 0xaa, d3
+       ││   0x00071de2      000492ea       ori.b 0xea, d4
+       ││   0x00071de6      0004515c       ori.b 0x5c, d4
+       ││   0x00071dea      000498b4       ori.b 0xb4, d4
+       ││   0x00071dee      0004b2e2       ori.b 0xe2, d4
+       ││   0x00071df2      000497c0       ori.b 0xc0, d4
+       ││   0x00071df6      00049846       ori.b 0x46, d4
+       ││   0x00071dfa      0004517e       ori.b 0x7e, d4
+       ││   0x00071dfe      0002578e       ori.b 0x8e, d2
+       ││   0x00071e02      0004c530       ori.b 0x30, d4
+       ││   0x00071e06      00029bfc       ori.b 0xfc, d2
+       ││   0x00071e0a      00029be4       ori.b 0xe4, d2
+       ││   0x00071e0e      00029bcc       ori.b 0xcc, d2
+       ││   0x00071e12      00057e86       ori.b 0x86, d5
+       ││   0x00071e16      0003e202       ori.b 0x2, d3
+       ││   0x00071e1a      00037d70       ori.b 0x70, d3
+       ││   0x00071e1e      00037d12       ori.b 0x12, d3
+       ││   0x00071e22      00037fc4       ori.b 0xc4, d3
+       ││   0x00071e26      000175e4       ori.b 0xe4, d1
+       ││   0x00071e2a      000179fe       ori.b 0xfe, d1
+       ││   0x00071e2e      0003f15e       ori.b 0x5e, d3
+       ││   0x00071e32      00006fe6       ori.b 0xe6, d0
+       ││   0x00071e36      00031882       ori.b 0x82, d3
+       ││   0x00071e3a      00017fb4       ori.b 0xb4, d1
+       ││   0x00071e3e      00055336       ori.b 0x36, d5
+       ││   0x00071e42      0003ede4       ori.b 0xe4, d3
+       ││   0x00071e46      00040668       ori.b 0x68, d4
+       ││   0x00071e4a      00007cd6       ori.b 0xd6, d0
+       ││   0x00071e4e      0003971e       ori.b 0x1e, d3
+       ││   0x00071e52      0003972e       ori.b 0x2e, d3
+       ││   0x00071e56      00004c48       ori.b 0x48, d0
+       ││   0x00071e5a      0000ba7c       ori.b 0x7c, d0
+       ││   0x00071e5e      0003f7ee       ori.b 0xee, d3
+       ││   0x00071e62      0003f84a       ori.b 0x4a, d3
+       ││   0x00071e66      0003f870       ori.b 0x70, d3
+       ││   0x00071e6a      00040384       ori.b 0x84, d4
+       ││   0x00071e6e      0005f1fe       ori.b 0xfe, d5
+       ││   0x00071e72      0005f28c       ori.b 0x8c, d5
+       ││   0x00071e76      0005f210       ori.b 0x10, d5
+       ││   0x00071e7a      0005f276       ori.b 0x76, d5
+       ││   0x00071e7e      0005f1cc       ori.b 0xcc, d5
+       ││   0x00071e82      0005ecc4       ori.b 0xc4, d5
+       ││   0x00071e86      0005f3d2       ori.b 0xd2, d5
+       ││   0x00071e8a      0005ecee       ori.b 0xee, d5
+       ││   0x00071e8e      0005f188       ori.b 0x88, d5
+       ││   0x00071e92      00039a44       ori.b 0x44, d3
+       ││   0x00071e96      000310b8       ori.b 0xb8, d3
+       ││   0x00071e9a      00039b08       ori.b 0x8, d3
+       ││   0x00071e9e      00040670       ori.b 0x70, d4
+       ││   0x00071ea2      0003afb6       ori.b 0xb6, d3
+       ││   0x00071ea6      0003b094       ori.b 0x94, d3
+       ││   0x00071eaa      0003b056       ori.b 0x56, d3
+       ││   0x00071eae      0003127e       ori.b 0x7e, d3
+       ││   0x00071eb2      00031266       ori.b 0x66, d3
+       ││   0x00071eb6      00031272       ori.b 0x72, d3
+       ││   0x00071eba      0003f8a8       ori.b 0xa8, d3
+       ││   0x00071ebe      00057c0e       ori.b 0xe, d5
+       ││   0x00071ec2      0005deda       ori.b 0xda, d5
+       ││   0x00071ec6      0003de3a       ori.b 0x3a, d3
+       ││   0x00071eca      0004393e       ori.b 0x3e, d4
+       ││   0x00071ece      00043884       ori.b 0x84, d4
+       ││   0x00071ed2      00046920       ori.b 0x20, d4
+       ││   0x00071ed6      0000ef6e       ori.b 0x6e, d0
+       ││   0x00071eda      0000f1d2       ori.b 0xd2, d0
+       ││   0x00071ede      0000f22e       ori.b 0x2e, d0
+       ││   0x00071ee2      0005970e       ori.b 0xe, d5
+       ││   0x00071ee6      0002d574       ori.b 0x74, d2
+       ││   0x00071eea      0002d320       ori.b 0x20, d2
+       ││   0x00071eee      00059202       ori.b 0x2, d5
+       ││   0x00071ef2      0002d448       ori.b 0x48, d2
+       ││   0x00071ef6      00055144       ori.b 0x44, d5
+       ││   0x00071efa      00011e38       ori.b 0x38, d1
+       ││   0x00071efe      0005e24e       ori.b 0x4e, d5
+       ││   0x00071f02      0005e09e       ori.b 0x9e, d5
+       ││   0x00071f06      0005862a       ori.b 0x2a, d5
+       ││   0x00071f0a      00058692       ori.b 0x92, d5
+       ││   0x00071f0e      00056cc4       ori.b 0xc4, d5
+       ││   0x00071f12      0001974c       ori.b 0x4c, d1
+       ││   0x00071f16      0000fff4       ori.b 0xf4, d0
+       ││   0x00071f1a      000424da       ori.b 0xda, d4
+       ││   0x00071f1e      0004282e       ori.b 0x2e, d4
+       ││   0x00071f22      0004b46c       ori.b 0x6c, d4
+       ││   0x00071f26      0001ce76       ori.b 0x76, d1
+       ││   0x00071f2a      00022c9a       ori.b 0x9a, d2
+       ││   0x00071f2e      00026d2e       ori.b 0x2e, d2
+       ││   0x00071f32      00017c9a       ori.b 0x9a, d1
+       ││   0x00071f36      00034898       ori.b 0x98, d3
+       ││   0x00071f3a      0003a74c       ori.b 0x4c, d3
+       ││   0x00071f3e      0004c636       ori.b 0x36, d4
+       ││   0x00071f42      0004e7bc       ori.b 0xbc, d4
+       ││   0x00071f46      0002fece       ori.b 0xce, d2
+       ││   0x00071f4a      0002f4c0       ori.b 0xc0, d2
+       ││   0x00071f4e      0002f37c       ori.b 0x7c, d2
+       ││   0x00071f52      0002fb18       ori.b 0x18, d2
+       ││   0x00071f56      00052d26       ori.b 0x26, d5
+       ││   0x00071f5a      000544f4       ori.b 0xf4, d5
+       ││   0x00071f5e      0002faee       ori.b 0xee, d2
+       ││   0x00071f62      00031724       ori.b 0x24, d3
+       ││   0x00071f66      00027b88       ori.b 0x88, d2
+       ││   0x00071f6a      000209d4       ori.b 0xd4, d2
+       ││   0x00071f6e      000209e6       ori.b 0xe6, d2
+       ││   0x00071f72      00020ae6       ori.b 0xe6, d2
+       ││   0x00071f76      00028572       ori.b 0x72, d2
+       ││   0x00071f7a      00054fa2       ori.b 0xa2, d5
+       ││   0x00071f7e      000550d0       ori.b 0xd0, d5
+       ││   0x00071f82      000072da       ori.b 0xda, d0
+       ││   0x00071f86      0001972a       ori.b 0x2a, d1
+       ││   0x00071f8a      00019700       ori.b 0x0, d1
+       ││   0x00071f8e      0001a5fe       ori.b 0xfe, d1
+       ││   0x00071f92      00056bf2       ori.b 0xf2, d5
+       ││   0x00071f96      000428a0       ori.b 0xa0, d4
+       ││   0x00071f9a      00052c9e       ori.b 0x9e, d5
+       ││   0x00071f9e      0004062e       ori.b 0x2e, d4
+       ││   0x00071fa2      0005e2b2       ori.b 0xb2, d5
+       ││   0x00071fa6      0005e308       ori.b 0x8, d5
+       ││   0x00071faa      0003c4d2       ori.b 0xd2, d3
+       ││   0x00071fae      00056c00       ori.b 0x0, d5
+       ││   0x00071fb2      00056c62       ori.b 0x62, d5
+       ││   0x00071fb6      00056c42       ori.b 0x42, d5
+       ││   0x00071fba      00056c22       ori.b 0x22, d5
+       ││   0x00071fbe      0003a5b6       ori.b 0xb6, d3
+       ││   0x00071fc2      0004c516       ori.b 0x16, d4
+       ││   0x00071fc6      0003a642       ori.b 0x42, d3
+       ││   0x00071fca      0003c18c       ori.b 0x8c, d3
+       ││   0x00071fce      0003ce3c       ori.b 0x3c, d3
+       ││   0x00071fd2      0003a374       ori.b 0x74, d3
+       ││   0x00071fd6      0003cec4       ori.b 0xc4, d3
+       ││   0x00071fda      0003c4c0       ori.b 0xc0, d3
+       ││   0x00071fde      0003c4a2       ori.b 0xa2, d3
+       ││   0x00071fe2      000271c0       ori.b 0xc0, d2
+       ││   0x00071fe6      0002d7a6       ori.b 0xa6, d2
+       ││   0x00071fea      0002d32a       ori.b 0x2a, d2
+       ││   0x00071fee      0002dd64       ori.b 0x64, d2
+       ││   0x00071ff2      0002e952       ori.b 0x52, d2
+       ││   0x00071ff6      0002b9c8       ori.b 0xc8, d2
+       ││   0x00071ffa      0002ba16       ori.b 0x16, d2
+       ││   0x00071ffe      0002eebc       ori.b 0xbc, d2
             0x00072002      0002d5c4       ori.b 0xc4, d2
             0x00072006      0002eeee       ori.b 0xee, d2
             0x0007200a      0002dd3c       ori.b 0x3c, d2
@@ -158817,7 +158435,7 @@
             0x00072b27      4c203132       
             0x00072b28      20313233       move.l 0x33(a1, d3.w), d0
             0x00072b2c  ~   322c2745       move.w 0x2745(a4), d1
-            ; CALL XREF from fcn.0006f3ed @ +0x36c8
+       ││   ; CALL XREF from fcn.00071d12 @ +0xda3
 ┌ fcn.00072b2d();
 └           0x00072b2d      2c27           move.l -(a7), d6
             0x00072b2f      45524153       
@@ -158842,7 +158460,7 @@
             0x00072b52      3b454e44       move.w d5, 0x4e44(a5)
             0x00072b56      49463b20       
             0x00072b57      463b2000       
-            ; CALL XREF from fcn.0006f3ed @ +0x36f7
+       ││   ; CALL XREF from fcn.00071d12 @ +0xdd2
 ┌ fcn.00072b58();
 │           0x00072b58      3b20           move.w -(a0), -(a5)
 │           0x00072b5a      00000000       ori.b 0x0, d0
@@ -167610,6 +167228,8 @@
             0x000779e1      5345           subq.w 0x1, d5
             0x000779e3      2057           movea.l (a7), a0
             0x000779e5      41524e3b       
+       ││   ; CALL XREF from fcn.0006f3ed @ +0x23e1
+┌ fcn.000779e6();
             0x000779e6      524e           addq.w 0x1, a6
             0x000779e8      3b454e44       move.w d5, 0x4e44(a5)
             0x000779ec      49463b45       
@@ -168913,7 +168533,7 @@
   ││││  │   0x000786b0      32345d293b4d   move.w ([0x3b4d, a4, d5.l * 4]), d1
   │││       0x000786b6      4e303b45       
   │││       0x000786b7      303b454e       move.w ([0x786b9pc]), d0
-  │││       ; CALL XREF from fcn.000750e1 @ +0x3564
+  │││       ; CALL XREF from fcn.000779e6 @ +0xc5f
   │││       0x000786bb      4449463b       
   │││       0x000786bc      49463b47       
   │││       0x000786bd      463b4745       
@@ -172269,7 +171889,7 @@
        ││   0x0007a469      46284d53       not.b 0x4d53(a0)
        ││   0x0007a46d      4929           invalid
        ││   0x0007a46f      3b4b4c27       move.w a3, 0x4c27(a5)
-       ││   ; CALL XREF from fcn.000750e1 @ +0x5320
+       ││   ; CALL XREF from fcn.000779e6 @ +0x2a1b
        ││   0x0007a473      44495350       
        ││   0x0007a474      4953504c       
        ││   0x0007a475      5350           subq.w 0x1, (a0)
@@ -172389,17 +172009,17 @@
    ││││ │   0x0007a55f      4e544552       link.w a4, 0x4552
    ││││ └─> 0x0007a563      4e41           trap  0x1
    ││││     0x0007a565      4c0f7c43       
-   ││││     ; CALL XREF from fcn.000750e1 @ +0x5417
+   ││││     ; CALL XREF from fcn.000779e6 @ +0x2b12
    ││││     0x0007a566      0f7c4341       
    ││││     0x0007a567      7c43           moveq 0x43, d6
    ││││     0x0007a569      41524427       
    ││││     0x0007a56a      5244           addq.w 0x1, d4
-   ││││     ; CALL XREF from fcn.000750e1 @ +0x5415
+   ││││     ; CALL XREF from fcn.000779e6 @ +0x2b10
 ┌ fcn.0007a56c();
 └  ││││     0x0007a56c      273b454e       move.l ([0x7a56e]), -(a3)
    ││││     0x0007a570      4449463b       
    ││││     0x0007a571      49463b45       
-   ││││     ; CALL XREF from fcn.000750e1 @ +0x541d
+   ││││     ; CALL XREF from fcn.000779e6 @ +0x2b18
    ││││     0x0007a572      463b454c       
    ││││     0x0007a573      3b454c53       move.w d5, 0x4c53(a5)
    ││││     0x0007a577      4520           invalid
