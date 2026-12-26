@@ -194,8 +194,10 @@ write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/loc
 |---|---|---|---|
 | `0x73C` | `SystemIDWord73C` | `0x0018` → board_id 3 → **IDNUM 0x2191 (8593)** | MODELED (IDNUM only) |
 | `0x73E` | `SystemIDWord73E` | `0x0000` | MODELED |
-| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 9 (GATE) and 10 (NBW) still read as fitted | PARTIAL |
-| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 gates the ADC calibration path (ROM `0x5ECA2`), reads as fitted | STUB |
+| `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 7 (TG), 9 (GATE) and 10 (NBW) read as fitted and are modelled, see §6.7 | MODELED |
+| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 = fast converter on the CPU board (tested at ROM `0x5ECA2`), reads as fitted | MODELED |
+
+`HP8593AMMIO.SystemID` holds the four words; change it before reset to fit or remove an option.
 
 **GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
 `0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
@@ -287,7 +289,9 @@ Full Set-2 table (`atSet2`) + `ATKey` enum (A-Z, 0-9, punctuation, F1-F12, arrow
 See memory `keyboard-dual-path`.
 
 ### 6.5 SweepEngine — video-ADC sweep model (`sweepengine.go`, `NewSweepEngine()`)
-Feeds `0xFFF200` (when `SweepActive`). Faithful semi-physical analog via `pkg/emu/analog`
+Feeds `0xFFF200` (when `SweepActive`). Readings are 12-bit. Writes to `0xFFF200` select the converter input: bit 8 = ground,
+bit 0 = +2 V reference, bits 8 and 9 = halfway, none = video. The firmware measures these at boot to
+scale the trace, so they must be right for levels to read correctly. Faithful semi-physical analog via `pkg/emu/analog`
 (`SpectrumModel` = thermal noise + 300 MHz CAL + injected tones; `Detector` = dBm→count).
 Defaults: span **0..2.9 GHz**, **401 points**, ref **0 dBm**, **1 MHz RBW**, CAL on, full-scale
 `videoADCFull = 0x1FF`.
@@ -309,6 +313,31 @@ docs/TRACE_DISPLAY_PATH.md "TWO-IRQ SWEEP MODEL" + memory `sweep-trace-path`.
 Four `uint16` constants read at `0x73C/73E/77C/77E` (§5.6). MODELED for IDNUM=8593. The I/O-board
 descriptor at `0x110`/`0x11E` (HP-IB/RS-232 option) is now modeled via `MMIO.InstallHPIB()` (§5.3,
 default OFF). Other option bits not separately wired.
+
+### 6.7 Option cards
+
+The firmware sees all of these as fitted (§5.6). Each is a field of `HP8593AMMIO`, and by
+default none of them changes the trace. "Select" registers marked *low* pick a register by the
+one bit that is 0. Register meanings come from the ROM drivers and from recording what the
+firmware writes for each command; the hardware itself has not been measured.
+
+| Card (option) | Select / data | Field, source | What it does |
+|---|---|---|---|
+| Memory card (003) | `0x75A` / `0x758` | `Card`, `memcard.go` | 2 = address low, 3 = address high, 4 = read, 5 = write (both advance the address), 8 = status in the high byte (bit 0 ready, 1 write-protected, 2 present). Insert one with `Card.Insert(NewMemoryCard(size))`. |
+| Tracking generator (010) | `0x766` / `0x764` | `TG`, `trackinggen.go` | 0 = level (bits 12–14: 8 dB attenuator steps, bits 0–11: DAC, 267.6 counts/dB), 5 = control (bit 7 output on), 6 = status (non-zero shows `TG UNLVL`). Set `TG.Through` to connect it to the input. |
+| Fast ADC (101) | `0x750` / `0x752` | `FastADC`, `fastadc.go` | 8-bit, 16K sample ring. Sample period = (256 − code) × 50 ns. |
+| TV trigger (102) | `0x756` *low* / `0x754` | `TV`, `tvtrigger.go` | Bit 0 = control (standard, field, sync polarity), bit 2 = line and arming; `0xA000` turns it off. Give it a signal with `TV.Signal`; without one an armed sweep never starts. |
+| Quasi-peak (103) | `0x762` *low* / `0x760` | `QP`, `quasipeak.go` | Bit 0 = control (`0x0D` in the low byte puts it in circuit), bit 2 = CISPR band and ×10 gain. |
+| Time gate (105) | `0x76E` *low* / `0x76C` | `Gate`, `gatecard.go` | Bit 0 = control (bypass, level/edge, polarity), bit 1 = delay in µs, bit 2 = length in µs. Set the trigger input with `Gate.Input`. |
+| Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. |
+
+Limits:
+
+- With the straps as they are, the firmware uses the fast converter on the CPU board (`0x75C`/`0x75E`)
+  and only initialises the fast ADC card. Set `MMIO.SystemID[3] = 0x2000` before reset to use the card.
+- The FM demodulator and audio registers of the TV and quasi-peak cards are latched only.
+- The firmware's default tracking generator calibration limits the DAC, so levels in the upper part
+  of each attenuator step come out up to about 4 dB low, and 0 dBm gives −6.7 dBm.
 
 ---
 

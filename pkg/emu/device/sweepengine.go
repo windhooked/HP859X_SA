@@ -57,6 +57,21 @@ type SweepEngine struct {
 	TuneActive bool
 	SpanHz     float64
 
+	// SweepTime returns the time for one sweep, in seconds.
+	SweepTime func() float64
+
+	// Option cards in the signal path; see video.
+	gate *GateCard
+	qp   *QuasiPeakCard
+	nbw  *NarrowBandCard
+	tg   *TrackingGenerator
+
+	adcInput uint16 // last word written to 0xFFF200
+
+	// Quasi-peak output for the last point, which may be read more than once.
+	qpPoint int
+	qpLevel float64
+
 	pos int        // current sweep position (advances per DetectADC)
 	rng *rand.Rand // per-point noise generator (seeded → reproducible)
 }
@@ -82,6 +97,7 @@ func NewSweepEngine() *SweepEngine {
 		NoiseFloorDBm: -72,
 		NoiseAmpDB:    6,
 		rng:           rand.New(rand.NewSource(0x8593)),
+		qpPoint:       -1,
 	}
 }
 
@@ -155,16 +171,24 @@ func (s *SweepEngine) bucketPeakDBm(p int) float64 {
 	pts := s.Points
 	start, stop := s.window()
 	if pts <= 1 {
-		return s.Spectrum.LevelDBm(start)
+		return s.inputDBm(start)
 	}
 	bw := (stop - start) / float64(pts-1) // bucket width
 	center := s.freqAt(p)
-	best := s.Spectrum.LevelDBm(center)
+	best := s.inputDBm(center)
+	peak := func(f float64) {
+		if l := s.inputDBm(f); l > best {
+			best = l
+		}
+	}
 	const sub = 32
 	for i := 0; i <= sub; i++ {
-		f := center - bw/2 + bw*float64(i)/sub
-		if l := s.Spectrum.LevelDBm(f); l > best {
-			best = l
+		peak(center - bw/2 + bw*float64(i)/sub)
+	}
+	// A narrow filter can miss a tone between those steps.
+	for _, f := range s.Spectrum.Tones() {
+		if math.Abs(f-center) <= bw/2 {
+			peak(f)
 		}
 	}
 	return best
@@ -220,9 +244,9 @@ func (s *SweepEngine) DetectADC() uint16 {
 	// with the spectrum so a real tone rises cleanly above the noise.
 	if s.rng != nil && s.NoiseAmpDB != 0 {
 		grass := s.NoiseFloorDBm + s.rng.Float64()*s.NoiseAmpDB
-		return s.levelToADC(powerSumDBm(sig, grass))
+		return s.levelToADC(s.video(p, sig, grass))
 	}
-	return s.levelToADC(sig)
+	return s.levelToADC(s.video(p, sig, noSignalDBm))
 }
 
 // powerSumDBm returns 10·log10(10^(a/10) + 10^(b/10)) — the dBm level of two
@@ -258,16 +282,135 @@ func (s *SweepEngine) ADCAt(p int) uint16 {
 	p = p % pts
 	sig := s.bucketPeakDBm(p)
 	if s.NoiseAmpDB != 0 {
-		// xorshift-style hash of the point index → [0,1) — stable across sweeps.
-		h := uint32(p)*2654435761 + 0x8593
-		h ^= h >> 13
-		h *= 0x5bd1e995
-		h ^= h >> 15
-		frac := float64(h&0xFFFF) / 65536
-		grass := s.NoiseFloorDBm + frac*s.NoiseAmpDB
-		return s.levelToADC(powerSumDBm(sig, grass))
+		grass := s.NoiseFloorDBm + pointNoise(p)*s.NoiseAmpDB
+		return s.levelToADC(s.video(p, sig, grass))
 	}
-	return s.levelToADC(sig)
+	return s.levelToADC(s.video(p, sig, noSignalDBm))
+}
+
+// pointNoise hashes a point index to [0,1), the same on every sweep.
+func pointNoise(p int) float64 {
+	h := uint32(p)*2654435761 + 0x8593
+	h ^= h >> 13
+	h *= 0x5bd1e995
+	h ^= h >> 15
+	return float64(h&0xFFFF) / 65536
+}
+
+// center returns the frequency the analyzer is tuned to.
+func (s *SweepEngine) center() float64 {
+	if s.TuneActive && s.Tune != (analog.FrequencyModel{}) {
+		return s.Tune.TunedHz()
+	}
+	return (s.StartHz + s.StopHz) / 2
+}
+
+// noSignalDBm stands for no power at all.
+const noSignalDBm = -300
+
+// video returns the detected level at sweep point p from the input spectrum
+// level and the displayed noise, after the option cards in the signal path.
+func (s *SweepEngine) video(p int, sig, grass float64) float64 {
+	if s.nbw != nil {
+		if rbw, ok := s.nbw.RBW(); ok {
+			grass += 10 * math.Log10(rbw/s.Spectrum.RBWHz)
+		}
+	}
+	level := powerSumDBm(sig, grass)
+	dwell := s.dwell()
+	if s.gate != nil && !s.gate.OpenDuring(float64(p)*dwell, float64(p+1)*dwell) {
+		level = noSignalDBm
+	}
+	if s.qp == nil || !s.qp.On() {
+		return level
+	}
+	if p != s.qpPoint {
+		if p < s.qpPoint {
+			s.qp.reset()
+		}
+		s.qpPoint = p
+		s.qpLevel = s.qp.Detect(level, dwell)
+	}
+	return s.qpLevel
+}
+
+// dwell returns the time spent on each sweep point, in seconds.
+func (s *SweepEngine) dwell() float64 {
+	if s.SweepTime == nil || s.Points <= 0 {
+		return 0
+	}
+	return s.SweepTime() / float64(s.Points)
+}
+
+// Converter input select, from writes to 0xFFF200. With none of these set the
+// input is the video signal. The firmware measures ground and the +2 V reference
+// to scale the trace: ground is the bottom of the screen and +2 V the top.
+const (
+	adcInputRef    = 0x001 // +2 V reference
+	adcInputGround = 0x100
+	adcInputMid    = 0x300 // halfway between them
+)
+
+// Main converter readings. The firmware reports a fault unless ground reads
+// 0x005-0x08C and the reference 0xBA4-0xFDF.
+const (
+	adcGround = 0x010
+	adcRef    = 0xFC0
+)
+
+// MeasuringReference reports whether the converter input is a reference voltage
+// instead of the video signal.
+func (s *SweepEngine) MeasuringReference() bool {
+	return s.adcInput&(adcInputMid|adcInputRef) != 0
+}
+
+// ConvertADC returns the main converter's 12-bit reading.
+func (s *SweepEngine) ConvertADC() uint16 {
+	switch {
+	case s.adcInput&adcInputMid == adcInputMid:
+		return (adcGround + adcRef) / 2
+	case s.adcInput&adcInputGround != 0:
+		return adcGround
+	case s.adcInput&adcInputRef != 0:
+		return adcRef
+	}
+	return uint16(adcGround + int(s.DetectADC())*(adcRef-adcGround)/videoADCFull)
+}
+
+const fastVideoFull = 0x3FF
+
+// FastVideo returns what a fast time-domain converter sees, 0 to 0x3FF, t
+// seconds into a zero-span sweep. n numbers the sample.
+func (s *SweepEngine) FastVideo(t float64, n int) uint16 {
+	switch {
+	case s.adcInput&adcInputGround != 0:
+		return 0
+	case s.adcInput&adcInputRef != 0:
+		return fastVideoFull
+	}
+	level := s.inputDBm(s.center())
+	if s.NoiseAmpDB != 0 {
+		level = powerSumDBm(level, s.NoiseFloorDBm+pointNoise(n)*s.NoiseAmpDB)
+	}
+	if s.gate != nil && !s.gate.OpenDuring(t, t) {
+		level = noSignalDBm
+	}
+	return s.levelToADC(level) * 2
+}
+
+// inputDBm returns the level at the detector when tuned to f.
+func (s *SweepEngine) inputDBm(f float64) float64 {
+	spectrum := s.Spectrum
+	if s.nbw != nil {
+		if rbw, ok := s.nbw.RBW(); ok {
+			spectrum.RBWHz = rbw
+		}
+	}
+	level := spectrum.LevelDBm(f)
+	if s.tg != nil && s.tg.Through && s.tg.On() {
+		level = powerSumDBm(level, s.tg.LevelDBm())
+	}
+	return level
 }
 
 // LevelAt returns the modelled input level (dBm) at sweep point p — for tests

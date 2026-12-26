@@ -235,6 +235,11 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// buffer receives the same spectrum the IRQ6 path produces. The counter
 	// also tells driveSweepCycle the polled path owns the sweep (see
 	// polledReads/lastPolledReads) so the IRQ path doesn't double-write.
+	fastVideo := func(t float64, n int) uint16 {
+		m.syncSweepTune()
+		return mmio.Sweep.FastVideo(t, n)
+	}
+	mmio.FastADC.Video = fastVideo
 	mmio.SetVideoSample(func() (uint16, bool) {
 		if !mmio.SweepActive {
 			return 0, false
@@ -249,6 +254,12 @@ func New8593A(romImage []byte) (*Machine, error) {
 		pts := mmio.Sweep.Points
 		if pts <= 0 {
 			pts = 401
+		}
+		if m.fastSweep() {
+			if ptr := c.Reg(cpu.A3); ptr >= traceBufStart {
+				n := int(ptr-traceBufStart) / 2
+				return fastVideo(float64(n)*mmio.Sweep.SweepTime()/float64(pts), n) / 2, true
+			}
 		}
 		// Prefer the firmware's own store pointer (A5 walks the trace buffer
 		// in the polled loop too) — the drift-free anchor; fall back to the
@@ -269,8 +280,30 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// slides horizontally. See SweepEngine.PosFunc.
 	mmio.Sweep.PosFunc = func() (int, bool) { return m.traceBufIndex() }
 
+	mmio.Sweep.SweepTime = func() float64 { return float64(b.Read(0xFFB0A2, bus.Long)) * 1e-6 }
+
 	return m, nil
 }
+
+// traceBufStart is where the capture handlers store the first trace point.
+const traceBufStart = 0x2FD508
+
+// maxConversionsPerPoint covers the longest sweep time, 100 s.
+const maxConversionsPerPoint = 4096
+
+// tvTriggered reports whether the firmware is set to trigger on TV video. The
+// trigger mode is in bits 11-13 of its settings word.
+func (m *Machine) tvTriggered() bool {
+	const tvMode = 5
+	return m.Bus.Read(0xFFB072, bus.Word)>>11&7 == tvMode
+}
+
+// fastSweep reports whether the firmware is digitizing a zero-span sweep with a
+// fast converter instead of stepping through it.
+func (m *Machine) fastSweep() bool { return m.Bus.Read(0xFFA9A0, bus.Word)&0x8000 == 0 }
+
+// cpuClockHz is the 68000's clock.
+const cpuClockHz = 16e6
 
 // traceBufIndex derives the current sweep-point index from the capture pointer
 // A5 when it points inside the trace buffer (0x2FD508 .. bf30], else ok=false.
@@ -480,6 +513,13 @@ func (m *Machine) driveSweepCycle() {
 		m.lastPolledReads = m.polledReads
 		return
 	}
+	// A triggered sweep starts only when the firmware has armed the trigger.
+	m.MMIO.TV.Advance(float64(bootChunkCycles) / cpuClockHz)
+	if m.CPU.Reg(cpu.A5) > traceBufStart {
+		m.MMIO.SweepStarted = false
+	} else if m.tvTriggered() && (!m.MMIO.SweepStarted || m.MMIO.TV.Waiting()) {
+		return
+	}
 	m.syncSweepTune()
 	// Pace to real sweep time: accumulate elapsed boot-chunk cycles and emit one
 	// sweep point (IRQ1 step + IRQ6 capture) per sweepCyclesPerPoint, so a
@@ -490,6 +530,12 @@ func (m *Machine) driveSweepCycle() {
 	if pace <= 0 {
 		pace = sweepCyclesPerPoint
 	}
+	// The firmware waits only the nominal sweep time when it measures the ADC
+	// references, so a slower sweep would leave old points in the average.
+	if m.MMIO.Sweep.MeasuringReference() {
+		pace = int(m.MMIO.Sweep.SweepTime() * cpuClockHz / float64(m.MMIO.Sweep.Points))
+		pace = min(max(pace, sweepStepCost+sweepCaptureCost), sweepCyclesPerPoint)
+	}
 	// IRQ1:IRQ6 ratio — the firmware's capture handler (0x410A) max-peak-detects
 	// BF3C conversions per buffer slot, and its ramp/live-paint x advances per
 	// IRQ1. One ramp step must therefore deliver BF3C conversions (IRQ6s), or
@@ -499,7 +545,7 @@ func (m *Machine) driveSweepCycle() {
 	// (the right-half pile-up; masked pre-2bpp because 26 erase columns then
 	// happened to span the whole 1bpp-mapped graph).
 	spb := int(m.Bus.Read(0xFFBF3C, bus.Word))
-	if spb <= 0 || spb > 16 {
+	if spb <= 0 || spb > maxConversionsPerPoint {
 		spb = 1
 	}
 	for m.sweepAccum >= pace && m.CPU.Reg(cpu.A5) < bf30 {
