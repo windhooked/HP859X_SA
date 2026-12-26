@@ -203,6 +203,11 @@ type HP8593AMMIO struct {
 	// the IRQ4 handler when HP-IB activity occurs. See tms9914a.go.
 	HPIB *TMS9914A
 
+	// HPIBChip is the TMS9914A HP-IB controller at 0xFFF120-0xFFF12E with a bus
+	// controller attached. It answers when the option descriptor selects the
+	// plain HP-IB board (0xFFF11E < 3, the default). See hpib9914.go.
+	HPIBChip *HPIB9914
+
 	// GPIB is the Option 041 "GPIB + Parallel" I/O-board model (the smart
 	// option-board microcontroller at 0xFFF100–0xFFF160). It owns the HP-IB
 	// receive/transmit/addressing register contract; installed by InstallHPIB.
@@ -386,6 +391,11 @@ func (m *HP8593AMMIO) InstallHPIB() {
 	m.GPIB.Installed = true
 }
 
+// hpibChipSelected reports whether an access belongs to the HP-IB chip.
+func (m *HP8593AMMIO) hpibChipSelected(addr uint32, sz bus.Size) bool {
+	return sz == bus.Byte && addr >= 0x120 && addr <= 0x12F && m.HPIBChip != nil && m.b[0x11E] < 3
+}
+
 // ResetSweep rewinds the detector position to the start of the sweep (sweep
 // retrace). The sweep clock calls this when the firmware re-arms a new sweep.
 func (m *HP8593AMMIO) ResetSweep() {
@@ -397,7 +407,7 @@ func (m *HP8593AMMIO) ResetSweep() {
 
 // NewHP8593AMMIO returns an initialised MMIO stub with an attached SCIDisplay.
 func NewHP8593AMMIO() *HP8593AMMIO {
-	m := &HP8593AMMIO{Display: NewSCIDisplay(), HPIB: NewTMS9914A(), GPIB: NewGPIBController(), Sweep: NewSweepEngine()}
+	m := &HP8593AMMIO{Display: NewSCIDisplay(), HPIB: NewTMS9914A(), HPIBChip: NewHPIB9914(), GPIB: NewGPIBController(), Sweep: NewSweepEngine()}
 
 	// SCI/display controller: pre-assert all ready bits so every firmware
 	// polling pattern (bits 0, 1, and 2) returns immediately.
@@ -457,6 +467,10 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 	// window fall through to the backing-store value.
 	if addr >= 0x600 && addr <= 0x60F && sz == bus.Byte {
 		return uint32(m.HPIB.ReadByte(addr - 0x600))
+	}
+
+	if m.hpibChipSelected(addr, sz) {
+		return uint32(m.HPIBChip.ReadReg(addr - 0x120))
 	}
 
 	// HP-IB parallel interface status register at 0x120. The firmware writes
@@ -633,6 +647,10 @@ func (m *HP8593AMMIO) Write(addr uint32, sz bus.Size, val uint32) {
 	// TMS9914A HP-IB controller writes (byte-only).
 	if addr >= 0x600 && addr <= 0x60F && sz == bus.Byte {
 		m.HPIB.WriteByte(addr-0x600, byte(val))
+	}
+
+	if m.hpibChipSelected(addr, sz) {
+		m.HPIBChip.WriteReg(addr-0x120, byte(val))
 	}
 
 	// Option-board register writes (0x120–0x160): the firmware writes outgoing

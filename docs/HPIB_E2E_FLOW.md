@@ -1,5 +1,10 @@
 # HP-IB (Option 041) end-to-end command/query flow
 
+> **SUPERSEDED (2026-12-26) — see [HPIB_9914.md](HPIB_9914.md).** Queries now
+> return replies. The "option-board microcontroller", "talk command 0x13" and
+> "talker gate" analysis below is wrong: it fed HP-IB bytes into the keyboard
+> queue. Kept as history.
+
 Dynamic-debugger trace, 2026-06-01 (`cmd/caldump`). Goal: understand why HP-IB
 queries (`ID?`, `CF?`, `CAL DUMP`) parse but emit no response, so the real
 `CAL DUMP` cal data can be captured.
