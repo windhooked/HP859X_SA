@@ -1,5 +1,8 @@
 # A16 Analog-Bus (ADC / mux / DAC) — research & model design
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 **Status:** design proposal for review. No code changed yet. Implements the
 "faithful conversion model" decision for the `fcn.5E63C`/`fcn.5E6E8` boot
 stall identified in [DRIVETICK_BLOCKER.md](DRIVETICK_BLOCKER.md) (Path B).

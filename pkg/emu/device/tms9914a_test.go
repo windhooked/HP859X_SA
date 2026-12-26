@@ -10,11 +10,11 @@ func TestTMS9914A_ReadWriteRoundTripIsAsymmetric(t *testing.T) {
 	c := NewTMS9914A()
 
 	// Write 0xFF to AUXCR (offset 4, write side).
-	c.WriteByte(4, 0xFF)
+	c.WriteReg(4, 0xFF)
 
 	// Reading at offset 4 returns ADSR (read side) which is still 0
 	// — NOT the 0xFF we wrote.
-	if got := c.ReadByte(4); got != 0 {
+	if got := c.ReadReg(4); got != 0 {
 		t.Errorf("read after write at offset 4 = %#02X, want 0 (ADSR, not AUXCR)", got)
 	}
 
@@ -30,12 +30,12 @@ func TestTMS9914A_ReadWriteRoundTripIsAsymmetric(t *testing.T) {
 // upper byte lane is connected to the chip).
 func TestTMS9914A_IgnoresOddOffsets(t *testing.T) {
 	c := NewTMS9914A()
-	c.WriteByte(1, 0xAA) // odd offset
-	c.WriteByte(3, 0xBB) // odd offset
+	c.WriteReg(1, 0xAA) // odd offset
+	c.WriteReg(3, 0xBB) // odd offset
 	if c.wregs[0] != 0 || c.wregs[1] != 0 {
 		t.Errorf("odd-offset writes leaked into wregs: %02X %02X", c.wregs[0], c.wregs[1])
 	}
-	if got := c.ReadByte(1); got != 0 {
+	if got := c.ReadReg(1); got != 0 {
 		t.Errorf("odd-offset read = %#02X, want 0", got)
 	}
 }
@@ -54,7 +54,7 @@ func TestTMS9914A_AuxCmdSoftwareReset(t *testing.T) {
 	}
 
 	// Write AUXCR = 0x80 → swrst command, SET flag.
-	c.WriteByte(4, 0x80)
+	c.WriteReg(4, 0x80)
 
 	if c.IS0() != 0 {
 		t.Errorf("IS0 after swrst = %#02X, want 0", c.IS0())
@@ -76,7 +76,7 @@ func TestTMS9914A_IRQAssertedWhenMaskedBitSet(t *testing.T) {
 	}
 
 	// Program IMR0 to unmask BO.
-	c.WriteByte(0, tms9914IS0_BO)
+	c.WriteReg(0, tms9914IS0_BO)
 	if !c.IRQAsserted() {
 		t.Error("IRQ not asserted after unmasking the set bit")
 	}
@@ -93,7 +93,7 @@ func TestTMS9914A_IRQAssertedWhenMaskedBitSet(t *testing.T) {
 func TestTMS9914A_IRQViaIS1(t *testing.T) {
 	c := NewTMS9914A()
 	c.SetIS1(tms9914IS1_ERR)
-	c.WriteByte(2, tms9914IS1_ERR) // IMR1 unmask ERR
+	c.WriteReg(2, tms9914IS1_ERR) // IMR1 unmask ERR
 	if !c.IRQAsserted() {
 		t.Error("IRQ via IS1 not asserted")
 	}

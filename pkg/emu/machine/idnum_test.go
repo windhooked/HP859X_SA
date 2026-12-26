@@ -15,8 +15,7 @@ import (
 //	  → IDNUM dispatch sets 0xFFBFEE = 0x2191 (= 8593)
 //
 // If this test fails, the SystemID strap values (device/systemid.go) or
-// the board-detect chain have changed. See cmd/probeoptions for the
-// full diagnostic.
+// the board-detect chain have changed.
 //
 // NEEDS FURTHER INVESTIGATION: see systemid.go — only the BASE MODEL is
 // pinned here; specific option flags (BANDS / CNT / GATE / Opt-026/027

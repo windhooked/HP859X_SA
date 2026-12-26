@@ -5,9 +5,10 @@
 //
 // The handler-byte encoding for parser-table entries (e.g. for IDNUM:
 // `00 96 01 B6`) decomposes as:
-//   byte 0      — arg/type high byte (often 0)
-//   byte 1      — arg low byte (passed to the slot's helper as d0)
-//   bytes 2..3  — slot offset from table base 0xC4 (must be 6-aligned)
+//
+//	byte 0      — arg/type high byte (often 0)
+//	byte 1      — arg low byte (passed to the slot's helper as d0)
+//	bytes 2..3  — slot offset from table base 0xC4 (must be 6-aligned)
 //
 // Validates by checking that the computed slot PC contains 4EF9 (JMP)
 // and prints the JMP target.
@@ -57,12 +58,12 @@ func main() {
 	//   <tag-byte> <subtype> <NUL-terminated name> <handler bytes>
 	// We focus on long mnemonics (3+ chars) that fit this pattern.
 	type entry struct {
-		off       uint32
-		name      string
-		handler   []byte
-		slotPC    uint32
+		off        uint32
+		name       string
+		handler    []byte
+		slotPC     uint32
 		jumpTarget uint32
-		valid     bool
+		valid      bool
 	}
 	var entries []entry
 

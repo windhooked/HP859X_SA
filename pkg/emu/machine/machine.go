@@ -563,7 +563,7 @@ func (m *Machine) driveSweepCycle() {
 // (BootToOperatingWithSweep) already draws a real, amplitude-correct spectrum
 // (fcn.80a0 computes the scale during boot; TestNaturalTracePaints). This
 // function remains only as a demonstration of the CONTS class-0x27 dispatch
-// (see TestCONTSDispatchDiag); the "Gate-1 unlock" framing below described a
+// (TestCONTSDispatchDiag); the "Gate-1 unlock" framing below described a
 // forced-state artifact, not the correct path. See docs/MEASURE_MODE_HANDOFF.md.
 //
 // Mechanics (valid RE):
@@ -790,8 +790,8 @@ func (m *Machine) GPIBQuery(query string, maxCycles int) []byte {
 //	(gated on 9afb bit 2 set) → 0x18E76 → bra 0x18F42 → bclr fires
 //
 // and also reaches the sweep-done processor at fcn.17346 via slot
-// dispatches from inside the deep block. Empirically (cmd/tickflags
-// force-experiment, commit d40b9d8) with the pre-arms below the bclr
+// dispatches from inside the deep block. Empirically (commit
+// d40b9d8) with the pre-arms below the bclr
 // at PC 0x18F42 fires 2× and the bclr at PC 0x17346 fires 6× within
 // 20M cycles, clearing both the key flag (bc67 bit 0) and the
 // sweep-done flag (befa bit 13).
@@ -844,11 +844,10 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 	m.Bus.Write(0xFF9AFB, bus.Byte, b9afb)
 
 	// Tried clearing the coroutine frame at 0xFFB218 to bypass the
-	// jmp (a0) at PC 0x18BD0 — empirically (cmd/tickprobe, Rev L) it
+	// jmp (a0) at PC 0x18BD0 — empirically (Rev L) it
 	// reads as 0 after boot anyway, and the firmware still exits via
 	// other branches before reaching the bclr at 0x18F42. Left out
-	// because it does nothing. See the test skip comments for the
-	// full picture.
+	// because it does nothing. See docs/DRIVETICK_BLOCKER.md.
 
 	m.CPU.SetReg(cpu.PC, OperatingTickDeepBlock)
 	for done := 0; done < maxCycles; done += bootChunkCycles {
@@ -883,7 +882,7 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 // branches to 0x3AD0 (which itself never returns). The tick is therefore
 // unreachable via interrupts alone.
 //
-// Empirically (commit 160cd38, cmd/keystate force-experiment) jumping
+// Empirically (commit 160cd38) jumping
 // the CPU to fcn.18568 directly causes the function to execute end-to-
 // end: each iteration clears the key flag at PC 0x18F42
 // (`bclr #0, $bc67.w`), runs the dispatch helpers at slots 0x430 /
@@ -916,9 +915,9 @@ func (m *Machine) ForceOperatingTick(maxCycles int) uint32 {
 // KNOWN LIMITATION: IRQ3 delivery and the read protocol are verified, but in
 // the operating state the emulator currently reaches the firmware does not
 // consume the key (its key consumer at 0x01089A is never reached), so this
-// returns false. Locating the firmware's key-poll trigger is pending — see the
-// skipped TestFrontPanelKeyReadChain. For an end-to-end key-handling test
-// in the meantime, use ForceOperatingTick after PressKeyMatrix — the
+// returns false. Real front-panel keys arrive on the keyboard serial channel
+// instead (docs/KEYBOARD_MAP.md, TestFrontPanelMenuKeys). To exercise this
+// path anyway, use ForceOperatingTick after PressKeyMatrix — the
 // operating tick runs synchronously and consumes the key flag.
 func (m *Machine) PressKeyMatrix(matrix [6]byte, maxCycles int) bool {
 	m.FrontPanel.InjectMatrix(matrix)
@@ -953,7 +952,7 @@ func (m *Machine) PressKeyMatrix(matrix [6]byte, maxCycles int) bool {
 // a key — our μC model is a passive MMIO target, so we model the
 // effect here.
 //
-// Empirically (cmd/keymatrix3), with both gate bits forced + any
+// Empirically, with both gate bits forced + any
 // matrix bit + IRQ3, the operating tick enters the matrix-dispatch
 // path at 0x18F66 and touches 2 of the 15 fcn.520-clear cells
 // (0xFFB20E + 0xFFBF01). Per-key differentiation isn't yet observed —

@@ -1,5 +1,8 @@
 # Open Investigation — HP-IB Command Dispatch
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 This document captures the **end-to-end dispatch problem** the emulator
 has reached the limits of without solving, plus everything we've ruled
 out and the remaining hypotheses worth testing. The goal is that a

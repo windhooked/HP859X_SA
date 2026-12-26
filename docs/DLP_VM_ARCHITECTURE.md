@@ -1,5 +1,8 @@
 # DLP bytecode VM — architecture (Rev L), reverse-engineered
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 This is the structural model of the HP 8593A's **DLP interpreter** — the
 token-threaded bytecode VM that runs the factory power-up program and all
 `__`-prefixed internal routines. Derived by instruction-level tracing

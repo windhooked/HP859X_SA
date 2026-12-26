@@ -2,8 +2,8 @@ package device
 
 // FPKey is a named HP 8593A front-panel key. Each key corresponds to a specific
 // bit in the 6-byte key matrix the front-panel µC reports over the nibble
-// registers 0xEF4001–0xEF4017. The (Byte, Bit) positions are probed with
-// cmd/keymatrix; values of {255,255} are stubs yet to be measured.
+// registers 0xEF4001–0xEF4017. The (Byte, Bit) positions are
+// measured; values of {255,255} are stubs yet to be measured.
 //
 // Key groups follow the physical layout documented in the HP 8590 User's Guide
 // and visible in docs/8593E.bmp.
@@ -25,24 +25,25 @@ func (k FPKey) InjectMatrix(m *[6]byte) {
 
 // FrontPanelKeys is the complete ordered key map for the HP 8593A/8590-series
 // front panel. Byte/Bit positions are filled in incrementally as they are
-// measured using cmd/keymatrix; stubs use {255,255}.
+// measured; stubs use {255,255}.
 //
 // Physical layout (left→right, top→bottom):
-//   INSTRUMENT STATE:   PRESET, CONFIG, CAL, AUX CTRL, COPY
-//   Row 2:              MODE, (LOCAL=CONFIG alt), SAVE, RECALL, MEAS/USER, SGL SWP
-//   Left column:        FREQUENCY, SPAN, AMPLITUDE
-//   WINDOWS:            ON, NEXT, ZOOM
-//   MARKER:             MKR, MKR→, MKR FCTN, PEAK SEARCH
-//   CONTROL:            SWEEP, BW, TRIG, AUTO COUPLE, TRACE, DISPLAY
-//   DATA keypad:        7,8,9 / 4,5,6 / 1,2,3 / 0,.,BK SP + unit keys + ENTER
-//   STEP:               ↑, ↓
+//
+//	INSTRUMENT STATE:   PRESET, CONFIG, CAL, AUX CTRL, COPY
+//	Row 2:              MODE, (LOCAL=CONFIG alt), SAVE, RECALL, MEAS/USER, SGL SWP
+//	Left column:        FREQUENCY, SPAN, AMPLITUDE
+//	WINDOWS:            ON, NEXT, ZOOM
+//	MARKER:             MKR, MKR→, MKR FCTN, PEAK SEARCH
+//	CONTROL:            SWEEP, BW, TRIG, AUTO COUPLE, TRACE, DISPLAY
+//	DATA keypad:        7,8,9 / 4,5,6 / 1,2,3 / 0,.,BK SP + unit keys + ENTER
+//	STEP:               ↑, ↓
 var FrontPanelKeys = struct {
 	// INSTRUMENT STATE
-	Preset   FPKey
-	Config   FPKey
-	Cal      FPKey
-	AuxCtrl  FPKey
-	Copy     FPKey
+	Preset  FPKey
+	Config  FPKey
+	Cal     FPKey
+	AuxCtrl FPKey
+	Copy    FPKey
 	// Row 2
 	Mode     FPKey
 	Save     FPKey
@@ -85,10 +86,10 @@ var FrontPanelKeys = struct {
 	KeyBkSp    FPKey
 	KeyEnter   FPKey
 	// Unit keys (share DATA pad)
-	UnitGHzDBm  FPKey // GHz / +dBm / dB
-	UnitMHzDBm  FPKey // MHz / −dBm / sec
-	UnitKHzmV   FPKey // kHz / mV / ms
-	UnitHzuV    FPKey // Hz / µV / µs
+	UnitGHzDBm FPKey // GHz / +dBm / dB
+	UnitMHzDBm FPKey // MHz / −dBm / sec
+	UnitKHzmV  FPKey // kHz / mV / ms
+	UnitHzuV   FPKey // Hz / µV / µs
 	// STEP
 	StepUp   FPKey
 	StepDown FPKey
@@ -100,7 +101,7 @@ var FrontPanelKeys = struct {
 	SK5 FPKey
 	SK6 FPKey
 }{
-	// INSTRUMENT STATE — byte/bit positions measured with cmd/keymatrix
+	// INSTRUMENT STATE — byte/bit positions as measured
 	// (stubs {255,255} to be filled in; fill with measured values as found)
 	Preset:   FPKey{"PRESET", 255, 255},
 	Config:   FPKey{"CONFIG", 255, 255},
@@ -133,16 +134,16 @@ var FrontPanelKeys = struct {
 	Trace:      FPKey{"TRACE", 255, 255},
 	Display:    FPKey{"DISPLAY", 255, 255},
 	// DATA keypad digits
-	Key0: FPKey{"0", 255, 255},
-	Key1: FPKey{"1", 255, 255},
-	Key2: FPKey{"2", 255, 255},
-	Key3: FPKey{"3", 255, 255},
-	Key4: FPKey{"4", 255, 255},
-	Key5: FPKey{"5", 255, 255},
-	Key6: FPKey{"6", 255, 255},
-	Key7: FPKey{"7", 255, 255},
-	Key8: FPKey{"8", 255, 255},
-	Key9: FPKey{"9", 255, 255},
+	Key0:       FPKey{"0", 255, 255},
+	Key1:       FPKey{"1", 255, 255},
+	Key2:       FPKey{"2", 255, 255},
+	Key3:       FPKey{"3", 255, 255},
+	Key4:       FPKey{"4", 255, 255},
+	Key5:       FPKey{"5", 255, 255},
+	Key6:       FPKey{"6", 255, 255},
+	Key7:       FPKey{"7", 255, 255},
+	Key8:       FPKey{"8", 255, 255},
+	Key9:       FPKey{"9", 255, 255},
 	KeyDecimal: FPKey{".", 255, 255},
 	KeyBkSp:    FPKey{"BK SP", 255, 255},
 	KeyEnter:   FPKey{"ENTER", 255, 255},

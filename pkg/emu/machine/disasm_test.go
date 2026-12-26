@@ -56,8 +56,8 @@ func TestDisasmStallRegion(t *testing.T) {
 	}
 
 	// Also dump register state of a machine that ran until stall.
-	const chunkCycles  = 2000
-	const stallChunks  = 100
+	const chunkCycles = 2000
+	const stallChunks = 100
 	totalCycles := 2_000_000
 
 	pageCounts := make(map[uint32]*int)

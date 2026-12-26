@@ -1,5 +1,8 @@
 # DLP startup-execution derail — RESOLVED: corrupt Opt-027 firmware dump
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 > ## ✅ ROOT CAUSE (2026-05-30, final) — the Opt-027 EEPROM dump is incomplete
 >
 > After fully reverse-engineering the DLP VM (see

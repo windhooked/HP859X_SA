@@ -175,8 +175,8 @@ func main() {
 	const window = uint32(256)
 	// Score each window.
 	type wseg struct {
-		off  uint32
-		s    sig
+		off uint32
+		s   sig
 	}
 	var segs []wseg
 	for off := uint32(0); off < uint32(len(rom)); off += window {

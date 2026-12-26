@@ -48,8 +48,8 @@ import time
 # 859x memory map (24-bit bus). Verified 2026-07-25 against (a) the U114 PAL
 # LCAL decode → 0x200000, (b) the emulator memory map (machine.go /
 # calnvram.go), and (c) the firmware's OWN boot access: the cal-checksum sweep
-# touches cal-NVRAM 0x200000..0x20303F (~12 KB active cal data) — measured by
-# TestCalExtentDiag. The 0x200000 window is a BOARD-level decode (A16A1 memory
+# touches cal-NVRAM 0x200000..0x20303F (~12 KB active cal data) — measured
+# in the emulator. The 0x200000 window is a BOARD-level decode (A16A1 memory
 # board), shared across the A16 family incl. the 8593E. We dump the full 64 KB
 # window: if the physical SRAM is smaller it aliases within the window (captured
 # harmlessly; the repeat period reveals the true size). end is EXCLUSIVE.

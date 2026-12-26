@@ -1,5 +1,8 @@
 # Front-panel input — CORRECTED (2026-07-12): the "bus-master µC keystone" is REFUTED
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 > **★★★ CORRECTED 2026-07-12.** This document previously scoped a "front-panel µC
 > bus-master model" around the dispatch block at `0x18F42–0x18FA4` and its "gates"
 > `bc67.1` / `b072.14`. Three independent disassembly decodes (plus byte-level

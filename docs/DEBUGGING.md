@@ -53,5 +53,5 @@ tests before drawing ADC-* FAIL / REF UNLOCK / OVEN COLD. Approach:
 3. `continue`; at the hit, inspect the PC + backtrace + nearby memory to find the
    status decision — then model the analog status that flips it.
 
-Watchpoints replace the one-off Go trace probes (`cmd/annunctrace` etc.) with
+Watchpoints replace the one-off Go trace probes with
 proper interactive break-on-access.

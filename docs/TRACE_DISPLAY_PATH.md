@@ -1,5 +1,8 @@
 # Trace display path — why the trace never draws (Rev L, RE 2026-05-31)
 
+> **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
+> deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
+
 ## Question
 
 The HD63484 renders the graticule grid, the box, and the text/annunciators, but

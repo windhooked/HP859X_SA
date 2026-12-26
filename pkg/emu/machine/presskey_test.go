@@ -28,7 +28,7 @@ import (
 // This locks down the API contract. The earlier hope that holding
 // these bits would cause the operating tick's matrix-dispatch path at
 // PC 0x18F66 to fire fcn.520 (Initial Preset) turned out to be a
-// confound — cmd/keymatrix3's "2 witness cells differ" finding was
+// confound — the "2 witness cells differ" measurement was
 // caused by different cycle budgets between the baseline (60M) and
 // with-key (50M) runs, not by real dispatch. With matched cycle
 // budgets, the witness cells are identical in both runs.

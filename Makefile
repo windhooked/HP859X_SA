@@ -1,41 +1,111 @@
-# HP859X_SA — build / test convenience targets.
+# HP859X_SA: build, run and test targets. `make help` lists them.
 #
-# All compiled cmd/ tool binaries land in bin/ (git-ignored). Build them
-# with `make tools`, then run e.g. `./bin/naturalkey -trace 2000000`.
-# On macOS the Unicorn oracle needs DYLD_FALLBACK_LIBRARY_PATH; the test
-# targets set it for you.
+# Tool binaries go in bin/ (git-ignored). Never run `go build ./cmd/x` from the
+# repo root: that drops a stray binary there.
 
-BIN := bin
-DYLD := DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib
+BIN     := bin
+# macOS needs this to find the Unicorn library. Linux ignores it.
+DYLD    := DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib
+MACHINE := ./pkg/emu/machine
+GODIRS  := cmd internal pkg
+# The machine tests are left out here because scripts/test-machine.sh runs them.
+UNITS   := go list ./... | grep -v '/pkg/emu/machine$$'
 
-.PHONY: all tools build test test-fast clean
+# Override on the command line, e.g. `make render OUT=screens/now.png`.
+SHARDS  ?= 4
+CAL     ?=
+OUT     ?= screens/frame.png
+CYCLES  ?= 100000000
+ADDR    ?= :3333
+ROM     ?= $(BIN)/rom_gold.bin
+ROM_ASM ?= docs/rom.asm
 
-all: build tools
+.DEFAULT_GOAL := all
+.PHONY: all help build tools gui render gdb rom \
+        test test-units test-machine test-short test-fast test-one \
+        fmt vet check cmdref golden rom-asm clean
 
-# Build the whole module (libraries + cgo Musashi). Catches compile errors
-# without emitting the cmd/ binaries.
-build:
+all: build tools ## Build everything (the default)
+
+help: ## List the targets
+	@awk -F':.*## ' '/^## /{printf "\n%s\n", substr($$0,4)} \
+		/^[a-z-]+:.*## /{printf "  %-13s %s\n", $$1, $$2}' $(firstword $(MAKEFILE_LIST))
+
+## Build
+
+build: ## Compile all packages, keeping no binaries
 	go build ./...
 
-# Compile every cmd/<name> tool into bin/. This is the canonical way to
-# produce the diagnostic probes — never `go build ./cmd/x` from the root
-# (that drops a stray binary in the working dir).
-tools:
+tools: ## Compile every cmd/<name> into bin/
 	@mkdir -p $(BIN)
 	go build -o $(BIN)/ ./cmd/...
-	@echo "built $$(ls $(BIN) | wc -l | tr -d ' ') tools into $(BIN)/"
+	@echo "built $$(ls -d cmd/*/ | wc -l | tr -d ' ') tools into $(BIN)/"
 
-# Full test suite (Unicorn-linked tests need the DYLD path on macOS).
-test:
-	$(DYLD) go test ./...
+## Run
 
-# Pure-cgo tests that do not need the Unicorn dynamic library.
-test-fast:
-	go test ./pkg/emu/cpu/musashi/ ./pkg/emu/machine/ ./internal/emutest/
+gui: ## Open the live instrument (CAL=<CAL DUMP file> loads calibration data)
+	go run ./cmd/gui $(if $(CAL),-cal "$(CAL)")
 
+render: ## Boot and save the screen as a PNG (OUT=, CYCLES=)
+	go run ./cmd/renderframe $(CYCLES) "$(OUT)"
 
-gui:
-	DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib go run ./cmd/gui/
+gdb: ## Boot to the operating loop, then serve GDB (ADDR=:3333)
+	go run ./cmd/gdbserver -operating -addr "$(ADDR)"
 
-clean:
+rom: ## Write the 1 MB ROM image (ROM=bin/rom_gold.bin)
+	@mkdir -p "$(dir $(ROM))"
+	go run ./cmd/dumprom "$(ROM)"
+
+## Test
+
+test: test-units test-machine ## Run every test (SHARDS=4 processes for the machine)
+
+test-units: ## Run every package except the machine
+	$(DYLD) go test $$($(UNITS))
+
+test-machine: ## Run only the machine tests
+	scripts/test-machine.sh $(SHARDS)
+
+test-short: test-units ## Run every package, skipping the long boots
+	scripts/test-machine.sh $(SHARDS) -test.short
+
+test-fast: ## Like test-short, for a computer without the Unicorn library
+	go test $$($(UNITS) | grep -vE '/internal/emutest$$|/cpu/unicorn$$')
+	scripts/test-machine.sh $(SHARDS) -test.short
+
+test-one: ## Run one machine test with its log (TEST=TestNaturalTracePaints)
+	@test -n "$(TEST)" || { echo "usage: make test-one TEST=<name>"; exit 2; }
+	go test -count=1 -v -run '^$(TEST)$$' $(MACHINE)
+
+## Check
+
+fmt: ## Format the Go code
+	gofmt -w $(GODIRS)
+
+vet: ## Run go vet
+	go vet ./...
+
+check: ## Formatting, vet, build and short tests: run before a commit
+	@bad=$$(gofmt -l $(GODIRS)); test -z "$$bad" || { echo "not formatted, run 'make fmt':"; echo "$$bad"; exit 1; }
+	$(MAKE) vet build test-short
+
+## Regenerate committed files (look at the diff before you commit)
+
+cmdref: ## docs/COMMAND_REFERENCE.md and .json, from the ROM
+	go run ./cmd/cmdref
+
+golden: ## The boot screen reference picture
+	UPDATE_GOLDEN=1 go test -count=1 -run '^TestMachineBootScreen$$' $(MACHINE)
+
+# Known fault: rizin 0.8 drops the top byte of 32-bit immediates (0x2d40fffc is
+# printed as 0x40fffc). Compare the result with git before you keep it.
+rom-asm: rom ## The ROM disassembly, docs/rom.asm (needs rizin; ROM_ASM=)
+	@command -v rizin >/dev/null || { echo "rizin not found: brew install rizin"; exit 1; }
+	rizin -a m68k -b 32 -e cfg.bigendian=true -B 0 -i scripts/rom_analyze.rz -q \
+		-c 'e scr.color=0; e asm.bytes=true; pD 0x100000 @ 0' "$(ROM)" > "$(BIN)/rom.asm"
+	mv "$(BIN)/rom.asm" "$(ROM_ASM)"
+
+## Clean
+
+clean: ## Delete bin/
 	rm -rf $(BIN)

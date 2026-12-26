@@ -132,9 +132,6 @@ facts (agent-decoded, dynamically verified):
   correctly mapped — the system was alive all along; nothing showed because
   softkey-label visibility (`b070.0`) only turns on via a label-showing action.
 
-Probes kept: `TestKeyScanDiag` (FIFO raw-code scanner), `TestEmitBranchDiag`,
-`TestMenuCmdDiag` (`MENU n;` probe — Option-gated, inert here).
-
 > Historic note: the earlier belief that `fcn.56a6a → KEY/SPKEY string → parser`
 > IS the action path is CORRECTED above — the strings are built, parsed and
 > resolved, but the key ACTION travels the FIFO/number/record pipeline. The big
