@@ -90,7 +90,7 @@ loop drain.
 8. Calls `fcn.34690` for finalize/cleanup
 
 It is reached via `slot 0xD18 → 0x349B6`. The grep for `jsr
-fcn.00000d18` in `docs/rom.asm` returns **297 call sites — every single
+fcn.00000d18` in `docs/rom.asm` returns **310 call sites — every single
 one in the PC range `0x5FBEA..0x71676`**, i.e., entirely inside the
 DLP runtime/source region. No C code outside that region ever
 schedules a DLP procedure directly.
