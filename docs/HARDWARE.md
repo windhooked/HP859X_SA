@@ -398,6 +398,14 @@ IRQ1 (`0x2AB8`) also ends a running sweep. The model raises it once, at the end 
 for sweeps taken by a fast converter (`a9a0` >= 0): those fill the converter's own memory and get no
 IRQ6. That it marks the end of the ramp is inferred from the firmware.
 
+### 6.5a AUX IF OUTPUT — rear panel (`ifoutput.go`, `IFOutput()`)
+
+The input moved to 21.4 MHz and mirrored (both bands mix with the LO above the signal),
+after the resolution bandwidth filter; a signal at the reference level gives −10 dBm.
+`pkg/emu/radio` turns it into the samples of a simulated RTL-SDR, with the modulation of
+the demo signals. Between updates, every 10 ms, a sweeping LO is taken as standing still.
+Test: `TestIFOutput`.
+
 ### 6.6 SystemID — strap constants (`systemid.go`)
 Four `uint16` words read at `0x73C/73E/77C/77E` (§5.6): the model number (8593) and the fitted options.
 Change `MMIO.SystemID` before reset to fit or remove a card.

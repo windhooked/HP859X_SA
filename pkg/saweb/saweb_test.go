@@ -31,12 +31,14 @@ type site struct {
 }
 
 // newSite runs the server with a simulated analyzer.
-func newSite(t *testing.T) *site {
+func newSite(t *testing.T) *site { return newSiteWith(t, func(*Config) {}) }
+
+func newSiteWith(t *testing.T, adjust func(*Config)) *site {
 	t.Helper()
 	s := &site{t: t, fake: analyzertest.New(), dir: t.TempDir()}
-	s.engine = NewEngine(Config{
-		Dial: func() (gpib.Conn, error) { return s.fake, nil }, MinAttenDB: 10, DataDir: s.dir,
-	})
+	cfg := Config{Dial: func() (gpib.Conn, error) { return s.fake, nil }, MinAttenDB: 10, DataDir: s.dir}
+	adjust(&cfg)
+	s.engine = NewEngine(cfg)
 	s.Server = httptest.NewServer(Handler(s.engine, fstest.MapFS{"index.html": {Data: []byte("page")}}))
 	ctx, cancel := context.WithCancel(context.Background())
 	finished := make(chan struct{})

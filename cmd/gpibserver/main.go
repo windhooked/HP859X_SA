@@ -15,9 +15,12 @@ import (
 	"os"
 	"time"
 
+	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
 	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
 	"github.com/windhooked/HP859X_SA/pkg/emu/prologix"
+	"github.com/windhooked/HP859X_SA/pkg/emu/radio"
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
+	"github.com/windhooked/HP859X_SA/pkg/rtltcp"
 )
 
 const (
@@ -31,6 +34,7 @@ func main() {
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
 	demo := flag.Bool("demo", false, "put changing test signals on the input")
 	comb := flag.Bool("comb", false, "connect the input to COMB OUT, for CAL YTF, instead of CAL OUT")
+	receiver := flag.String("receiver", "", "serve a simulated RTL-SDR receiver on AUX IF OUTPUT at this address, as rtl_tcp")
 	romDir := flag.String("rom", romloader.DefaultDir(), "ROM directory")
 	flag.Parse()
 
@@ -60,18 +64,34 @@ func main() {
 	}
 	log.Printf("listening on %s (Prologix commands), address %d", srv.Addr(), machine.DefaultHPIBAddress)
 
+	rx := radio.New()
+	if *receiver != "" {
+		sim, err := rtltcp.Listen(*receiver, rx)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("simulated receiver on %s (rtl_tcp)", sim.Addr())
+	}
+
 	// Keep real time while idle, and run flat out while the bus is busy.
 	began := time.Now()
 	for {
 		start := time.Now()
+		var onAir []radio.Transmission
 		if *demo {
-			m.MMIO.Sweep.Spectrum.Signals = demoSignals(start.Sub(began))
+			onAir = demoTransmissions(start.Sub(began))
+			signals := make([]analog.Signal, len(onAir))
+			for i, x := range onAir {
+				signals[i] = x.Signal
+			}
+			m.MMIO.Sweep.Spectrum.Signals = signals
 		}
 		busy := false
 		m.RunHPIB(int(cpuHz*slice/time.Second), func() bool {
 			busy = srv.Poll() || busy
 			return false
 		})
+		rx.Update(m.MMIO.IFOutput(), onAir)
 		if !busy {
 			time.Sleep(slice - time.Since(start))
 		}

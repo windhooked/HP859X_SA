@@ -18,6 +18,7 @@ CAL     ?=
 GPIB    ?=
 PROLOGIX ?=
 VISA    ?=
+RECEIVER ?=
 HPIB    ?= 7
 LISTEN  ?= 127.0.0.1:8593
 OUT     ?= screens/frame.png
@@ -61,10 +62,10 @@ dist: ui-build ## saweb for Windows, Linux and the Raspberry Pi, in bin/
 gui: ## Open the live instrument (CAL=<CAL DUMP file>, GPIB=127.0.0.1:1234)
 	go run ./cmd/gui $(if $(CAL),-cal "$(CAL)") $(if $(GPIB),-gpib "$(GPIB)")
 
-web: ui-build ## Browser interface (PROLOGIX=COM5, VISA=GPIB0::7::INSTR, or the emulator; CAL=)
+web: ui-build ## Browser interface (PROLOGIX=COM5, VISA=GPIB0::7::INSTR, or the emulator; CAL=, RECEIVER=usb)
 	@mkdir -p $(BIN)
 	go build -o $(BIN)/ ./cmd/saweb ./cmd/gpibserver
-	PROLOGIX="$(PROLOGIX)" VISA="$(VISA)" HPIB="$(HPIB)" LISTEN="$(LISTEN)" CAL="$(CAL)" scripts/web.sh
+	PROLOGIX="$(PROLOGIX)" VISA="$(VISA)" RECEIVER="$(RECEIVER)" HPIB="$(HPIB)" LISTEN="$(LISTEN)" CAL="$(CAL)" scripts/web.sh
 
 trace: ## Save the emulator's trace in traces/ (GPIB=127.0.0.1:1234 for a running one)
 	python3 pkg/859x/trace859x.py --emulator $(GPIB)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/windhooked/HP859X_SA/pkg/analyzer"
 	"github.com/windhooked/HP859X_SA/pkg/gpib"
+	"github.com/windhooked/HP859X_SA/pkg/rtltcp"
 )
 
 // Config says how to reach the instrument and where to keep files.
@@ -23,6 +24,11 @@ type Config struct {
 	MinAttenDB float64
 	// DataDir holds recordings and saved items.
 	DataDir string
+
+	// Receiver connects to an RTL-SDR; nil if there is none. ReceiverLink describes
+	// the connection to the user.
+	Receiver     func() (*rtltcp.Client, error)
+	ReceiverLink string
 }
 
 // State is what the interface shows about the instrument.
@@ -38,6 +44,7 @@ type State struct {
 	Released   bool                `json:"released"` // the front panel is in control
 	Recording  *RecordingInProcess `json:"recording,omitempty"`
 	Scan       *ScanProgress       `json:"scan,omitempty"`
+	Receiver   *ReceiverState      `json:"receiver,omitempty"`
 }
 
 // Trace is one finished sweep.
@@ -70,6 +77,7 @@ type request struct {
 type Engine struct {
 	cfg      Config
 	requests chan request
+	receiver *Receiver // nil if there is none
 
 	mu        sync.Mutex
 	state     State
@@ -85,7 +93,7 @@ type Engine struct {
 
 // NewEngine returns an engine; Run starts it.
 func NewEngine(cfg Config) *Engine {
-	return &Engine{
+	e := &Engine{
 		cfg:      cfg,
 		requests: make(chan request),
 		wake:     make(chan struct{}, 1),
@@ -93,6 +101,8 @@ func NewEngine(cfg Config) *Engine {
 		state: State{Link: cfg.Link, Emulator: cfg.Emulator, MinAttenDB: cfg.MinAttenDB,
 			Running: true, Error: "connecting"},
 	}
+	e.receiver = newReceiver(e)
+	return e
 }
 
 // Run connects, and connects again after a failure, until ctx ends. It then gives
@@ -110,6 +120,7 @@ func (e *Engine) Run(ctx context.Context) {
 		e.refuse(ctx, retryDelay)
 	}
 	e.StopRecording()
+	e.receiver.halt()
 }
 
 // refuse answers requests with an error for a while.
@@ -377,6 +388,7 @@ type subscriber struct {
 	state *State
 	trace *Trace
 	parts []*ScanPart
+	heard *Reception
 	wake  chan struct{}
 }
 
@@ -409,10 +421,20 @@ func (s *subscriber) putState(v State)    { s.put(func() { s.state = &v }) }
 func (s *subscriber) putTrace(t *Trace)   { s.put(func() { s.trace = t }) }
 func (s *subscriber) putPart(p *ScanPart) { s.put(func() { s.parts = append(s.parts, p) }) }
 
-func (s *subscriber) take() (*State, *Trace, []*ScanPart) {
+// take returns what is new, and forgets it.
+func (s *subscriber) take() (*State, *Trace, []*ScanPart, *Reception) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state, trace, parts := s.state, s.trace, s.parts
-	s.state, s.trace, s.parts = nil, nil, nil
-	return state, trace, parts
+	state, trace, parts, heard := s.state, s.trace, s.parts, s.heard
+	s.state, s.trace, s.parts, s.heard = nil, nil, nil, nil
+	return state, trace, parts, heard
+}
+
+// receive passes a piece of reception on.
+func (e *Engine) receive(v *Reception) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for s := range e.subs {
+		s.put(func() { s.heard = v })
+	}
 }

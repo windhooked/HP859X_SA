@@ -1,15 +1,19 @@
 import type { Scan, Settings, Trace } from './types';
 
-/** Levels in dBm at equal steps of frequency, or of time in zero span. */
-export interface Spectrum {
+/** Levels at equal steps of frequency, or of time in zero span. */
+export interface Points {
 	kind: 'frequency' | 'time';
 	/** of the first point: Hz or seconds */
 	x0: number;
 	dx: number;
 	levels: ArrayLike<number>;
-	settings: Settings;
 	/** milliseconds since 1970 */
 	t: number;
+}
+
+/** What the analyzer measured, in dBm. */
+export interface Spectrum extends Points {
+	settings: Settings;
 }
 
 export function fromTrace(trace: Trace): Spectrum {
@@ -27,12 +31,12 @@ export function fromScan(scan: Scan): Spectrum {
 	return { kind: 'frequency', x0: startHz, dx: stepHz, levels, settings, t };
 }
 
-export const lastX = (s: Spectrum) => s.x0 + (s.levels.length - 1) * s.dx;
+export const lastX = (s: Points) => s.x0 + (s.levels.length - 1) * s.dx;
 
-export const xAt = (s: Spectrum, i: number) => s.x0 + i * s.dx;
+export const xAt = (s: Points, i: number) => s.x0 + i * s.dx;
 
 /** Returns the point nearest x, held to the ends. */
-export function indexAt(s: Spectrum, x: number): number {
+export function indexAt(s: Points, x: number): number {
 	return Math.min(Math.max(Math.round((x - s.x0) / s.dx), 0), s.levels.length - 1);
 }
 

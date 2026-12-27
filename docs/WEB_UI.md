@@ -15,13 +15,16 @@ This needs Go, a C compiler and [Bun](https://bun.sh); a fresh clone needs no ot
 preparation. The page connects by itself once the emulator has started, after about
 10 seconds. Ctrl+C stops both programs.
 
-The emulator gets test signals on its input: radio stations, a transmitter that keys
-on and off, and a hopping signal.
+The emulator gets test signals on its input: radio stations that play a tune, a
+transmitter that keys on and off, and a hopping signal. A simulated radio receiver is
+connected to its IF output, so everything under
+[Listen to a signal](#listen-to-a-signal) works too.
 
 | Option | What it does |
 |---|---|
 | `make web CAL=pkg/859x/bench/data/cal/cal_dump.txt` | Loads a `CAL DUMP` capture. The emulated hardware then has that instrument's errors, and the firmware corrects them. |
 | `make web LISTEN=127.0.0.1:9000` | Serves the page on another port. |
+| `make web RECEIVER=usb` | Uses a real RTL-SDR instead of the simulated receiver. |
 
 ## Connect the real analyzer
 
@@ -63,6 +66,78 @@ screen and compare a signal of known level, such as `CAL OUT` (300 MHz, −20 dB
 
 "Read from" chooses the trace that markers, peaks, limits and measurements use.
 
+## Listen to a signal
+
+The analyzer measures signals but cannot play them. An RTL-SDR, a small radio receiver
+for USB, can. "Receiver" at the top of the page shows what it receives, as a spectrum
+and a waterfall, plays it, and records it.
+
+![The receiver on a radio station](../screens/web_receiver.png)
+
+There are two ways to connect it:
+
+| Input | How it works | Range |
+|---|---|---|
+| Analyzer, IF output | The analyzer stands still at a frequency and moves the 2 to 3 MHz around it to 21.4 MHz, where the receiver listens. | that of the analyzer |
+| Antenna | The receiver works by itself, and the analyzer keeps sweeping. | 0.5 to 1766 MHz |
+
+The analyzer is about 30 dB noisier than a good receiver, so use an antenna on the
+receiver for weak signals below 1766 MHz.
+
+### Use it
+
+1. In the analyzer view, put the signal at the center and press "Receive at the
+   center". The sweep stops, and the page changes to the receiver.
+2. Set "Reference" just above the level of the signal. The IF output is then strongest.
+3. Choose the mode, click on the signal in the spectrum, and press "Listen".
+4. Press "Switch off" when done. The analyzer gets its frequencies and bandwidth back
+   and sweeps again.
+
+| Mode | For |
+|---|---|
+| FM, wide | broadcast stations, in mono |
+| FM, narrow | two-way radios |
+| AM | aircraft, medium and short wave |
+| Upper and lower sideband | amateur radio, ships |
+
+- "Squelch" keeps silence while there is no signal.
+- "Turn the band around" is on for the IF output, because the IF is a mirror image: a
+  signal above the center comes out below 21.4 MHz. If signals move the wrong way when
+  you tune, switch it off.
+- For sideband, tune by ear: neither the analyzer nor the receiver is exact to a few Hz.
+- "Record" keeps the whole band as received, up to 288 MB a minute and at most 3 GB.
+  The download is one file in the [SigMF](https://sigmf.org) format, with the
+  frequencies the right way around.
+
+### Connect it
+
+You need an RTL-SDR; this was made for the RTL-SDR Blog V4. For the IF output also:
+
+- a cable from `AUX IF OUTPUT` on the rear panel (BNC) to the receiver (SMA);
+- an attenuator of 20 dB, 50 Ω. The output gives up to −10 dBm for a signal at the
+  reference level, and more above it, which is too much for the receiver;
+- a DC block. The receiver can put 4.5 V on its connector to power an antenna
+  amplifier. `saweb` switches that off and never on, but another program could switch
+  it on, and a receiver that was set to force it on ignores `saweb`.
+
+On the computer that runs `saweb`, install
+[the driver from RTL-SDR Blog](https://github.com/rtlsdrblog/rtl-sdr-blog). The V4 needs
+that version; follow its README, which also has the steps for a Raspberry Pi. Then:
+
+```bash
+saweb -prologix /dev/ttyUSB0 -receiver usb
+```
+
+`saweb` starts the driver's `rtl_tcp` program when you switch the receiver on, and ends
+it when you switch it off. For a receiver on another computer, start `rtl_tcp` there and
+give its address, such as `-receiver 192.168.1.51:1234`.
+
+**What has been tried:** the simulated receiver only, on both inputs and in all modes. No
+RTL-SDR has been connected yet, and `saweb` has not run on a Raspberry Pi. That the IF of
+a real analyzer is mirrored follows from its frequency plan and still needs a check. On
+an Apple M3 Pro the receiver takes about 5% of one processor core at the full width; a
+Raspberry Pi 4 or 5 should keep up. If the sound breaks up, choose a smaller width.
+
 ## Is it safe for the instrument?
 
 - It sends only the commands listed in
@@ -97,12 +172,18 @@ A recording is text, one JSON object per line: a header, a line with `settings` 
 they change, and a line with `t` (milliseconds since 1970) and `levels` (dBm) for
 each sweep. A sweep takes about 3 kB.
 
+A recording from the receiver is in the folder `iq`: the samples in a `.sigmf-data` file
+(a byte for I and one for Q, 127.5 being zero) and their description in a `.sigmf-meta`
+file. The page downloads both as one `.sigmf` archive.
+
 ## How it is made
 
 | Part | Job |
 |---|---|
 | [pkg/gpib](../pkg/gpib/gpib.go) | Sends and receives messages: Prologix and AR488, or VISA on Windows |
 | [pkg/analyzer](../pkg/analyzer/analyzer.go) | Settings and sweeps; the list of allowed commands |
+| [pkg/rtltcp](../pkg/rtltcp/rtltcp.go) | Starts and controls the RTL-SDR; also a simulated one |
+| [pkg/sdr](../pkg/sdr/sdr.go) | Turns the receiver's samples into spectra and sound |
 | [pkg/saweb](../pkg/saweb/engine.go) | Sweeps continuously, sends each trace to the page, records, scans |
 | [ui](../ui/src/routes/+page.svelte) | The page. All calculations are in [ui/src/lib/sa](../ui/src/lib/sa/) and have tests |
 

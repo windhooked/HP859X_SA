@@ -1,5 +1,5 @@
 import { INK } from '#lib/sa/colours';
-import { lastX, type Spectrum } from '#lib/sa/spectrum';
+import { lastX, type Points } from '#lib/sa/spectrum';
 import { formatHz, formatSeconds, ticks } from '#lib/sa/units';
 
 export const LEFT = 56;
@@ -26,7 +26,7 @@ export const toY = (f: Frame, y: number) =>
 	f.bottom - ((y - f.y[0]) / (f.y[1] - f.y[0])) * (f.bottom - f.top);
 
 /** Returns the part of the x axis on display. */
-export const visible = (s: Spectrum, view: [number, number] | null): [number, number] =>
+export const visible = (s: Points, view: [number, number] | null): [number, number] =>
 	view ?? [s.x0, lastX(s)];
 
 /** Draws in the frame only. */
@@ -43,7 +43,7 @@ export function clipped(c: CanvasRenderingContext2D, f: Frame, draw: () => void)
 export function drawTrace(
 	c: CanvasRenderingContext2D,
 	f: Frame,
-	s: Spectrum,
+	s: Points,
 	levels: ArrayLike<number>,
 	colour: string
 ) {
@@ -88,7 +88,7 @@ export function drawTrace(
 }
 
 /** Draws the grid lines and labels of the x axis. */
-export function drawXAxis(c: CanvasRenderingContext2D, f: Frame, s: Spectrum, labels: boolean) {
+export function drawXAxis(c: CanvasRenderingContext2D, f: Frame, s: Points, labels: boolean) {
 	const { at, step } = ticks(f.x[0], f.x[1], (f.right - f.left) / 110);
 	c.font = FONT;
 	c.textBaseline = 'top';

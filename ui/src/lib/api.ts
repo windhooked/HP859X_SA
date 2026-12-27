@@ -30,15 +30,16 @@ export const api = {
 		await call('DELETE', path);
 	},
 	lastScan: async (): Promise<Scan | null> => (await call('GET', 'scan')).json(),
-	list: async (kind: SavedKind | 'recordings'): Promise<StoredFile[]> => (await call('GET', `files/${kind}`)).json(),
+	list: async (kind: SavedKind | 'recordings' | 'iq'): Promise<StoredFile[]> => (await call('GET', `files/${kind}`)).json(),
 	load: async <T>(kind: SavedKind, name: string): Promise<T> => (await call('GET', file(kind, name))).json(),
 	save: async (kind: SavedKind, name: string, item: unknown) => {
 		await call('PUT', file(kind, name), JSON.stringify(item));
 	},
-	remove: async (kind: SavedKind | 'recordings', name: string) => {
+	remove: async (kind: SavedKind | 'recordings' | 'iq', name: string) => {
 		await call('DELETE', file(kind, name));
 	},
 	recordingURL: (name: string) => `/api/${file('recordings', name)}`,
+	iqURL: (name: string) => `/api/${file('iq', name)}`,
 	/** Reads a recording piece by piece, as it can be large. */
 	async *recording(name: string): AsyncGenerator<string> {
 		const r = await call('GET', file('recordings', name));

@@ -6,7 +6,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 
 	let {
-		label, value, show, parse, set, step, auto, hint, disabled = false
+		label, value, show, parse, set, step, auto, autoText = 'Auto', autoHint = 'Let the analyzer choose', hint, disabled = false
 	}: {
 		label: string;
 		value: number | undefined;
@@ -16,6 +16,8 @@
 		set: (v: number) => void;
 		step?: (v: number, up: boolean) => number;
 		auto?: () => void;
+		autoText?: string;
+		autoHint?: string;
 		hint?: string;
 		disabled?: boolean;
 	} = $props();
@@ -60,7 +62,7 @@
 			<Button size="icon-xs" variant="ghost" {disabled} aria-label="Raise {label}" onclick={() => value !== undefined && set(step(value, true))}><Plus /></Button>
 		{/if}
 		{#if auto}
-			<Button size="xs" variant="outline" {disabled} title="Let the analyzer choose" onclick={auto}>Auto</Button>
+			<Button size="xs" variant="outline" {disabled} title={autoHint} onclick={auto}>{autoText}</Button>
 		{/if}
 	</div>
 </div>

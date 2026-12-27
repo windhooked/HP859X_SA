@@ -94,15 +94,15 @@ type SpectrumModel struct {
 // generator count as near; of these it is the nearest.
 func (s *SpectrumModel) Tones(f float64) []float64 {
 	var hz []float64
-	for sig := range s.near(f) {
+	for sig := range s.Near(f) {
 		hz = append(hz, sig.Hz)
 	}
 	return hz
 }
 
-// near yields the signals near f, see Tones, and each one's image below 0 Hz: tuned there,
+// Near yields the signals near f, see Tones, and each one's image below 0 Hz: tuned there,
 // the first LO is below the IF and the mixer's sum product takes its place.
-func (s *SpectrumModel) near(f float64) iter.Seq[Signal] {
+func (s *SpectrumModel) Near(f float64) iter.Seq[Signal] {
 	lists := [][]Signal{s.Internal, s.Signals}
 	if s.CalSignalOn {
 		lists = append(lists, calSignals)
@@ -138,10 +138,10 @@ func (s *SpectrumModel) LevelDBm(f float64) float64 {
 	// noise floor lowers ~10 dB per decade of RBW reduction from 1 MHz.
 	response := s.Shape
 	if response == nil {
-		response = filterDB
+		response = FilterDB
 	}
 	powmW := dbmToMW(noiseFloorDBm + 10*math.Log10(rbw/1e6))
-	for sig := range s.near(f) {
+	for sig := range s.Near(f) {
 		if atten := response(f-sig.Hz, rbw); atten >= -120 {
 			powmW += dbmToMW(sig.DBm + atten)
 		}
@@ -149,9 +149,9 @@ func (s *SpectrumModel) LevelDBm(f float64) float64 {
 	return mwToDBm(powmW)
 }
 
-// filterDB is the resolution filter's response off its centre: -3 dB at half the
+// FilterDB is the resolution filter's response off its centre: -3 dB at half the
 // bandwidth, then a Gaussian skirt.
-func filterDB(offsetHz, rbw float64) float64 {
+func FilterDB(offsetHz, rbw float64) float64 {
 	df := offsetHz / (rbw / 2)
 	return -3 * df * df
 }
@@ -160,8 +160,8 @@ func filterDB(offsetHz, rbw float64) float64 {
 // at the highest level when tuned to f. ok is false if all are below the noise.
 func (s *SpectrumModel) Strongest(f float64) (hz float64, ok bool) {
 	best := noiseFloorDBm + 10*math.Log10(s.RBWHz/1e6)
-	for sig := range s.near(f) {
-		if level := sig.DBm + filterDB(f-sig.Hz, s.RBWHz); level > best {
+	for sig := range s.Near(f) {
+		if level := sig.DBm + FilterDB(f-sig.Hz, s.RBWHz); level > best {
 			best, hz, ok = level, sig.Hz, true
 		}
 	}

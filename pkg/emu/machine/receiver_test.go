@@ -143,3 +143,37 @@ func TestCalibratedUnit(t *testing.T) {
 		}
 	}
 }
+
+// TestIFOutput checks that AUX IF OUTPUT has the input at 21.4 MHz in zero span,
+// mirrored, and at a level that follows the reference level.
+func TestIFOutput(t *testing.T) {
+	const above = 400e3
+	b := newBench(t, func(m *machine.Machine) {
+		m.MMIO.Sweep.Spectrum.Signals = []analog.Signal{{Hz: 435e6 + above, DBm: -30}, {Hz: 5e9 + above, DBm: -30}}
+	})
+	for _, c := range []struct {
+		cmd       string
+		inputHz   float64
+		reference float64
+	}{
+		{"CF 435MZ;SP 0HZ;RB 3MZ;RL 0DM;", 435e6 + above, 0},
+		{"RL -20DM;", 435e6 + above, -20},
+		{"CF 5GZ;SP 0HZ;", 5e9 + above, -20},
+	} {
+		b.sweep(c.cmd)
+		found := false
+		for _, tone := range b.MMIO.IFOutput().Tones {
+			if tone.InputHz != c.inputHz {
+				continue
+			}
+			found = true
+			if math.Abs(tone.Hz-(21.4e6-above)) > 20e3 {
+				t.Errorf("%s: the signal is at %.4f MHz", c.cmd, tone.Hz/1e6)
+			}
+			b.near(c.cmd+" level", tone.DBm, -10-30-c.reference-0.2, 1.5)
+		}
+		if !found {
+			t.Errorf("%s: the signal is missing", c.cmd)
+		}
+	}
+}

@@ -6,7 +6,8 @@ import { checkLimits, type LimitLine } from './sa/limits';
 import { findPeaks, highest } from './sa/peaks';
 import { readRecording, type Recording } from './sa/recording';
 import { fromScan, fromTrace, indexAt, lastX, resample, xAt, type Spectrum } from './sa/spectrum';
-import type { Change, Scan, ScanPart, ScanRequest, ServerState, Trace } from './sa/types';
+import { Radio } from './radio.svelte';
+import type { Change, ReceiverChange, Reception, Scan, ScanPart, ScanRequest, ServerState, Trace } from './sa/types';
 
 export type Source = 'live' | 'scan' | 'recording';
 export type TraceName = 'live' | 'max' | 'min' | 'average' | 'reference';
@@ -51,6 +52,10 @@ class Lab {
 	online = $state(false);
 	/** the last thing that went wrong with something the user did */
 	problem = $state('');
+
+	/** which instrument the page shows */
+	showing = $state<'analyzer' | 'receiver'>('analyzer');
+	readonly radio = new Radio();
 
 	source = $state<Source>('live');
 	/** what the spectrum display shows as its first trace */
@@ -185,6 +190,7 @@ class Lab {
 		on<Trace>('trace', (t) => {
 			if (this.source === 'live') this.#feed(fromTrace(t));
 		});
+		on<Reception>('receiver', (r) => this.radio.feed(r));
 		on<ScanPart>('scan', (p) => this.#scanPart(p));
 		events.onerror = () => (this.online = false);
 		return () => events.close();
@@ -203,6 +209,7 @@ class Lab {
 	}
 
 	set = (change: Change) => this.try(() => api.post('settings', change));
+	receive = (change: ReceiverChange) => this.try(() => api.post('receiver', change));
 
 	// --- traces ---------------------------------------------------------------
 

@@ -62,16 +62,21 @@ func newRecorder(dataDir, label string, id analyzer.Identity) (*recorder, error)
 		return nil, err
 	}
 	now := time.Now()
-	name := now.Format("2006-01-02_150405")
-	if s := strings.Trim(notInFileName.ReplaceAllString(label, "-"), "-"); s != "" {
-		name += "_" + s[:min(len(s), 40)]
-	}
+	name := recordingName(now, label)
 	f, err := os.OpenFile(filepath.Join(dir, name+recordingSuffix), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return nil, err
 	}
 	r := &recorder{f: f, w: bufio.NewWriter(f), info: RecordingInProcess{Name: name, Since: now.UnixMilli()}}
 	return r, r.line(recordingHeader{recordingFormat, now, label, id})
+}
+
+func recordingName(at time.Time, label string) string {
+	name := at.Format("2006-01-02_150405")
+	if s := strings.Trim(notInFileName.ReplaceAllString(label, "-"), "-"); s != "" {
+		name += "_" + s[:min(len(s), 40)]
+	}
+	return name
 }
 
 func (r *recorder) line(v any) error {
@@ -131,6 +136,8 @@ func (f files) path(kind, name string) (string, error) {
 	switch {
 	case kind == "recordings":
 		suffix = recordingSuffix
+	case kind == iqKind:
+		suffix = iqSuffix
 	case !slices.Contains(savedKinds, kind):
 		return "", errNotFound
 	}
@@ -197,6 +204,9 @@ func (f files) remove(kind, name string) error {
 	path, err := f.path(kind, name)
 	if err != nil {
 		return err
+	}
+	if kind == iqKind {
+		os.Remove(iqMetaPath(path))
 	}
 	if err := os.Remove(path); errors.Is(err, fs.ErrNotExist) {
 		return errNotFound

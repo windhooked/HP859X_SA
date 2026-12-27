@@ -43,6 +43,49 @@ export interface ServerState {
 	released: boolean;
 	recording?: { name: string; since: number; sweeps: number };
 	scan?: ScanRequest & { done: number };
+	/** missing when saweb has no receiver */
+	receiver?: ReceiverState;
+}
+
+export type Mode = 'AM' | 'NFM' | 'WFM' | 'USB' | 'LSB';
+
+export interface ReceiverSettings {
+	/** the analyzer's IF output, or an antenna */
+	path: 'if' | 'antenna';
+	centerHz: number;
+	listenHz: number;
+	rateHz: number;
+	mode: Mode;
+	bandwidthHz: number;
+	/** -200 is off */
+	squelchDb: number;
+	autoGain: boolean;
+	gainDb: number;
+	mirrored: boolean;
+	ppm: number;
+}
+
+export type ReceiverChange = Partial<ReceiverSettings> & { on?: boolean };
+
+export interface ReceiverState extends ReceiverSettings {
+	link: string;
+	on: boolean;
+	connected: boolean;
+	error?: string;
+	tuner?: string;
+	recording?: { name: string; seconds: number; bytes: number };
+}
+
+/** A short piece of what the receiver gets; levels are in dB below full scale. */
+export interface Reception {
+	t: number;
+	centerHz: number;
+	rateHz: number;
+	/** base64, a byte for each point: 0 is -127.5 dB and each step 0.5 dB */
+	spectrum: string;
+	levelDb: number;
+	open: boolean;
+	overload: boolean;
 }
 
 export interface Trace {

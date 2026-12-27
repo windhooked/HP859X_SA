@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,15 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 	}))
 	mux.HandleFunc("DELETE /api/recording", action(func(context.Context, struct{}) error { return e.StopRecording() }))
 
+	mux.HandleFunc("POST /api/receiver", action(e.receiver.Change))
+	mux.HandleFunc("GET /api/receiver/audio", e.receiver.audio)
+	mux.HandleFunc("POST /api/receiver/recording", action(func(_ context.Context, label string) error {
+		return e.receiver.StartRecording(label)
+	}))
+	mux.HandleFunc("DELETE /api/receiver/recording", action(func(context.Context, struct{}) error {
+		return e.receiver.StopRecording()
+	}))
+
 	mux.HandleFunc("GET /api/files/{kind}", func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.list(r.PathValue("kind"))
 		if err != nil {
@@ -63,20 +73,28 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 			fail(w, err)
 			return
 		}
+		if r.PathValue("kind") == iqKind {
+			if inUse(e.State(), iqKind, r.PathValue("name")) {
+				fail(w, errInUse)
+				return
+			}
+			sendIQ(w, path)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		http.ServeFile(w, r, path)
 	})
 	mux.HandleFunc("PUT /api/files/{kind}/{name}", func(w http.ResponseWriter, r *http.Request) {
-		if r.PathValue("kind") == "recordings" {
+		if !slices.Contains(savedKinds, r.PathValue("kind")) {
 			fail(w, errNotFound)
 			return
 		}
 		done(w, store.save(r.PathValue("kind"), r.PathValue("name"), http.MaxBytesReader(w, r.Body, maxBody)))
 	})
 	mux.HandleFunc("DELETE /api/files/{kind}/{name}", func(w http.ResponseWriter, r *http.Request) {
-		if rec := e.State().Recording; r.PathValue("kind") == "recordings" && rec != nil && rec.Name == r.PathValue("name") {
-			fail(w, errors.New("this recording is still being made"))
+		if inUse(e.State(), r.PathValue("kind"), r.PathValue("name")) {
+			fail(w, errInUse)
 			return
 		}
 		done(w, store.remove(r.PathValue("kind"), r.PathValue("name")))
@@ -87,6 +105,19 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 	// Without these, any web page open in the user's browser could operate the
 	// instrument.
 	return knownHost(http.NewCrossOriginProtection().Handler(mux))
+}
+
+var errInUse = errors.New("this recording is still being made")
+
+// inUse reports whether a file is a recording in process.
+func inUse(s State, kind, name string) bool {
+	switch kind {
+	case "recordings":
+		return s.Recording != nil && s.Recording.Name == name
+	case iqKind:
+		return s.Receiver != nil && s.Receiver.Recording != nil && s.Receiver.Recording.Name == name
+	}
+	return false
 }
 
 // action wraps a function whose argument is the JSON body.
@@ -164,7 +195,7 @@ func (e *Engine) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-s.wake:
-			state, trace, parts := s.take()
+			state, trace, parts, heard := s.take()
 			for _, p := range parts {
 				if send("scan", p) != nil {
 					return
@@ -176,9 +207,37 @@ func (e *Engine) stream(w http.ResponseWriter, r *http.Request) {
 			if trace != nil && send("trace", trace) != nil {
 				return
 			}
+			if heard != nil && send("receiver", heard) != nil {
+				return
+			}
 		}
 		if out.Flush() != nil {
 			return
+		}
+	}
+}
+
+// audio sends the receiver's sound for as long as the page listens: 16-bit samples,
+// low byte first, sdr.AudioRate of them a second.
+func (r *Receiver) audio(w http.ResponseWriter, req *http.Request) {
+	if r == nil {
+		fail(w, errNoReceiver)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	out := http.NewResponseController(w)
+	l := r.listen()
+	defer r.unlisten(l)
+	for out.Flush() == nil {
+		select {
+		case <-req.Context().Done():
+			return
+		case sound := <-l.sound:
+			out.SetWriteDeadline(time.Now().Add(streamTimeout))
+			if _, err := w.Write(sound); err != nil {
+				return
+			}
 		}
 	}
 }

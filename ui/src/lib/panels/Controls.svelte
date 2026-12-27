@@ -32,6 +32,15 @@
 	<Button size="sm" variant="outline" class="w-full" disabled={off || lab.source !== 'live' || lab.current?.kind !== 'frequency'} onclick={peakToCenter}>
 		Center on the highest peak
 	</Button>
+	{#if lab.server?.receiver && s}
+		<Button size="sm" variant="outline" class="w-full" disabled={off} title="Stops the sweep there and tunes the radio receiver to it"
+			onclick={() => {
+				lab.showing = 'receiver';
+				lab.receive({ on: true, path: 'if', centerHz: s.centerHz, listenHz: s.centerHz });
+			}}>
+			Receive at the center
+		</Button>
+	{/if}
 </Section>
 
 <Section title="Level">

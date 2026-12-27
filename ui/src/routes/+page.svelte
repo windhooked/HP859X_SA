@@ -12,6 +12,7 @@
 	import Recordings from '#lib/panels/Recordings.svelte';
 	import Traces from '#lib/panels/Traces.svelte';
 	import Verdict from '#lib/panels/Verdict.svelte';
+	import ReceiverView from '#lib/panels/ReceiverView.svelte';
 	import WideScan from '#lib/panels/WideScan.svelte';
 	import MathPlot from '#lib/plot/MathPlot.svelte';
 	import SpectrumPlot from '#lib/plot/SpectrumPlot.svelte';
@@ -25,6 +26,7 @@
 	import Hand from '@lucide/svelte/icons/hand';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
+	import Radio from '@lucide/svelte/icons/radio';
 	import StepForward from '@lucide/svelte/icons/step-forward';
 	import X from '@lucide/svelte/icons/x';
 	import { onMount } from 'svelte';
@@ -95,6 +97,14 @@
 			{#if lab.connected}<CircleCheck class="size-3.5 text-good" />{server?.link}
 			{:else}<CircleX class="size-3.5 text-critical" />{lab.online ? 'Not connected' : 'No answer from saweb'}{/if}
 		</span>
+		<div class="flex rounded-md border p-0.5" role="group" aria-label="Show">
+			{#each [['analyzer', 'Analyzer'], ['receiver', 'Receiver']] as const as [which, name] (which)}
+				<Button size="xs" variant={lab.showing === which ? 'secondary' : 'ghost'} aria-pressed={lab.showing === which} onclick={() => (lab.showing = which)}>
+					{name}{#if which === 'receiver' && server?.receiver?.on}<span class="sr-only">, on</span><Radio class="text-good" />{/if}
+				</Button>
+			{/each}
+		</div>
+		{#if lab.showing === 'analyzer'}
 		<div class="mx-auto flex items-center gap-1.5">
 			<Button size="sm" variant={server?.running ? 'secondary' : 'default'} disabled={!lab.ready} onclick={() => lab.try(() => api.post('run', !server?.running))}>
 				{#if server?.running}<Pause />Stop{:else}<Play />Run{/if}
@@ -110,6 +120,7 @@
 		</div>
 		<Button size="sm" variant="outline" disabled={!lab.current} onclick={saveCSV}>Save CSV</Button>
 		<Button size="sm" variant="outline" disabled={!lab.current} onclick={savePicture}>Save picture</Button>
+		{:else}<span class="flex-1"></span>{/if}
 		<Button size="sm" variant="outline" disabled={!lab.connected || !!server?.scan} title="Lets you use the knobs and keys of the instrument"
 			onclick={() => lab.try(() => api.post('release', !server?.released))}>
 			<Hand />{server?.released ? 'Take control back' : 'Use the front panel'}
@@ -132,6 +143,7 @@
 		<div class="shrink-0 border-b bg-card px-3 py-1.5 text-xs" role="status">The front panel is in control. Sweeps are not read until you take control back.</div>
 	{/if}
 
+	{#if lab.showing === 'receiver'}<ReceiverView />{:else}
 	<div class="flex min-h-0 flex-1">
 		<aside class="w-[19rem] shrink-0 overflow-y-auto border-r bg-card" aria-label="Settings"><Controls /></aside>
 
@@ -156,7 +168,7 @@
 				<div class="flex min-h-0 flex-[3]"><SpectrumPlot bind:canvas={spectrum} /></div>
 				{#if lab.math && typeof lab.math !== 'string'}<MathPlot result={lab.math} />{/if}
 				{#if lab.source !== 'scan'}
-					<div class="flex min-h-0 flex-[2] border-t"><Waterfall bind:canvas={waterfall} /></div>
+					<div class="flex min-h-0 flex-[2] border-t"><Waterfall history={lab.history} view={lab.view} bind:hover={lab.hover} bind:canvas={waterfall} /></div>
 				{/if}
 				<Player />
 			{:else}
@@ -189,4 +201,5 @@
 			</Tabs.Root>
 		</aside>
 	</div>
+	{/if}
 </div>

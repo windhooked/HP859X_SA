@@ -6,6 +6,9 @@
 //	saweb -prologix 192.168.1.50          # Prologix, Ethernet
 //	saweb -visa GPIB0::7::INSTR           # NI adapter, on Windows
 //
+// Add -receiver usb to use an RTL-SDR radio receiver on this computer as well, or
+// -receiver 192.168.1.51:1234 for one that rtl_tcp serves elsewhere.
+//
 // It sends the instrument only the commands listed in pkg/analyzer/commands.go,
 // which cannot touch its calibration.
 package main
@@ -24,6 +27,7 @@ import (
 	"time"
 
 	"github.com/windhooked/HP859X_SA/pkg/gpib"
+	"github.com/windhooked/HP859X_SA/pkg/rtltcp"
 	"github.com/windhooked/HP859X_SA/pkg/saweb"
 	"github.com/windhooked/HP859X_SA/ui"
 )
@@ -41,6 +45,7 @@ func main() {
 	prologix := flag.String("prologix", "", "connect through a Prologix or AR488: serial port or network address")
 	visa := flag.String("visa", "", "connect through VISA (Windows): resource name")
 	address := flag.Int("addr", realAddress, "the analyzer's HP-IB address, with -prologix")
+	receiver := flag.String("receiver", "", "use an RTL-SDR: usb for one on this computer, or the address of rtl_tcp")
 	data := flag.String("data", "sadata", "directory for recordings and saved items")
 	flag.Parse()
 
@@ -63,6 +68,15 @@ func main() {
 	}
 	if chosen != 1 {
 		log.Fatal("give one of -emulator, -prologix and -visa; see -help")
+	}
+	switch *receiver {
+	case "":
+	case "usb":
+		cfg.ReceiverLink = "RTL-SDR on USB"
+		cfg.Receiver = func() (*rtltcp.Client, error) { return rtltcp.Start("rtl_tcp") }
+	default:
+		cfg.ReceiverLink = "RTL-SDR at " + *receiver
+		cfg.Receiver = func() (*rtltcp.Client, error) { return rtltcp.Dial(*receiver) }
 	}
 
 	ln, err := net.Listen("tcp", *listen)

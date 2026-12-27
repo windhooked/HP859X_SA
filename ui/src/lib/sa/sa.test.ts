@@ -6,6 +6,7 @@ import { Hold } from './hold';
 import { checkLimits, formatLimitPoints, limitAt, limitFrom, parseLimitPoints } from './limits';
 import { bandwidthAt, channelPower, distortion, harmonics, noiseDensity, occupiedBand } from './measure';
 import { findPeaks } from './peaks';
+import { channel, fromReception, roundTo, SampleReader } from './reception';
 import { readRecording } from './recording';
 import { fromTrace, resample, toDBm, toMilliwatts, type Spectrum } from './spectrum';
 import type { Settings } from './types';
@@ -192,4 +193,23 @@ test('recording', async () => {
 test('CSV', () => {
 	expect(toCSV(flat([-1, -2]), { live: [-1, -2], max: [NaN, 0] }))
 		.toBe('frequency_hz,live_dbm,max_dbm\n0.0,-1.00,\n1.0,-2.00,0.00\n');
+});
+
+describe('receiver', () => {
+	test('spectrum', () => {
+		const s = fromReception({ t: 5, centerHz: 100e6, rateHz: 4000, spectrum: btoa('\x00\x0a\xff\x01'), levelDb: 0, open: true, overload: false });
+		expect(Array.from(s.levels)).toEqual([-127.5, -122.5, 0, -127]);
+		expect([s.x0, s.dx, s.t]).toEqual([99998000, 1000, 5]);
+	});
+	test('channel', () => {
+		expect(channel('AM', 1000, 200)).toEqual([900, 1100]);
+		expect(channel('USB', 1000, 300)).toEqual([1200, 1500]);
+		expect(channel('LSB', 1000, 300)).toEqual([500, 800]);
+		expect(roundTo(94_123_456, 50e3)).toBe(94_100_000);
+	});
+	test('sound in pieces', () => {
+		const r = new SampleReader();
+		const got = [[0x00], [0x40, 0x00], [0xc0], [], [0xff, 0x7f, 1]].flatMap((b) => Array.from(r.read(Uint8Array.from(b))));
+		expect(got).toEqual([0.5, -0.5, 32767 / 32768]);
+	});
 });
