@@ -54,7 +54,9 @@ class BusError(Exception):
     pass
 
 
-# --- connections: each has write(str), read() -> bytes and close() -------------
+# --- connections: each has write(str), read(size) -> bytes and close() ---------
+# size is the least number of bytes to expect. Only the Prologix adapter needs it,
+# for binary data: there the byte that marks the end can also occur in the data.
 
 class Visa:
     """NI-VISA (or any VISA library) through pyvisa."""
@@ -99,7 +101,7 @@ class Visa:
     def write(self, cmd):
         self._do(self.dev.write_raw, cmd.encode("ascii"))
 
-    def read(self):
+    def read(self, size=0):
         return self._do(self.dev.read_raw)
 
     def close(self):
@@ -133,7 +135,7 @@ class LinuxGpib:
         self.g.lib.ibwrt(self.ud, b, len(b))
         self._check(f"sending {cmd}")
 
-    def read(self):
+    def read(self, size=0):
         import ctypes
         out = b""
         while True:
@@ -201,16 +203,32 @@ class Prologix:
     def write(self, cmd):
         self.sendall(cmd.encode("ascii") + b"\n")
 
-    def read(self):
+    def read(self, size=0):
         self._adapter("read eoi")
         out = bytearray()
-        while not out.endswith(bytes([self.EOT])):
+        while len(out) <= size or out[-1] != self.EOT:
             got = self.recv()
             if not got:
                 raise BusError("no answer: check the address, the cable and the power"
                                if not out else f"the reply stopped after {len(out)} bytes")
             out += got
         return bytes(out[:-1])
+
+    def flush(self):
+        """Drop what is left of an earlier reply."""
+        import time
+        time.sleep(0.5)
+        if hasattr(self, "sock"):
+            self.sock.setblocking(False)
+            try:
+                while self.sock.recv(65536):
+                    pass
+            except BlockingIOError:
+                pass
+            finally:
+                self.sock.settimeout(10)
+        else:
+            self.port.reset_input_buffer()
 
     def close(self):
         self._adapter("loc")
@@ -484,12 +502,7 @@ def write_png(cap, path):
     plt.close(fig)
 
 
-def main():
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles
-    except AttributeError:
-        pass
-    ap = argparse.ArgumentParser(description="Save the trace on an 859x screen as CSV, JSON and PNG.")
+def add_connection_options(ap):
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--visa", metavar="RESOURCE", help="for example GPIB0::7::INSTR")
     src.add_argument("--linux-gpib", action="store_true", help="linux-gpib, board gpib0")
@@ -497,24 +510,37 @@ def main():
     src.add_argument("--emulator", nargs="?", const="start", metavar="HOST:PORT",
                      help="this repository's emulator (default: start one)")
     ap.add_argument("--addr", type=int, help="bus address (default 7, or 18 for the emulator)")
+
+
+def connect(a):
+    """Open the connection that the options of add_connection_options name."""
+    if a.visa:
+        if a.addr is not None:
+            raise BusError("with --visa the address is part of the resource name")
+        return Visa(a.visa)
+    if a.linux_gpib:
+        return LinuxGpib(7 if a.addr is None else a.addr)
+    if a.prologix:
+        return Prologix(a.prologix, 7 if a.addr is None else a.addr)
+    return Emulator(a.emulator, 18 if a.addr is None else a.addr)
+
+
+def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles
+    except AttributeError:
+        pass
+    ap = argparse.ArgumentParser(description="Save the trace on an 859x screen as CSV, JSON and PNG.")
+    add_connection_options(ap)
     ap.add_argument("--traces", type=str.upper, metavar="ABC",
                     help="traces to read (default: those on screen)")
     ap.add_argument("--out", default="traces", metavar="DIR", help="folder for the files")
     a = ap.parse_args()
     if a.traces and not re.fullmatch("[ABC]+", a.traces):
         ap.error("--traces takes the letters A, B and C")
-    if a.visa and a.addr is not None:
-        ap.error("with --visa the address is part of the resource name")
 
     try:
-        if a.visa:
-            bus = Visa(a.visa)
-        elif a.linux_gpib:
-            bus = LinuxGpib(7 if a.addr is None else a.addr)
-        elif a.prologix:
-            bus = Prologix(a.prologix, 7 if a.addr is None else a.addr)
-        else:
-            bus = Emulator(a.emulator, 18 if a.addr is None else a.addr)
+        bus = connect(a)
         try:
             cap = capture(bus, sorted(set(a.traces)) if a.traces else None)
         finally:

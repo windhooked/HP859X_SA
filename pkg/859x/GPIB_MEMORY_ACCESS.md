@@ -3,7 +3,37 @@
 > **Corrected 2026-12-27: the firmware can read any memory address over GPIB.** Earlier versions of this page said
 > that it cannot. They had looked at the wrong routines, because the lookup rule for commands was wrong; see
 > [COMMAND_REFERENCE.md](../../docs/COMMAND_REFERENCE.md). Tested on the emulator with the Rev L firmware
-> (`TestMemoryCommands`). **Not yet tried on the real 8593E**, whose firmware is older (940822).
+> (`TestMemoryCommands`). **Not yet tried on the real 8593E**, whose firmware is older (940822). The archived ROM of
+> that version (Rev. H) has `MRD`, `MRDB`, `RDDBL` and `MBRD` too: its tables lead to the same routines, moved.
+
+## Making a backup
+
+[backup859x.py](backup859x.py) saves the calibration memory and the ROM. It needs Python 3.8, and `pyvisa` for the NI
+adapter or `pyserial` for a Prologix or AR488 on USB. Run it in this folder:
+
+```
+python backup859x.py --visa GPIB0::7::INSTR --check     only test whether the commands work
+python backup859x.py --visa GPIB0::7::INSTR             test, then back up
+python backup859x.py --prologix COM5                    the same through a Prologix or AR488
+python backup859x.py --emulator                         try it without the instrument
+```
+
+- **It checks first.** It reads the first 64 bytes of the ROM with `MRD` and with `MBRD`. It goes on only if they agree
+  and start with a stack pointer in RAM and a program address in ROM. Otherwise it saves nothing.
+- **It only reads.** It can send `ID?`, `REV?`, `SER?`, the impossible command `ZQZXNOTACMD?`, and `MRD` and `MBRD`
+  inside the three memories below. `HD;` goes before each `MRD` and `MBRD`, see the warning below.
+- **It reads everything twice**, and again if the two differ. Memory that the firmware is using may really change: the
+  manifest lists those addresses. In the emulator they are all in the trace buffer, `0x2FD508–0x2FD829`.
+- **Output:** `backups/<model>_<serial>_<time>/` with `calibration.bin`, `battery.bin`, `rom.bin` and `manifest.json`
+  (addresses, SHA-256, `complete`). Git ignores the folder, because it holds the data of one instrument. Copy it to a
+  safe place.
+- **ROM size:** 512 KB for firmware before 950221, which doubled the memory, and 1 MB from then on.
+
+Tested on the emulator with Rev L: `rom.bin` is the same as the ROM image, byte for byte. Not yet run on the real unit.
+If its ROM is the same as the archived Rev. H 94.08.22, the SHA-256 of `rom.bin` is
+`37525c7ba7222e52d2a6f87f34b2af7aae503f22d3827adc19247f0d8339f92a`.
+
+This is a copy to keep, not a restore tool: writing it back needs the commands under "Writing", or a chip programmer.
 
 ## Reading memory
 
@@ -30,12 +60,16 @@ What is worth reading (addresses from the Rev L firmware; the memory map is the 
 |---|---|
 | Battery-backed calibration and state, `0x2FC000–0x2FFFFF` | `MBRD 3129344,16384;` |
 | Calibration SRAM, `0x200000–0x20FFFF` | `MBRD 2097152,16384;` and three more, 16384 further each |
-| Firmware ROM, `0x000000–0x0FFFFF` | `MBRD 0,16384;` and 63 more |
+| Firmware ROM, `0x000000–0x0FFFFF`, or to `0x07FFFF` before firmware 950221 | `MBRD 0,16384;` and 63 more, or 31 |
 
 **On the real unit, read before trusting it.** The firmware ignores commands that it does not know, and then answers
 with whatever number is left over. So first read a word of the ROM whose value is known: the first eight bytes hold
 the start-up stack pointer and address. Compare with the impossible command `ZQZXNOTACMD?`. Do not read
 `0xFFF000–0xFFFFFF`, where the hardware registers are, or use `BRD`: reading some of them changes their state.
+
+**A number after an unknown command changes a setting.** If a function is active, the firmware takes the number as its
+new value: in the emulator, after `AT;` the message `ZQZXNOTACMD 0;` sets the attenuator to 0 dB. An address after a
+memory command that the firmware does not know would do the same. `HD;` (hold) in front, as in `HD;MRD 0;`, prevents it.
 
 **Writing.** `MWR`, `MWRB`, `MBWR`, `STORDBL`, `STORREAL`, `STORBCDL` and `BWR` write to any address, or register,
 without a check or a passcode. **Never send them to the real unit**: a wrong address can destroy its calibration. The
@@ -115,5 +149,5 @@ A16A1 memory card (or chips U5 and U22) with an external reader.
 ## Bottom line for the two goals
 
 - **Restorable calibration backup (A):** `CAL DUMP;` + `AMPCOR?` + `SER?` + a saved state.
-- **Raw memory image (B):** `MBRD`, once a test read on the real unit has confirmed it. `dump859x.py` and the Windows
+- **Raw memory image (B):** `backup859x.py`, once its check passes on the real unit. `dump859x.py` and the Windows
   prompt use the 8563's `ZSETADDR` and do not work here.

@@ -46,6 +46,9 @@ the instrument's screen and check a known signal first.
 To save one trace as CSV, JSON and a picture, there is also a Python script:
 [pkg/859x/TRACE_CAPTURE.md](pkg/859x/TRACE_CAPTURE.md).
 
+To save the calibration memory and firmware ROM of an instrument, see
+[pkg/859x/GPIB_MEMORY_ACCESS.md](pkg/859x/GPIB_MEMORY_ACCESS.md).
+
 ## What works in the emulator
 
 | Part | State |

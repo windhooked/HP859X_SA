@@ -25,9 +25,13 @@ Start here; the detail lives in the documents linked below.
   proof behind the memory-dump finding in
   [GPIB_MEMORY_ACCESS.md](GPIB_MEMORY_ACCESS.md).
 
+**Next on the bench:** `python backup859x.py --visa GPIB0::7::INSTR --check`, which tests whether this unit has the
+commands that read any memory, and then the same without `--check` to save its calibration memory and ROM. How it
+works: [GPIB_MEMORY_ACCESS.md](GPIB_MEMORY_ACCESS.md). Tested on the emulator only.
+
 **Blocked:** running any of this from Linux. See "Linux status" below.
 
-## Two gotchas that each cost a session
+## Three gotchas
 
 ### 1. The adapter comes up NOT Controller-In-Charge
 
@@ -52,7 +56,13 @@ therefore proves nothing. Always interleave the impossible control command
 [bench/probe_cmd.py](bench/probe_cmd.py) and
 [gpibprobe_linux.py](gpibprobe_linux.py) do this automatically.
 
-This is why `docs/command_notes_empirical.json` overrides the disassembly-derived
+### 3. A number after an unknown command changes the active function
+
+If a function is active (`AT;`, `CF;`, or a key pressed on the front panel), the number becomes its value, also when
+the command before it does not exist: `ZQZXNOTACMD 0;` can set the attenuator to 0 dB. Found in the emulator on
+2026-12-27. Put `HD;` (hold) in front of any test command that has a number.
+
+The second gotcha is why `docs/command_notes_empirical.json` overrides the disassembly-derived
 notes: bench truth beats inference, but only when the control says the command
 is real.
 

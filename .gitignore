@@ -23,6 +23,9 @@ __pycache__/
 # Captures from pkg/859x/trace859x.py
 /traces/
 
+# Memory images from pkg/859x/backup859x.py: they hold an instrument's own data
+backups/
+
 # The browser interface: packages and build output (`make ui-build`)
 /ui/node_modules/
 /ui/.svelte-kit/
