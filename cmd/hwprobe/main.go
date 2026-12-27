@@ -104,7 +104,7 @@ func main() {
 		}
 	}
 
-	img, _ := romloader.LoadDir("hp8593a_eeproms")
+	img, _ := romloader.LoadDir(romloader.DefaultDir())
 	rf := newLogDev(0x200000, &rfifMock{a3c: a3c})
 	pit := newLogDev(0xEF8000, bus.NewRAM(0x100))
 	clock := newLogDev(0xEF4000, device.NewClock())

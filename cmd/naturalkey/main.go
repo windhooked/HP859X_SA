@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/windhooked/HP859X_SA/internal/emutest"
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 	"github.com/windhooked/HP859X_SA/pkg/emu/device"
@@ -116,7 +115,7 @@ func sanePC(pc uint32) bool {
 // recent distinct PCs so the last sane location before the derail is visible.
 func runDerailScan(m *machine.Machine, maxCycles int) {
 	m.CPU.Reset()
-	lb := emutest.NewLoopBreaker(50)
+	lb := m.LoopBreaker()
 	const ringN = 32
 	ring := make([]uint32, 0, ringN)
 	push := func(pc uint32) {
@@ -283,7 +282,7 @@ func runFaultScan(m *machine.Machine, maxCycles int) {
 	}
 
 	m.CPU.Reset()
-	lb := emutest.NewLoopBreaker(50)
+	lb := m.LoopBreaker()
 	for done := 0; done < maxCycles; done += chunkCycles {
 		m.CPU.Run(chunkCycles)
 		lb.Check(m.CPU.Reg(cpu.PC), m.CPU.SetReg)
@@ -351,7 +350,7 @@ func runWatchA02(m *machine.Machine, maxCycles int) {
 func runDLPTrace(m *machine.Machine, maxCycles int) {
 	// Phase 1: fast-run to a margin before the ~49M derail.
 	m.CPU.Reset()
-	lb := emutest.NewLoopBreaker(50)
+	lb := m.LoopBreaker()
 	const margin = 4_000_000
 	phase1 := maxCycles - margin
 	if phase1 < 0 {
@@ -447,7 +446,7 @@ func main() {
 	dlptrace := flag.Bool("dlptrace", false, "trace the DLP name-extraction/lookup/dispatch sequence up to the derail")
 	flag.Parse()
 
-	img, err := romloader.LoadDir("hp8593a_eeproms")
+	img, err := romloader.LoadDir(romloader.DefaultDir())
 	if err != nil {
 		panic(err)
 	}
@@ -507,7 +506,7 @@ func main() {
 	var bc67Transitions []string
 	takenAt := -1
 
-	lb := emutest.NewLoopBreaker(50)
+	lb := m.LoopBreaker()
 	samples := 0
 	for done := 0; done < *runCycles; done += chunkCycles {
 		m.CPU.Run(chunkCycles)

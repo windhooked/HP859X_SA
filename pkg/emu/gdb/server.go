@@ -76,7 +76,7 @@ func New(m *machine.Machine) *Server {
 		breaks: map[uint32]bool{},
 		watchW: map[uint32]uint32{},
 		watchR: map[uint32]uint32{},
-		lb:     emutest.NewLoopBreaker(50),
+		lb:     m.LoopBreaker(),
 	}
 }
 

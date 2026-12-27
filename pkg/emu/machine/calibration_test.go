@@ -80,7 +80,7 @@ func TestCalFreq(t *testing.T) {
 	if _, ok := b.HPIBQuery("ERR?;", 3_000_000_000); !ok {
 		t.Fatal("CAL FREQ does not end")
 	}
-	long := func(a uint32) uint32 { return b.Bus.Read(a, bus.Long) }
+	long := func(a uint32) uint32 { return b.Bus.Read(b.Working(a), bus.Long) }
 	float := func(a uint32) float64 {
 		v := long(a)
 		return math.Ldexp(float64(int32(v)>>8)/(1<<23), int(int8(v)))
@@ -104,7 +104,7 @@ func TestCalFreq(t *testing.T) {
 
 	// It tunes the poles of the narrow bandwidth card too.
 	for i, want := range unit.NarrowBand.Poles {
-		if got := int(b.Bus.Read(0xFF9F68+uint32(i), bus.Byte)); got < want-2 || got > want+2 {
+		if got := int(b.Bus.Read(b.Working(0xFF9F68+uint32(i)), bus.Byte)); got < want-2 || got > want+2 {
 			t.Errorf("POLE%d = %d, want %d", i, got, want)
 		}
 	}
@@ -120,7 +120,7 @@ func TestCalFreq(t *testing.T) {
 // cannot do without: spans below 50 kHz stand still while it is 0.
 func (b bench) setSpanConstant(perHz float64) {
 	fraction, exponent := math.Frexp(perHz)
-	b.Bus.Write(0xFF9F50, bus.Long, uint32(int32(fraction*(1<<23)))<<8|uint32(uint8(exponent)))
+	b.Bus.Write(b.Working(0xFF9F50), bus.Long, uint32(int32(fraction*(1<<23)))<<8|uint32(uint8(exponent)))
 }
 
 // calFails runs CAL AMP to the end. The firmware reports a failed calibration
@@ -160,7 +160,9 @@ func (b bench) calAmp(unit device.Unit) (word func(addr uint32, i int) float64) 
 	if b.calFails("CAL AMP;") {
 		b.t.Error("CAL AMP reports a failure")
 	}
-	return func(addr uint32, i int) float64 { return float64(int16(b.Bus.Read(addr+2*uint32(i), bus.Word))) }
+	return func(addr uint32, i int) float64 {
+		return float64(int16(b.Bus.Read(b.Working(addr+2*uint32(i)), bus.Word)))
+	}
 }
 
 // CAL AMP finds the gain and bandwidth errors of an instrument.
@@ -191,15 +193,15 @@ func TestCalAmp(t *testing.T) {
 			t.Errorf("%s = %g, want %g", what, got, want)
 		}
 	}
-	near("gain DAC", float64(b.Bus.Read(0xFF9ECD, bus.Byte)), float64(unit.GainDAC[0]), 1)
+	near("gain DAC", float64(b.Bus.Read(b.Working(0xFF9ECD), bus.Byte)), float64(unit.GainDAC[0]), 1)
 	// Errors are in hundredths of a dB, against the 3 kHz filter and the step gain
 	// at a reference level of -10 dBm.
 	for i, p := range unit.Bandwidths.LC {
-		near(fmt.Sprintf("%.0f Hz filter DAC", p.Hz), float64(b.Bus.Read(0xFF9EF8+20+2*uint32(i), bus.Byte)), float64(p.DAC), 2)
+		near(fmt.Sprintf("%.0f Hz filter DAC", p.Hz), float64(b.Bus.Read(b.Working(0xFF9EF8+20+2*uint32(i)), bus.Byte)), float64(p.DAC), 2)
 		near(fmt.Sprintf("%.0f Hz filter error", p.Hz), word(0xFF9ED8, 10+i), 100*g.LC[p.DAC], 4)
 	}
 	for i, p := range unit.Bandwidths.Crystal {
-		near(fmt.Sprintf("%.0f Hz filter DAC", p.Hz), float64(b.Bus.Read(0xFF9EF9+18-2*uint32(i), bus.Byte)), float64(p.DAC), 2)
+		near(fmt.Sprintf("%.0f Hz filter DAC", p.Hz), float64(b.Bus.Read(b.Working(0xFF9EF9+18-2*uint32(i)), bus.Byte)), float64(p.DAC), 2)
 		near(fmt.Sprintf("%.0f Hz filter error", p.Hz), word(0xFF9ED8, 9-i), 100*g.Crystal[p.DAC], 4)
 	}
 	for i, dB := range g.StepGain {
@@ -232,7 +234,7 @@ func TestCalAmpNarrowBand(t *testing.T) {
 	n.Notch, n.DCLog = 110, 118
 	b.calAmp(unit)
 
-	if at := int(b.Bus.Read(0xFF9F65, bus.Byte)); at < n.Notch-4 || at > n.Notch+4 {
+	if at := int(b.Bus.Read(b.Working(0xFF9F65), bus.Byte)); at < n.Notch-4 || at > n.Notch+4 {
 		t.Errorf("notch DAC %d, want %d", at, n.Notch)
 	}
 	// Every filter now has its proper width and level.
@@ -299,7 +301,7 @@ func TestCalYTF(t *testing.T) {
 // mixerBias returns the firmware's bias DAC setting for bands 1 to 4.
 func (b bench) mixerBias() (dacs [4]int) {
 	for i := range dacs {
-		dacs[i] = int(b.Bus.Read(0xFFA02A+8*uint32(i), bus.Word))
+		dacs[i] = int(b.Bus.Read(b.Working(0xFFA02A+8*uint32(i)), bus.Word))
 	}
 	return dacs
 }

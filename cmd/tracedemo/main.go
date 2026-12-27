@@ -35,7 +35,7 @@ func main() {
 	out := flag.String("out", "screens/trace_demo.png", "output PNG")
 	flag.Parse()
 
-	rom, _ := romloader.LoadDir("hp8593a_eeproms")
+	rom, _ := romloader.LoadDir(romloader.DefaultDir())
 	m, _ := machine.New8593A(rom)
 	m.CPU.Reset()
 

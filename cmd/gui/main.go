@@ -496,7 +496,7 @@ func main() {
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
 	flag.Parse()
 
-	img, err := romloader.LoadDir("hp8593a_eeproms")
+	img, err := romloader.LoadDir(romloader.DefaultDir())
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -527,7 +527,7 @@ func main() {
 
 	g := &game{
 		m:        m,
-		lb:       emutest.NewLoopBreaker(50),
+		lb:       m.LoopBreaker(),
 		fb:       ebiten.NewImage(device.DisplayWidth, device.DisplayHeight),
 		phosphor: true, // realistic CRT look by default
 	}

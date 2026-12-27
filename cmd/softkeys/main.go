@@ -24,7 +24,7 @@ import (
 )
 
 func main() {
-	rom, err := romloader.LoadDir("hp8593a_eeproms")
+	rom, err := romloader.LoadDir(romloader.DefaultDir())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

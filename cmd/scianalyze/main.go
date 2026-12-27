@@ -61,7 +61,7 @@ func main() {
 		}
 	}
 
-	img, _ := romloader.LoadDir("hp8593a_eeproms")
+	img, _ := romloader.LoadDir(romloader.DefaultDir())
 	var enable bool
 	cm := &capMMIO{inner: device.NewHP8593AMMIO(), cap: 400_000, enable: &enable}
 

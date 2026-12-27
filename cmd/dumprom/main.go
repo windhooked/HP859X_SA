@@ -19,7 +19,7 @@ func main() {
 	if len(os.Args) > 1 {
 		out = os.Args[1]
 	}
-	img, err := romloader.LoadDir("hp8593a_eeproms")
+	img, err := romloader.LoadDir(romloader.DefaultDir())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -114,7 +114,7 @@ func category(name string) string {
 
 func main() {
 	outdir := flag.String("outdir", "docs", "output directory for the reference files")
-	romdir := flag.String("romdir", "hp8593a_eeproms", "ROM source directory")
+	romdir := flag.String("romdir", romloader.DefaultDir(), "ROM source directory")
 	notesPath := flag.String("notes", "docs/command_notes.json", "notes from the disassembly")
 	benchPath := flag.String("empirical", "docs/command_notes_empirical.json", "notes from the real instrument")
 	flag.Parse()

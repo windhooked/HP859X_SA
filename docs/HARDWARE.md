@@ -21,7 +21,8 @@ HP-IB in [HPIB_9914.md](HPIB_9914.md), and the external keyboard in [KEYBOARD_MA
 ## 1. System overview
 
 - **CPU:** Motorola 68000, 16 MHz, **big-endian**, 24-bit address bus (`AddrMask =
-  0xFFFFFF`; upper byte ignored). Firmware: **Rev L 98.06.15**, 1 MB across 4×27C020.
+  0xFFFFFF`; upper byte ignored). Firmware: **Rev L 98.06.15**, 1 MB across 4×27C020. The emulator also runs
+  94.08.22 (512 KB); RAM addresses that differ are in [firmware.go](../pkg/emu/machine/firmware.go).
 - **Reset vector** (image offset 0): `SP = 0x00FF948A`, `PC = 0x00001B34`.
 - **Emulation cores** (`pkg/emu/cpu`, behind the `cpu.CPU` interface):
   - **Musashi** (`cpu/musashi`, cgo, MAME-proven) — **PRIMARY**. Handles `ORI #imm,SR`

@@ -3,7 +3,7 @@
 The HP/Agilent 8590 series are spectrum analyzers from the 1980s and 1990s, built
 around a Motorola 68000. This project has three parts:
 
-- **An emulator** that starts the original firmware (Rev L, 98.06.15) and runs it: the
+- **An emulator** that starts the original firmware (98.06.15 or 94.08.22) and runs it: the
   screen, the menus, the sweeps and the HP-IB (GPIB) connector.
 - **A browser interface** that controls the analyzer and shows, records and measures
   its trace. It works with the emulator, and is made for the real instrument too.
@@ -26,7 +26,8 @@ This starts the emulator with test signals on its input.
 [docs/WEB_UI.md](docs/WEB_UI.md) describes everything the page can do.
 
 To see the instrument's own screen in a window and press its keys, run `make gui`
-(no Bun needed). On Linux, first install the
+(no Bun needed). To run the older firmware 94.08.22 instead of 98.06.15, add
+`ROM_DIR="hp8593a_eeproms/Firmwares/extracted/Rev. H 94.08.22"` to any `make` command. On Linux, first install the
 [libraries for Ebitengine](https://ebitengine.org/en/documents/install.html). Click the
 keys beside the screen, and turn the mouse wheel for the knob. Your keyboard works as the
 instrument's external keyboard: [docs/KEYBOARD_MAP.md](docs/KEYBOARD_MAP.md).

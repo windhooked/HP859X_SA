@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
+	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
+	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
 // syntheticCalDump builds a made-up two-band dump in CAL DUMP order.
@@ -30,10 +32,23 @@ func syntheticCalDump() []string {
 }
 
 func TestLoadCalDump(t *testing.T) {
+	t.Run("980615", func(t *testing.T) { testLoadCalDump(t, eepromDir(t), 0xFFBEF7) })
+	t.Run("940822", func(t *testing.T) { testLoadCalDump(t, olderDir(t), 0xFFBF01) })
+}
+
+// local is the address of the byte whose lowest bit is set in local control.
+func testLoadCalDump(t *testing.T, dir string, local uint32) {
 	if testing.Short() {
 		t.Skip("boots to the operating loop")
 	}
-	m := newMachine(t)
+	rom, err := romloader.LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := machine.New8593A(rom)
+	if err != nil {
+		t.Fatal(err)
+	}
 	m.CPU.Reset()
 	m.BootToOperatingWithSweep(100_000_000)
 
@@ -41,7 +56,7 @@ func TestLoadCalDump(t *testing.T) {
 	if err := m.LoadCalDump(strings.Join(want, ",")); err != nil {
 		t.Fatal(err)
 	}
-	if m.Bus.Read(0xFFBEF7, bus.Byte)&1 == 0 {
+	if m.Bus.Read(local, bus.Byte)&1 == 0 {
 		t.Error("instrument was left in remote mode")
 	}
 

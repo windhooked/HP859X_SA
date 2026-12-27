@@ -11,13 +11,25 @@ import (
 )
 
 // Calibration storage, as the firmware's CAL FETCH (ROM 0x434E6) lays it out in
-// battery-backed memory, and the working copy each block is loaded into.
+// battery-backed memory, and the working copy each block is loaded into. The
+// addresses in this file are those of firmware 980615. Both memories have the same
+// layout in 940822, at another place: see stored and working.
 var calBlocks = []struct{ ram, nv, size uint32 }{
 	{0xFF9EB6, 0x2FC016, 0x168},
 	{0xFFA096, 0x2FC91A, 0x102},
 	{0xFFA198, 0x2FCA1C, 0x102},
 	{0xFFA29A, 0x2FCB1E, 0x020},
 	{calBandInfo, calBandInfoNV, 0x078},
+}
+
+// stored translates an address in the battery-backed memory.
+func (f *firmware) stored(addr uint32) uint32 {
+	return addr - firmwares[0].battery + f.battery
+}
+
+// working translates an address in the working copy.
+func (f *firmware) working(addr uint32) uint32 {
+	return addr - firmwares[0].calibration + f.calibration
 }
 
 const (
@@ -29,8 +41,6 @@ const (
 	calBandInfo   = 0xFFA01E // eight-byte record per band; word 2, the mixer bias, is dumped
 	calBandInfoNV = 0x2FCB42 // the same, stored
 	calBandLimit  = 0x2FD508 // trace buffer, which follows the tables
-
-	calFetchStatus = 0xFFB1FA // nonzero when CAL FETCH rejects the stored data
 
 	calMaxBands = 5
 )
@@ -114,7 +124,7 @@ func (m *Machine) LoadCalDump(text string) error {
 	image := map[uint32]byte{}
 	for _, b := range calBlocks {
 		for i := uint32(0); i < b.size; i++ {
-			image[b.ram+i] = byte(m.Bus.Read(b.ram+i, bus.Byte))
+			image[b.ram+i] = byte(m.Bus.Read(m.fw.working(b.ram+i), bus.Byte))
 		}
 	}
 	put := func(w calWrite) {
@@ -132,11 +142,11 @@ func (m *Machine) LoadCalDump(text string) error {
 
 	for _, b := range calBlocks {
 		for i := uint32(0); i < b.size; i++ {
-			m.Bus.Write(b.nv+i, bus.Byte, uint32(image[b.ram+i]))
+			m.Bus.Write(m.fw.stored(b.nv+i), bus.Byte, uint32(image[b.ram+i]))
 		}
 	}
-	m.Bus.Write(calBandCount, bus.Word, uint32(len(d.bands)))
-	at := uint32(calBands)
+	m.Bus.Write(m.fw.stored(calBandCount), bus.Word, uint32(len(d.bands)))
+	at := m.fw.stored(calBands)
 	for _, b := range d.bands {
 		for _, f := range []int64{b.start, b.stop, b.step} {
 			hi, lo := calBCD(f)
@@ -149,9 +159,9 @@ func (m *Machine) LoadCalDump(text string) error {
 			at += 2
 		}
 	}
-	m.Bus.Write(calStatus, bus.Word, 0)
-	m.Bus.Write(calSum1, bus.Word, m.wordSum(0x2FC016, 0x2FC17E))
-	m.Bus.Write(calSum2, bus.Word, m.wordSum(0x2FC91A, 0x2FCB3E))
+	m.Bus.Write(m.fw.stored(calStatus), bus.Word, 0)
+	m.Bus.Write(m.fw.stored(calSum1), bus.Word, m.wordSum(m.fw.stored(0x2FC016), m.fw.stored(0x2FC17E)))
+	m.Bus.Write(m.fw.stored(calSum2), bus.Word, m.wordSum(m.fw.stored(0x2FC91A), m.fw.stored(0x2FCB3E)))
 
 	m.MMIO.SetUnit(calUnit(image, d.bands))
 
@@ -163,7 +173,7 @@ func (m *Machine) LoadCalDump(text string) error {
 	if _, ok := m.HPIBQuery("ID?;", budget); !ok {
 		return fmt.Errorf("instrument did not finish CAL FETCH")
 	}
-	if s := m.Bus.Read(calFetchStatus, bus.Word); s != 0 {
+	if s := m.Bus.Read(m.fw.calFetchStatus, bus.Word); s != 0 {
 		return fmt.Errorf("firmware rejected the calibration data (status %#04x)", s)
 	}
 	if !m.HPIBLocal(budget) {

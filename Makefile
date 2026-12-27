@@ -11,7 +11,8 @@ GODIRS  := cmd internal pkg ui/embed.go
 # The machine tests are left out here because scripts/test-machine.sh runs them.
 UNITS   := go list ./... | grep -v '/pkg/emu/machine$$'
 
-# Override on the command line, e.g. `make render OUT=screens/now.png`.
+# Override on the command line, e.g. `make render OUT=screens/now.png`. ROM_DIR=<dir>
+# runs another firmware version, see README.md.
 SHARDS  ?= 4
 CAL     ?=
 GPIB    ?=

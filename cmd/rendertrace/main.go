@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/windhooked/HP859X_SA/internal/emutest"
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
@@ -20,10 +19,10 @@ import (
 )
 
 func main() {
-	rom, _ := romloader.LoadDir("hp8593a_eeproms")
+	rom, _ := romloader.LoadDir(romloader.DefaultDir())
 	m, _ := machine.New8593A(rom)
 	m.CPU.Reset()
-	lb := emutest.NewLoopBreaker(50)
+	lb := m.LoopBreaker()
 
 	// fast-forward exactly to the render call site
 	const renderCall = 0x184B6

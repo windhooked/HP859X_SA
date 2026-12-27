@@ -52,3 +52,20 @@ func TestBuildSizeMismatch(t *testing.T) {
 		t.Error("Build with wrong-size chip should return error")
 	}
 }
+
+// Versions before 95.02.21 have two chips.
+func TestLoadTwoChips(t *testing.T) {
+	rom, err := romloader.LoadDir(filepath.Join(eepromDir(t), "Firmwares/extracted/Rev. H 94.08.22"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rom) != romloader.ROMSize/2 {
+		t.Fatalf("%d bytes, want %d", len(rom), romloader.ROMSize/2)
+	}
+	if sp, pc := binary.BigEndian.Uint32(rom), binary.BigEndian.Uint32(rom[4:]); sp != 0xFF95EE || pc != 0x1AEC {
+		t.Errorf("reset vector %#x, %#x", sp, pc)
+	}
+	if _, err := romloader.LoadDir(t.TempDir()); err == nil {
+		t.Error("an empty directory should give an error")
+	}
+}

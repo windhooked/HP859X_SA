@@ -75,27 +75,50 @@ func joinBank(dst []byte, msb, lsb []byte) {
 	}
 }
 
-// ChipPaths holds the four canonical Rev L EEPROM file names relative to the
+// ChipPaths holds the file name patterns of the four EEPROMs relative to the
 // hp8593a_eeproms/ directory. Order matches Build's argument list:
 // lowerMSB, lowerLSB, upperMSB, upperLSB.
 var ChipPaths = [4]string{
-	"U24-98-06-15.HEX", // lower MSB
-	"U7-98-06-15.HEX",  // lower LSB
-	"U23-98-06-15.HEX", // upper MSB
-	"U6-98-06-15.HEX",  // upper LSB
+	"U24-*.HEX", // lower MSB
+	"U7-*.HEX",  // lower LSB
+	"U23-*.HEX", // upper MSB
+	"U6-*.HEX",  // upper LSB
 }
 
-// LoadDir reads the four Rev L EEPROM dumps from dir (the hp8593a_eeproms
-// directory) and returns the assembled 1 MB ROM image. Each chip dump is
-// parsed as Intel HEX (the format the firmware kit ships in).
+// DefaultDir is the ROM directory for tools that have no option for it: the
+// environment variable ROM_DIR, or else hp8593a_eeproms.
+func DefaultDir() string {
+	if dir := os.Getenv("ROM_DIR"); dir != "" {
+		return dir
+	}
+	return "hp8593a_eeproms"
+}
+
+// LoadDir reads the EEPROM dumps of one firmware version from dir, and returns the
+// assembled ROM image: 1 MB, or 512 KB for versions before 95.02.21, which have
+// only the lower bank. Each chip dump is parsed as Intel HEX (the format the
+// firmware kit ships in).
 func LoadDir(dir string) ([]byte, error) {
 	chips := [4][]byte{}
-	for i, name := range ChipPaths {
-		data, err := loadChip(filepath.Join(dir, name))
+	for i, pattern := range ChipPaths {
+		found, err := filepath.Glob(filepath.Join(dir, pattern))
 		if err != nil {
-			return nil, fmt.Errorf("romloader: %s: %w", name, err)
+			return nil, fmt.Errorf("romloader: %w", err)
 		}
-		chips[i] = data
+		if len(found) == 0 && i >= 2 {
+			continue
+		}
+		if len(found) != 1 {
+			return nil, fmt.Errorf("romloader: %s has %d files %s, want 1", dir, len(found), pattern)
+		}
+		if chips[i], err = loadChip(found[0]); err != nil {
+			return nil, fmt.Errorf("romloader: %s: %w", found[0], err)
+		}
+	}
+	if chips[2] == nil && chips[3] == nil {
+		rom := make([]byte, ROMSize/2)
+		joinBank(rom, chips[0], chips[1])
+		return rom, nil
 	}
 	return Build(chips[0], chips[1], chips[2], chips[3])
 }

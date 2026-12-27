@@ -136,6 +136,8 @@ type Machine struct {
 	// ISR at ROM 0x3ECE) resolve uniformly — without each call site hand-pulsing
 	// IRQ5. See docs/HPIB_E2E_FLOW.md "CORRECTION (2026-06-02)".
 	Timer Timer
+
+	fw *firmware
 }
 
 // Timer models the periodic IRQ5 timer-tick source. Period is the number of
@@ -152,12 +154,13 @@ type Timer struct {
 // 5-minute OVEN COLD message ends at 300,000 ticks (ROM 0x4DF4A).
 const timerTickHz = 1000
 
-// New8593A creates a Machine loaded with romImage. The image must be exactly
-// 512 KB (ROMSize bytes); it is mapped read-only at address 0.
+// New8593A creates a Machine loaded with romImage, 512 KB or 1 MB, which is mapped
+// read-only at address 0.
 // RAM regions are zero-initialised.
 // The 4 KB MMIO window at 0xFFF000–0xFFFFFF is backed by device stubs that
 // return ready/idle values for hardware polling loops.
 func New8593A(romImage []byte) (*Machine, error) {
+	fw := firmwareOf(romImage)
 	b := &bus.Bus{}
 
 	// Unmapped reads return 0x00 — keeps the boot sequence moving past
@@ -195,13 +198,13 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// address is 0 (uninitialised), which the firmware shows as "ADDRESS 0" and
 	// which prevents HP-IB talk/listen addressing from ever matching. Seed the
 	// HP default (18) so the instrument has a valid address out of the box.
-	calRAM.Write(0, bus.Byte, uint32(DefaultHPIBAddress))
+	b.Write(fw.battery, bus.Byte, uint32(DefaultHPIBAddress))
 
 	// The mixer bias of each band is stored there too. The firmware's defaults
 	// leave it alone (ROM 0x43216), so an instrument with blank memory has no bias
 	// and hardly sees signals above 2.9 GHz, until INITMXRDATA sets these.
 	for band, dac := range device.DefaultMixerBias {
-		calRAM.Write(calBandInfoNV+uint32(band)*8+4-CalRAMBase, bus.Word, uint32(dac))
+		b.Write(fw.stored(calBandInfoNV)+uint32(band)*8+4, bus.Word, uint32(dac))
 	}
 
 	c, err := musashi.New(b)
@@ -210,7 +213,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 	}
 
 	m := &Machine{
-		Bus: b, CPU: c, ROM: rom, CalNVRAM: calNVRAM, CalRAM: calRAM,
+		fw: fw, Bus: b, CPU: c, ROM: rom, CalNVRAM: calNVRAM, CalRAM: calRAM,
 		ATKeyboard: atKbd, Clock: clock,
 		TestRAM: testRAM, RAM: ram, MMIO: mmio,
 		Timer: Timer{Period: cpuClockHz / timerTickHz, ServiceCost: bootIRQServiceCost, Enabled: true},
@@ -227,13 +230,10 @@ func New8593A(romImage []byte) (*Machine, error) {
 
 	mmio.Sweep.Segment = m.segment
 
-	mmio.Sweep.SweepTime = func() float64 { return float64(b.Read(0xFFB0A2, bus.Long)) * 1e-6 }
+	mmio.Sweep.SweepTime = func() float64 { return float64(b.Read(fw.sweepTime, bus.Long)) * 1e-6 }
 
 	return m, nil
 }
-
-// traceBufStart is where the capture handlers store the first trace point.
-const traceBufStart = 0x2FD508
 
 // maxSweepStep is the most sweep time, in cycles, that one driveSweepCycle call
 // makes up for, so that a caller that ran the CPU alone gets no burst of readings.
@@ -243,40 +243,32 @@ const maxSweepStep = 10 * bootChunkCycles
 // trigger mode is in bits 11-13 of its settings word.
 func (m *Machine) tvTriggered() bool {
 	const tvMode = 5
-	return m.Bus.Read(0xFFB072, bus.Word)>>11&7 == tvMode
+	return m.Bus.Read(m.fw.settings, bus.Word)>>11&7 == tvMode
 }
 
 // fastSweep reports whether the firmware is digitizing the sweep with a fast
 // converter instead of taking the readings itself.
-func (m *Machine) fastSweep() bool { return m.Bus.Read(0xFFA9A0, bus.Word)&0x8000 == 0 }
-
-// sweepSegment is where the firmware keeps the number of the sweep segment in
-// progress.
-const sweepSegment = 0xFFB0C8
+func (m *Machine) fastSweep() bool { return m.Bus.Read(m.fw.sweepConfig, bus.Word)&0x8000 == 0 }
 
 // segmentTime returns the time for the sweep segment in progress, in seconds. A
 // span that crosses bands has more than one, each with its own time.
 func (m *Machine) segmentTime() float64 {
-	const (
-		segmented = 0xFFADC4 // negative if the span has several segments
-		times     = 0xFFAEA0 // microseconds
-	)
-	if m.Bus.Read(segmented, bus.Word)&0x8000 == 0 {
+	if m.Bus.Read(m.fw.segmented, bus.Word)&0x8000 == 0 {
 		return m.MMIO.Sweep.SweepTime()
 	}
-	n := m.Bus.Read(sweepSegment, bus.Word)
-	return float64(m.Bus.Read(times+4*n, bus.Long)) * 1e-6
+	n := m.Bus.Read(m.fw.segment, bus.Word)
+	return float64(m.Bus.Read(m.fw.segmentTimes+4*n, bus.Long)) * 1e-6
 }
 
 // cpuClockHz is the 68000's clock.
 const cpuClockHz = 16e6
 
 // traceBufIndex derives the current sweep-point index from the capture pointer
-// A5 when it points inside the trace buffer (0x2FD508 .. bf30], else ok=false.
+// A5 when it points inside the trace buffer, else ok=false.
 // A5 is the IRQ6 capture handler's store pointer, so
 // during any store the index is exactly the slot about to be written.
 func (m *Machine) traceBufIndex() (int, bool) {
-	const bufStart = 0x2FD508 // trace buffer base (docs/TRACE_DISPLAY_PATH.md)
+	bufStart := m.Bus.Read(m.fw.traceBuffer, bus.Long)
 	a5 := m.CPU.Reg(cpu.A5)
 	if a5 < bufStart || a5 >= bufStart+0x400 {
 		return 0, false
@@ -293,7 +285,7 @@ const DefaultHPIBAddress = 18
 // (befc, ROM 0x3a22). Call before booting. addr is masked to the valid 5-bit
 // HP-IB range (0–30).
 func (m *Machine) SetHPIBAddress(addr byte) {
-	m.CalRAM.Write(0, bus.Byte, uint32(addr&0x1f))
+	m.Bus.Write(m.fw.battery, bus.Byte, uint32(addr&0x1f))
 	if m.MMIO.GPIB != nil {
 		m.MMIO.GPIB.PrimaryAddr = addr & 0x1f
 	}
@@ -358,7 +350,12 @@ func (m *Machine) RunTimed(cycles int) {
 // BootToOperatingFaithful. The only injected stimulus either path genuinely
 // needs is the IRQ5 timer tick (real hardware the emulator must supply).
 func (m *Machine) BootToOperating(maxCycles int) {
-	m.bootLoop(maxCycles, emutest.NewLoopBreaker(bootBreakThresh))
+	m.bootLoop(maxCycles, m.LoopBreaker())
+}
+
+// LoopBreaker returns a LoopBreaker for the firmware in the ROM.
+func (m *Machine) LoopBreaker() *emutest.LoopBreaker {
+	return emutest.NewLoopBreaker(bootBreakThresh, m.fw.loops...)
 }
 
 // BootToOperatingFaithful runs the firmware to its operating loop the way real
@@ -382,7 +379,7 @@ func (m *Machine) BootToOperatingFaithful(maxCycles int) {
 func (m *Machine) BootToOperatingWithSweep(maxCycles int) {
 	m.SweepDrive = true
 	m.MMIO.SweepActive = true
-	m.bootLoop(maxCycles, emutest.NewLoopBreaker(bootBreakThresh))
+	m.bootLoop(maxCycles, m.LoopBreaker())
 }
 
 // bootLoop is the shared boot driver: run in chunks, optionally break known
@@ -465,11 +462,8 @@ func (m *Machine) sweepElapsed() float64 {
 // trace buffer does not show it, because the firmware also stops a sweep at the
 // marker to count the signal (ROM 0x1D33C).
 func (m *Machine) segment() (first, points int) {
-	const (
-		starts = 0xFFAE88
-		total  = 401 // points in a trace
-	)
-	at := starts + 4*m.Bus.Read(sweepSegment, bus.Word)
+	const total = 401 // points in a trace
+	at := m.fw.segmentStarts + 4*m.Bus.Read(m.fw.segment, bus.Word)
 	first = int(m.Bus.Read(at, bus.Long))
 	return first, min(int(m.Bus.Read(at+4, bus.Long)), total) - first
 }

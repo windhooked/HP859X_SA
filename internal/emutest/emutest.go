@@ -72,6 +72,7 @@ type LoopBreaker struct {
 	outside    int            // consecutive chunks with PC outside all loops
 	thresh     int            // in-range chunks before breaking
 	hysteresis int            // outside chunks before resetting in-range counts
+	loops      []Loop
 }
 
 // NewLoopBreaker returns a LoopBreaker that triggers after thresh consecutive
@@ -79,20 +80,25 @@ type LoopBreaker struct {
 // consecutive out-of-range calls required before the loop counts are reset
 // (prevents brief excursions — e.g. the NOT sub-loop at 0x2184 between two
 // compare-body iterations — from resetting the count prematurely).
-func NewLoopBreaker(thresh int) *LoopBreaker {
+//
+// loops are the loops to break, by default those of firmware 980615.
+func NewLoopBreaker(thresh int, loops ...Loop) *LoopBreaker {
+	if loops == nil {
+		loops = hp8593aLoops
+	}
 	return &LoopBreaker{
+		loops:      loops,
 		counts:     make(map[uint32]int),
 		thresh:     thresh,
 		hysteresis: 10, // 10 consecutive out-of-range chunks to reset counts
 	}
 }
 
-// loopDef describes a firmware delay / test loop that LoopBreaker can
-// force-exit.
-type loopDef struct {
-	lo, hi uint32  // inclusive PC range of the loop body
-	reg    cpu.Reg // register to overwrite on break
-	val    uint32  // break value (0 for countdown regs; end-address−2 for A2)
+// Loop describes a firmware delay / test loop that LoopBreaker can force-exit.
+type Loop struct {
+	Lo, Hi uint32  // inclusive PC range of the loop body
+	Reg    cpu.Reg // register to overwrite on break
+	Val    uint32  // break value (0 for countdown regs; end-address−2 for A2)
 }
 
 // hp8593aLoops lists the delay / test loops observed during HP 8593A Rev L
@@ -117,9 +123,9 @@ type loopDef struct {
 //     (Rev L equivalent of 17.12.90's 0x2182–0x21F6 march RAM test.)
 //
 // More loops will be added as they are observed in `cmd/tracestall` output.
-var hp8593aLoops = [...]loopDef{
-	{lo: 0x454A, hi: 0x456A, reg: cpu.D0, val: 0x00000000}, // Rev L ROM checksum inner
-	{lo: 0x4784, hi: 0x47F6, reg: cpu.A2, val: 0x00FFBFFE}, // Rev L march RAM test
+var hp8593aLoops = []Loop{
+	{Lo: 0x454A, Hi: 0x456A, Reg: cpu.D0, Val: 0x00000000}, // Rev L ROM checksum inner
+	{Lo: 0x4784, Hi: 0x47F6, Reg: cpu.A2, Val: 0x00FFBFFE}, // Rev L march RAM test
 }
 
 // Check examines pc and, if it is inside a known delay loop that has been
@@ -127,14 +133,13 @@ var hp8593aLoops = [...]loopDef{
 // the loop-control register to the break value via setter.
 // Returns true if a loop was broken this call.
 func (lb *LoopBreaker) Check(pc uint32, setter func(r cpu.Reg, v uint32)) bool {
-	for i := range hp8593aLoops {
-		l := &hp8593aLoops[i]
-		if pc >= l.lo && pc <= l.hi {
+	for _, l := range lb.loops {
+		if pc >= l.Lo && pc <= l.Hi {
 			lb.outside = 0 // back inside a loop; don't count out-of-range
-			lb.counts[l.lo]++
-			if lb.counts[l.lo] > lb.thresh {
-				setter(l.reg, l.val)
-				lb.counts[l.lo] = 0
+			lb.counts[l.Lo]++
+			if lb.counts[l.Lo] > lb.thresh {
+				setter(l.Reg, l.Val)
+				lb.counts[l.Lo] = 0
 				return true
 			}
 			return false

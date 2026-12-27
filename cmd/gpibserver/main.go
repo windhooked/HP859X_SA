@@ -31,7 +31,7 @@ func main() {
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
 	demo := flag.Bool("demo", false, "put changing test signals on the input")
 	comb := flag.Bool("comb", false, "connect the input to COMB OUT, for CAL YTF, instead of CAL OUT")
-	romDir := flag.String("rom", "hp8593a_eeproms", "ROM directory")
+	romDir := flag.String("rom", romloader.DefaultDir(), "ROM directory")
 	flag.Parse()
 
 	rom, err := romloader.LoadDir(*romDir)

@@ -27,7 +27,8 @@ Start here; the detail lives in the documents linked below.
 
 **Next on the bench:** `python backup859x.py --visa GPIB0::7::INSTR --check`, which tests whether this unit has the
 commands that read any memory, and then the same without `--check` to save its calibration memory and ROM. How it
-works: [GPIB_MEMORY_ACCESS.md](GPIB_MEMORY_ACCESS.md). Tested on the emulator only.
+works: [GPIB_MEMORY_ACCESS.md](GPIB_MEMORY_ACCESS.md). Tested on the emulator with
+this unit's firmware version.
 
 **Blocked:** running any of this from Linux. See "Linux status" below.
 

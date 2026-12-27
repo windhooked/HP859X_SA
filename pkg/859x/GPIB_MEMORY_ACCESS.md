@@ -4,7 +4,8 @@
 > that it cannot. They had looked at the wrong routines, because the lookup rule for commands was wrong; see
 > [COMMAND_REFERENCE.md](../../docs/COMMAND_REFERENCE.md). Tested on the emulator with the Rev L firmware
 > (`TestMemoryCommands`). **Not yet tried on the real 8593E**, whose firmware is older (940822). The archived ROM of
-> that version (Rev. H) has `MRD`, `MRDB`, `RDDBL` and `MBRD` too: its tables lead to the same routines, moved.
+> that version (Rev. H) has `MRD`, `MRDB`, `RDDBL` and `MBRD` too, and they work when the emulator runs it
+> (`TestOlderFirmware`).
 
 ## Making a backup
 
@@ -23,13 +24,15 @@ python backup859x.py --emulator                         try it without the instr
 - **It only reads.** It can send `ID?`, `REV?`, `SER?`, the impossible command `ZQZXNOTACMD?`, and `MRD` and `MBRD`
   inside the three memories below. `HD;` goes before each `MRD` and `MBRD`, see the warning below.
 - **It reads everything twice**, and again if the two differ. Memory that the firmware is using may really change: the
-  manifest lists those addresses. In the emulator they are all in the trace buffer, `0x2FD508–0x2FD829`.
+  manifest lists those addresses. In the emulator most are in the trace buffer: `0x2FD508–0x2FD829` with firmware
+  98.06.15, `0x201058–0x201379` with 94.08.22.
 - **Output:** `backups/<model>_<serial>_<time>/` with `calibration.bin`, `battery.bin`, `rom.bin` and `manifest.json`
   (addresses, SHA-256, `complete`). Git ignores the folder, because it holds the data of one instrument. Copy it to a
   safe place.
 - **ROM size:** 512 KB for firmware before 950221, which doubled the memory, and 1 MB from then on.
 
-Tested on the emulator with Rev L: `rom.bin` is the same as the ROM image, byte for byte. Not yet run on the real unit.
+Tested on the emulator with firmware 98.06.15 and 94.08.22: `rom.bin` is the same as the ROM image, byte for byte. Not
+yet run on the real unit.
 If its ROM is the same as the archived Rev. H 94.08.22, the SHA-256 of `rom.bin` is
 `37525c7ba7222e52d2a6f87f34b2af7aae503f22d3827adc19247f0d8339f92a`.
 
@@ -54,12 +57,12 @@ MRD 4096;       20217                    the ROM holds 4EF9 at 0x1000
 MBRD 4096,16;   #A <00 10> 4E F9 ...     the 16 bytes from 0x1000
 ```
 
-What is worth reading (addresses from the Rev L firmware; the memory map is the same for all revisions):
+What is worth reading:
 
 | Memory | Command |
 |---|---|
-| Battery-backed calibration and state, `0x2FC000–0x2FFFFF` | `MBRD 3129344,16384;` |
-| Calibration SRAM, `0x200000–0x20FFFF` | `MBRD 2097152,16384;` and three more, 16384 further each |
+| Battery-backed calibration and state in 98.06.15, `0x2FC000–0x2FFFFF` | `MBRD 3129344,16384;` |
+| Calibration SRAM, `0x200000–0x20FFFF`; 94.08.22 keeps its calibration and state here | `MBRD 2097152,16384;` and three more, 16384 further each |
 | Firmware ROM, `0x000000–0x0FFFFF`, or to `0x07FFFF` before firmware 950221 | `MBRD 0,16384;` and 63 more, or 31 |
 
 **On the real unit, read before trusting it.** The firmware ignores commands that it does not know, and then answers

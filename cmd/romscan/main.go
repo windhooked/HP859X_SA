@@ -167,7 +167,7 @@ func classify(rom []byte, off uint32, size uint32) sig {
 }
 
 func main() {
-	rom, err := romloader.LoadDir("hp8593a_eeproms")
+	rom, err := romloader.LoadDir(romloader.DefaultDir())
 	if err != nil {
 		panic(err)
 	}

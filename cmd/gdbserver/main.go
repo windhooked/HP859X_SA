@@ -25,7 +25,7 @@ func main() {
 	operating := flag.Bool("operating", false, "full sweep-driven boot to the live operating loop (normal run level) before serving")
 	opCycles := flag.Int("opcycles", 250_000_000, "cycle budget for -operating boot")
 	hpibCmd := flag.String("hpib", "", "install Option 041 + send this LF-terminated HP-IB command before serving (e.g. -hpib MEASOFF)")
-	romdir := flag.String("rom", "hp8593a_eeproms", "ROM directory")
+	romdir := flag.String("rom", romloader.DefaultDir(), "ROM directory")
 	flag.Parse()
 
 	rom, err := romloader.LoadDir(*romdir)

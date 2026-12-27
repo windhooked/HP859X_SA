@@ -87,13 +87,19 @@ func TestBootWithHPIBOption(t *testing.T) {
 // with a timeout, and the firmware shows ADC-TIME FAIL when one overruns. It
 // sweeps the full span in segments, each ending at its own point in the buffer.
 func TestPresetSweepsBeatTheirTimeout(t *testing.T) {
-	b := newBench(t, nil)
-	const (
-		timedOut  = 0x17484 // about to show ADC-TIME FAIL
-		ended     = 0x1748A
-		fastSweep = 0xFFA9A0 // negative unless the fast converter takes the sweep
-		bufferEnd = 0xFFBF30
-	)
+	t.Run("980615", func(t *testing.T) {
+		testPresetSweeps(t, newBench(t, nil), 0x17484, 0xFFA9A0, 0xFFBF30)
+	})
+	t.Run("940822", func(t *testing.T) {
+		testPresetSweeps(t, olderBench(t), 0x1688A, 0xFFAA2A, 0xFFBF34)
+	})
+}
+
+// timedOut is the ROM address where the firmware is about to show ADC-TIME FAIL,
+// and fastSweep a variable that is negative unless the fast converter takes the
+// sweep.
+func testPresetSweeps(t *testing.T, b bench, timedOut, fastSweep, bufferEnd uint32) {
+	ended := timedOut + 6
 	var sweeps, fails, short int
 	b.Bus.OnRead = func(addr uint32, _ bus.Size, _ uint32) {
 		switch addr {
