@@ -387,16 +387,3 @@ func TestConverterReferences(t *testing.T) {
 		t.Errorf("full-scale fast video reads %#x", got)
 	}
 }
-
-func TestSweepRunning(t *testing.T) {
-	m := NewHP8593AMMIO()
-	for _, c := range []struct {
-		v    uint32
-		want bool
-	}{{0x4, false}, {0x8, true}, {0xE, true}, {0x4, false}} {
-		m.Write(0x300, bus.Word, c.v)
-		if got := m.SweepRunning(); got != c.want {
-			t.Errorf("control %#x: running = %v, want %v", c.v, got, c.want)
-		}
-	}
-}

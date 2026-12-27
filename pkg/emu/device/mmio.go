@@ -47,11 +47,9 @@ func (m *HP8593AMMIO) guardDisplayPort(addr uint32, sz bus.Size, isWrite bool) {
 //
 // Known register clusters (offsets from 0xFFF000):
 //
-//	0x000–0x00F   82C55A PPI — front-panel I/O (control at 0x007)
-//	0x200         sweep-start latch (word, written from IRQ1/6 handlers)
-//	                bit 13 = "sweep active/trigger"
-//	0x300         sweep-status register (word, written from IRQ1/5/6 handlers)
-//	                bit 12 = "sweep hardware ready" — polled at 0xF608/0xF626/0xF66E
+//	0x001–0x007   Intel 8254 timer, odd bytes; counter 0 times the readings
+//	0x200         converter: readings, input select (see sweepcontrol.go)
+//	0x300         sweep control and status (see sweepcontrol.go)
 //	0x400         ADC/sweep DAC output register (word, written by IRQ5 handler)
 //	0x5FC–0x5FF   SCI/display controller:
 //	                0x5FC (W): command word
@@ -90,43 +88,6 @@ func (m *HP8593AMMIO) displayStatus() uint32 {
 		return sciStatusReady
 	}
 	return uint32(m.Display.ReadStatus())
-}
-
-// sweepStatusOffset is the word offset of the sweep-status register.
-// The firmware polls bit 12 (0x1000 = "sweep hardware ready") at
-// multiple points during the main-loop entry sequence (first observed at
-// 0xF608). In real hardware this bit is set by the sweep/ADC hardware when
-// a new sweep sample is available; the emulator asserts it permanently so
-// that display-update loops do not stall waiting for the sweep clock.
-const sweepStatusOffset = 0x300
-
-// sweepStatusReady is OR'd into all word reads of sweepStatusOffset.
-// Bit 12 = sweep-hardware-ready. Additional bits (e.g. 0x0004 = sweep-step
-// mode) are preserved from whatever the firmware wrote.
-const sweepStatusReady = uint32(0x1000)
-
-// Sweep-wait PC regions: a 0xFFF300 read from inside these is the firmware
-// waiting for a sweep (spectrum display only). measRegion covers the measurement
-// /sweep-processor fcn.171f6 (the sweep-waits at 0x1723A/0x17258/0x17460);
-// opWaitRegion covers fcn.18568's idle-wait read at 0x188BA. The background poll
-// (0x3F00) and the op-tick entry read (0x18570) are deliberately outside both,
-// so CAL DISP / menus — which reach only those — never open the sweep gate.
-const (
-	measRegionLo = 0x017000
-	measRegionHi = 0x017600
-	opWaitLo     = 0x018800
-	opWaitHi     = 0x0188F0
-)
-
-// ConsumeSweepRegionPoll reports whether the firmware has read the sweep-status
-// register from one of its sweep-wait code regions since the last call, then
-// clears the flag. The analog sweep driver uses it (with a short hold) to keep
-// injecting while the firmware is sweeping and to stop once it isn't (CAL DISP /
-// menus reach neither region). Requires PCFunc to be set.
-func (m *HP8593AMMIO) ConsumeSweepRegionPoll() bool {
-	v := m.sweepRegionPoll
-	m.sweepRegionPoll = false
-	return v
 }
 
 // 0xFFF75C / 0xFFF75E are an indirect register-select-and-data pair —
@@ -213,7 +174,12 @@ type HP8593AMMIO struct {
 	// 0x77E. Change it before the CPU starts.
 	SystemID [4]uint16
 
-	sweepControl uint16 // last word written to 0x300
+	sweepControl uint16    // last word written to 0x300
+	readingTimer timer8254 // 0x001-0x007
+
+	// Triggered reports whether the selected trigger has occurred. Nil means a
+	// sweep starts as soon as the firmware asks for one.
+	Triggered func() bool
 
 	// HPIB models the TMS9914A IEEE-488 controller at MMIO offset
 	// 0x600..0x61F. The firmware initialises it during boot then leaves
@@ -257,18 +223,6 @@ type HP8593AMMIO struct {
 	// repeats.
 	sweepPoint  int
 	SweepPoints int
-
-	// PCFunc, if set, returns the current CPU PC (the machine wires it to
-	// m.CPU.Reg(PC)). It lets the sweep-status read handler classify a 0xFFF300
-	// read by WHERE it came from: the firmware polls it from its sweep-wait code
-	// (the measurement processor fcn.171f6, ROM 0x171xx, and the operating-loop
-	// idle-wait at 0x188BA) only while displaying the spectrum. A non-sweep screen
-	// (CAL DISP, menus) reaches neither — it touches 0xFFF300 only via the sparse
-	// background poll (ROM 0x3F00). So a read from a sweep-wait PC is the genuine,
-	// injection-independent "I am sweeping" signal the analog sweep driver gates
-	// on. See ConsumeSweepRegionPoll + machine.driveSweepCycle.
-	PCFunc          func() uint32
-	sweepRegionPoll bool
 
 	// Sweep is the analog-model sweep engine backing the 0xFFF200 video-ADC
 	// reads (faithful spectrum: CAL peak + noise floor). See sweepengine.go.
@@ -414,19 +368,12 @@ func (m *HP8593AMMIO) ResetSweep() {
 	}
 }
 
-// sweepRunBit is set in 0x300 by every start mode and cleared to stop.
-const sweepRunBit = 0x08
-
-// SweepRunning reports whether the firmware has a sweep started, or its trigger
-// armed.
-func (m *HP8593AMMIO) SweepRunning() bool { return m.sweepControl&sweepRunBit != 0 }
-
 // writeAnalogControl passes a word write to the sweep model and option cards.
 func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
 	switch addr {
-	case 0x200:
+	case converterOffset:
 		m.Sweep.adcInput = v
-	case 0x300:
+	case sweepStatusOffset:
 		m.sweepControl = v
 	case 0x740:
 		m.NBW.write(v)
@@ -471,12 +418,6 @@ func NewHP8593AMMIO() *HP8593AMMIO {
 	// SCI/display controller: pre-assert all ready bits so every firmware
 	// polling pattern (bits 0, 1, and 2) returns immediately.
 	m.b[sciStatusOffset] = byte(sciStatusReady)
-
-	// Sweep-status register: pre-assert "ready" (bit 12).
-	// The Read override also ORs this in, but pre-seeding the backing store
-	// means read-modify-write sequences (ori, bset …) do not clear it.
-	m.b[sweepStatusOffset] = byte(sweepStatusReady >> 8)     // high byte: 0x10
-	m.b[sweepStatusOffset+1] = byte(sweepStatusReady & 0xFF) // low byte: 0x00
 
 	// TMS9914A HP-IB (base offset 0x600):
 	// IS0 (offset 0x600) = 0x00: no interrupt assertions at idle.
@@ -595,18 +536,8 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 		if addr == 0x5FC {
 			return (v & 0xFF00) | m.displayStatus()
 		}
-		// Sweep-status register: OR in the "ready" bit regardless of the stored
-		// value so every firmware polling pattern returns immediately. Flag the
-		// read when it comes from a sweep-wait code region — the signal the analog
-		// sweep driver gates injection on (ConsumeSweepRegionPoll).
 		if addr == sweepStatusOffset {
-			if m.PCFunc != nil {
-				if pc := m.PCFunc(); (pc >= measRegionLo && pc <= measRegionHi) ||
-					(pc >= opWaitLo && pc <= opWaitHi) {
-					m.sweepRegionPoll = true
-				}
-			}
-			return v | sweepStatusReady
+			return m.sweepStatus()
 		}
 		// Display data port (0x5FE): the read FIFO, filled by RD (the POST
 		// display-RAM test at ROM 0xD6B2) and RPR (the trace pattern pointer).
@@ -688,6 +619,10 @@ func (m *HP8593AMMIO) Write(addr uint32, sz bus.Size, val uint32) {
 		case 0x5FE:
 			m.Display.WriteData(uint16(val))
 		}
+	}
+
+	if sz == bus.Byte && addr < 8 && addr&1 != 0 {
+		m.readingTimer.write(int(addr>>1), uint8(val))
 	}
 
 	// Analog-bus dispatch: 0xFFF75C latches the select; 0xFFF75E is the

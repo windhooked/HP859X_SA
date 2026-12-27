@@ -12,8 +12,9 @@ func (m *Machine) ServiceHPIB() {
 // RunHPIB advances the instrument for up to maxCycles with the timer, sweep and
 // HP-IB chip live, stopping early once done returns true.
 func (m *Machine) RunHPIB(maxCycles int, done func() bool) bool {
-	for ran := 0; ran < maxCycles; ran += bootChunkCycles {
-		m.pumpTimer(m.CPU.Run(bootChunkCycles))
+	for end := m.CPU.Cycles() + uint64(maxCycles); m.CPU.Cycles() < end; {
+		m.CPU.Run(bootChunkCycles)
+		m.pumpTimer()
 		m.ServiceHPIB()
 		m.DriveOneSweepChunk()
 		if done != nil && done() {

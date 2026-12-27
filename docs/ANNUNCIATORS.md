@@ -29,9 +29,11 @@ them and how modelable they are.
   `ADC-GND`/`ADC-2V` need **mux-aware ADC detector values** at the ground / +2V
   reference channels (ties to the analog conversion model in `analogbus.go`).
   Black-box injection is fragile — ramping `0x200A3C` + IRQ6 re-broke ADC-TIME.
-- **OVEN COLD / REF UNLOCK** are 10 MHz-reference status (oven-warm comparator /
-  PLL lock). Their exact read site was not pinned in this pass; they are not the
-  `0xFFF614/616` board-config path.
+- **OVEN COLD** (code `0x1B`) is a timer: it shows until the millisecond clock
+  `0xFFBF12` passes 300,000, if the oven reference is fitted (ROM `0x4DF34`).
+- **REF UNLOCK** (`0x2B`) and **SMPLR UNLCK** (`0x2F`) are lock bits 0 and 1 of A7
+  register 7 (ROM `0x22784`, `0x23DFC`). **Solved 2026-12-27:** the model now reports
+  both locked. A photo of the real 8593E after switch-on shows only `OVEN COLD`.
 
 ## Assessment
 

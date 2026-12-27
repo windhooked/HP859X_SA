@@ -56,9 +56,8 @@ var a7LogOn = os.Getenv("A7_LOG") != ""
 //	reg 4  W  starts a count.
 //	reg 5  W  10 MHz TIMEBASE reference DAC (8-bit; cal NVRAM 0x2FC037).
 //	reg 6  W  analog control/mode latch (band/lock-strobe/span-mode bits).
-//	reg 7  R  status/ID: bit1 = YTO lock-error, bit3 = hardware variant
-//	          (b213.4: ÷3 vs ÷40 chain split). Register-file zero default =
-//	          no lock error, variant B — the values the working boot sees.
+//	reg 7  R  status: lock bits, oven, hardware variant (b213.4: ÷3 vs ÷40
+//	          chain split) and the counter's remainder. See a7RefLocked.
 //
 // NOTE the YTO coil DACs are NOT here: FM/fine/coarse are direct word ports
 // 0xFFF700/702/704 (shadows B1A4/B1A6/B1A8) — see HP8593AMMIO.YTOCoilDACs.
@@ -93,6 +92,14 @@ func (a *a7IOBus) reg() int { return int((a.sel >> 8) & 0x0F) }
 
 // a7FineCount are the bits of register 6 that select the counter's fine mode.
 const a7FineCount = 0x11
+
+// Status bits in register 7. The firmware shows REF UNLOCK (ROM 0x22784) or SMPLR
+// UNLCK (ROM 0x23DFC) when one is clear. Two more bits are 0 here: bit 2 says that
+// the oven reference is fitted (ROM 0x227BA) and bit 3 selects the hardware variant.
+const (
+	a7RefLocked     = 1 << 0 // the third converter's oscillator follows the 10 MHz reference
+	a7SamplerLocked = 1 << 1 // the sampling oscillator follows its divider chain
+)
 
 // timerAddr returns the counter address in the select word.
 func (a *a7IOBus) timerAddr() int { return int(a.sel >> 13 & 3) }
@@ -158,8 +165,8 @@ func (a *a7IOBus) writeData(v uint16) {
 }
 
 // readData returns the selected register's value: the counter for register 3, the
-// prescaler's remainder in bits 4-7 of register 7, and otherwise the last word
-// written.
+// status for register 7, with the prescaler's remainder in bits 4-7, and otherwise
+// the last word written.
 func (a *a7IOBus) readData() uint16 {
 	if a7LogOn {
 		v := A7ReadHist[a.reg()]
@@ -169,7 +176,7 @@ func (a *a7IOBus) readData() uint16 {
 	case 3:
 		return uint16(a.counter.read(a.timerAddr()))
 	case 7:
-		return a.regs[7]&^0xF0 | a.counter.residue<<4
+		return a7RefLocked | a7SamplerLocked | a.counter.residue<<4
 	default:
 		return a.regs[a.reg()]
 	}

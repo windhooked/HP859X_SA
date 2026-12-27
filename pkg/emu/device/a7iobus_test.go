@@ -128,3 +128,16 @@ func TestMMIO_YTOCoilDACs(t *testing.T) {
 		t.Fatalf("YTOCoilDACs = %#04x/%#04x/%#04x, want 0x0800/0x0123/0x0ABC", fm, fine, coarse)
 	}
 }
+
+// TestA7IOBus_Status: both oscillators are locked, whatever was written to the
+// register, and the oven and variant bits stay clear.
+func TestA7IOBus_Status(t *testing.T) {
+	var a a7IOBus
+	a.writeSelect(7 << 8)
+	for _, v := range []uint16{0, 0xFFFF} {
+		a.writeData(v)
+		if got := a.readData(); got != a7RefLocked|a7SamplerLocked {
+			t.Errorf("status %#x after writing %#x", got, v)
+		}
+	}
+}

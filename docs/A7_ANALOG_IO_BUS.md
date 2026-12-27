@@ -151,7 +151,7 @@ the live mode shadow OR'd into every access. **[V]**
 | **4** | W | **starts the counter gate**; only ever written with 0 (`fcn.227e0`, sole caller `0x22876`) | | [V] |
 | **5** | W | **10 MHz TIMEBASE reference DAC** (8-bit): live shadow RAM `0x9ED7`, cal-NVRAM byte `0x2FC037` (checksummed store via `fcn.42f60`, slot `0x3d6`); mixer-bias excluded (band-indexed per ROM strings `"mixer bias B <band>"`) | writer `0x22574` (slot `0x514`); callers `0x141e6/0x160e2/0x42f76/0x435b6/0x4e206` | [V] path / [M] label |
 | **6** | W | **analog control/mode latch**: band/mode values `0x41`(variant)/`0x04`, `0x82`, `7`, `1`; AD7C bit3 mirrored = YTO-lock strobe (two-point check toggles it, `fcn.23d30`); AD7C bit5 = main/FM span mode (`fcn.23362`) | writer `fcn.224c0`; callers `0x22b98…0x23d5c` | [V] mech / [M] bits |
-| **7** | R(/W strobe) | **status/ID**: bit0 → annunciator `0x2b` (`fcn.22784`); **bit1 = lock-error** (two-point YTO check); bit2 = status (`fcn.227ba`); **bit3 = hardware variant** → `b213.4` + scale consts `AD88–AD8E` (`fcn.22342`); dual-mode read after `reg7←7` strobe (`fcn.2273c`) | | [V] |
+| **7** | R(/W strobe) | **status/ID**: **bit0 = locked to the 10 MHz reference**, clear shows `REF UNLOCK` (`fcn.22784`); **bit1 = sampling oscillator locked**, clear shows `SMPLR UNLCK` (`0x23DFC`); bit2 clear = oven reference fitted (`fcn.227ba`); **bit3 = hardware variant** → `b213.4` + scale consts `AD88–AD8E` (`fcn.22342`); dual-mode read after `reg7←7` strobe (`fcn.2273c`) | | [V] |
 
 No writes to regs 1, 3, 8–15 exist outside the above (reg-field histogram over all
 `fcn.22532/22646` callers — all callers are inside `0x22334–0x228e0`; the only
@@ -176,7 +176,7 @@ to F728 alone (select-only strobe, AD7C bit12 = flag) during band/mode setup. **
   AD7C bit5 selects `AD76 ← 9F48` (main) or `← 9F4C` (FM), reg-6 mode write,
   retune on change. Manual: FM coil drives LO spans ≤ 10 MHz. **[V] mech / [M] labels**
 - **`fcn.23d2a`** — two-point YTO lock check: chain-load `0x7C3`(1987) → strobe
-  (AD7C bit3 via reg 6) → check reg7 bit1; `0x735`(1845) → check; restore `AD60`;
+  (AD7C bit3 via reg 6) → check reg7 bit1 (1 = locked); `0x735`(1845) → check; restore `AD60`;
   annunciator `0x2f` on failure. **[V]**
 - **`fcn.2269e`** (slot `0x7f4`) — per-band tune setup: band cal struct at
   `0xADC8+band*8` / `0xAEB8+band*4`, calls `fcn.23128` + `fcn.23e56`. **[V]**

@@ -105,10 +105,8 @@ const (
 	fastCyclesPerFrame = 2_000_000
 	realCyclesPerFrame = 16_000_000 / 60
 
-	chunkCycles    = 2000
-	irqEvery       = 5
-	irqServiceCost = 400
-	irq4Cost       = 600 // IRQ4 handler is slightly heavier (transport + ring-buf)
+	chunkCycles = 2000
+	irq4Cost    = 600 // IRQ4 handler is slightly heavier (transport + ring-buf)
 
 	// phosphorDecayPer2M is the phosphor retention per 2M EMULATED CYCLES (one
 	// fast-mode frame). The decay is tied to emulated time, not wall frames,
@@ -197,8 +195,6 @@ type game struct {
 	lb      *emutest.LoopBreaker
 	gpib    *prologix.Server // nil unless -gpib is given
 	fb      *ebiten.Image
-	chunks  int
-	cycles  uint64
 	lastKey string
 	lastMsg string // status message shown in title bar (e.g. save result)
 
@@ -352,16 +348,8 @@ func (g *game) Update() error {
 	sampleStride := perFrame / beamSamples
 	nextSample := sampleStride
 	for done := 0; done < perFrame; done += chunkCycles {
-		g.m.CPU.Run(chunkCycles)
+		g.m.RunTimed(chunkCycles)
 		g.lb.Check(g.m.CPU.Reg(cpu.PC), g.m.CPU.SetReg)
-		g.chunks++
-		g.cycles += chunkCycles
-		if g.chunks%irqEvery == 0 {
-			g.m.CPU.SetIRQ(5)
-			g.m.CPU.Run(irqServiceCost)
-			g.m.CPU.SetIRQ(0)
-			g.cycles += irqServiceCost
-		}
 		g.m.DriveOneSweepChunk()
 		if g.gpib != nil {
 			g.gpib.Poll()
@@ -469,7 +457,7 @@ func (g *game) Draw(screen *ebiten.Image) {
 	}
 	ebiten.SetWindowTitle(fmt.Sprintf(
 		"HP 8593A  |  %.0fM cyc  PC=%#06x  key=%s%s",
-		float64(g.cycles)/1e6, g.m.CPU.Reg(cpu.PC), g.lastKey, msg))
+		float64(g.m.CPU.Cycles())/1e6, g.m.CPU.Reg(cpu.PC), g.lastKey, msg))
 }
 
 func (g *game) Layout(int, int) (int, int) {

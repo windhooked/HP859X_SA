@@ -1,6 +1,7 @@
 package machine_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
@@ -113,5 +114,67 @@ func TestPresetSweepsBeatTheirTimeout(t *testing.T) {
 	b.Bus.OnRead = nil
 	if sweeps == 0 || fails > 0 || short > 0 {
 		t.Errorf("%d sweeps: %d timed out, %d ended early", sweeps, fails, short)
+	}
+}
+
+// TestSweepsTakeTheirTime times single sweeps with every way of making a point
+// from its readings.
+func TestSweepsTakeTheirTime(t *testing.T) {
+	b := newBench(t, nil)
+	b.send("CF 300MZ;SP 10MZ;")
+	const control, run = 0xFFF300, 0x08
+	var began, took uint64
+	b.Bus.OnWrite = func(addr uint32, _ bus.Size, v uint32) {
+		if addr != control {
+			return
+		}
+		if now := b.CPU.Cycles(); v&run != 0 {
+			began = now
+		} else if began != 0 {
+			took, began = now-began, 0
+		}
+	}
+	for _, c := range []struct {
+		cmd string
+		ms  float64
+	}{
+		{"ST 20MS;", 20},   // one reading per point
+		{"ST 465MS;", 465}, // highest of 19
+		{"ST 1SC;", 1000},
+		{"DET SMP;ST 200MS;TS;", 200}, // last of 8
+	} {
+		_, level := peakAt(b.sweep(c.cmd))
+		b.near(c.cmd, level, -20, 0.1)
+		if ms := float64(took) / 16e3; math.Abs(ms-c.ms) > 0.02*c.ms+0.5 {
+			t.Errorf("%s took %.1f ms", c.cmd, ms)
+		}
+	}
+}
+
+// TestOscillatorsLocked: the real instrument shows neither REF UNLOCK nor SMPLR
+// UNLCK. The firmware notes in RAM that it shows them.
+func TestOscillatorsLocked(t *testing.T) {
+	b := newBench(t, nil)
+	b.sweep("CF 300MZ;SP 5MZ;")
+	const shown, refUnlock, samplerUnlock = 0xFFAD65, 1 << 1, 1 << 2
+	if v := b.Bus.Read(shown, bus.Byte); v&(refUnlock|samplerUnlock) != 0 {
+		t.Errorf("unlock messages shown: %#02x", v)
+	}
+}
+
+// TestCalDispStays: no sweep runs behind the calibration table, even in continuous
+// sweep, so nothing draws over it.
+func TestCalDispStays(t *testing.T) {
+	b := newBench(t, nil)
+	b.send("CONTS;CAL DISP;")
+	b.RunHPIB(60_000_000, nil)
+	chip := b.MMIO.Display.Chip
+	want, lines := chip.RenderScanout(), chip.Lines
+	if lit := litPixels(want); lit < 2000 {
+		t.Fatalf("no table: %d lit pixels", lit)
+	}
+	b.RunHPIB(100_000_000, nil)
+	if !sameImage(chip.RenderScanout(), want) || chip.Lines != lines {
+		t.Errorf("the table changed; %d lines drawn", chip.Lines-lines)
 	}
 }

@@ -250,6 +250,12 @@ annunciator, modelled like the POST f610/f612 latches were.
 
 ### VERIFIED annunciator code map + the control model (cmd/anndesc)
 
+> **Corrected 2026-12-27:** the codes below are wrong. The names are in the pointer table
+> at `[0xFF9566]`, one longword per code: `0x18` ADC-TIME FAIL, `0x19` ADC-GND FAIL, `0x1A`
+> ADC-2V FAIL, `0x1B` OVEN COLD, `0x1E` FREQ UNCAL, `0x1F` MEAS UNCAL, `0x27` CORR, `0x2A` TG
+> UNLVL, `0x2B` REF UNLOCK, `0x2E` LO UNLVL, `0x2F` SMPLR UNLCK. They do use the code API;
+> see [ANNUNCIATORS.md](ANNUNCIATORS.md).
+
 Descriptor table [0xFF9562] (base 0xFC58E2 after boot), 6 bytes/code, middle word
 = string offset from base 0x2b31e. Verified codes:
 

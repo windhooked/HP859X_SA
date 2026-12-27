@@ -38,7 +38,9 @@ var regToMusashi = [...]C.m68k_register_t{
 
 // CPU is a Musashi-backed M68K core. There can only be one active Musashi
 // instance at a time (global C state); callers must not create more than one.
-type CPU struct{}
+type CPU struct {
+	cycles uint64
+}
 
 var _ cpu.CPU = (*CPU)(nil)
 
@@ -76,8 +78,13 @@ func (c *CPU) Step() error {
 // returned. Use for bulk execution (e.g. skipping busy-wait delay loops)
 // without paying the cgo-crossing cost of thousands of Step() calls.
 func (c *CPU) Run(cycles int) int {
-	return int(C.musashi_run(C.int(cycles)))
+	n := int(C.musashi_run(C.int(cycles)))
+	c.cycles += uint64(n)
+	return n
 }
+
+// Cycles returns how many cycles Run and RunUntil have executed since New.
+func (c *CPU) Cycles() uint64 { return c.cycles }
 
 // RunUntil runs up to `cycles` but stops the instant the core is about to
 // execute stopPC (PC ends AT stopPC). Returns (cyclesExecuted, hitStopPC). The
@@ -86,6 +93,7 @@ func (c *CPU) Run(cycles int) int {
 // off to single-step + shadow-stack tracing.
 func (c *CPU) RunUntil(cycles int, stopPC uint32) (int, bool) {
 	n := int(C.musashi_run_until(C.int(cycles), C.uint(stopPC)))
+	c.cycles += uint64(n)
 	return n, C.musashi_stopped() != 0
 }
 

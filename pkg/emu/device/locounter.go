@@ -11,8 +11,13 @@ import "math"
 // 13-14 of the select word. Counter 0 times the gate, which a write to register 4
 // starts. Counters 1 and 2 are cascaded and count down.
 type loCounter struct {
+	timer8254
+	residue uint16 // pulses left over in the prescaler, 0-15
+}
+
+// timer8254 is the register side of an Intel 8254 timer.
+type timer8254 struct {
 	counters [3]timerChannel
-	residue  uint16 // pulses left over in the prescaler, 0-15
 }
 
 type timerChannel struct {
@@ -32,7 +37,7 @@ const (
 	timerOut      = 0x80
 )
 
-func (c *loCounter) write(addr int, v uint8) {
+func (c *timer8254) write(addr int, v uint8) {
 	if addr != timerControl {
 		ch := &c.counters[addr]
 		if ch.highByte {
@@ -55,7 +60,7 @@ func (c *loCounter) write(addr int, v uint8) {
 	c.counters[v>>6] = timerChannel{mode: v & 0x3F, notReady: true}
 }
 
-func (c *loCounter) read(addr int) uint8 {
+func (c *timer8254) read(addr int) uint8 {
 	if addr == timerControl {
 		return 0
 	}

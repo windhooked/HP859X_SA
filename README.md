@@ -51,13 +51,13 @@ To save one trace as CSV, JSON and a picture, there is also a Python script:
 |---|---|
 | Start-up | The self-test passes and the firmware reaches its normal screen |
 | Screen, menus and softkeys | Work |
-| Sweeps | Follow frequency, span, bandwidth, reference level and scale |
+| Sweeps | Follow frequency, span, bandwidth, reference level and scale, and take the time they are set to |
 | HP-IB | Commands and queries work, through a network port that acts like a Prologix adapter |
 | Calibration data | A `CAL DUMP` from a real instrument can be loaded |
 | Option cards | Memory card, tracking generator, fast ADC, TV trigger, quasi-peak, time gate and narrow bandwidths are modelled |
 
-Known faults: the screen shows `REF UNLOCK`, and slow sweeps finish too fast.
-`OVEN COLD` also shows, as it does on a real instrument that was just switched on.
+Known fault: with the negative peak detector (`DET NEG`) the trace is a flat line.
+`OVEN COLD` shows for the first 5 minutes, as it does on a real instrument.
 
 ## Documentation
 

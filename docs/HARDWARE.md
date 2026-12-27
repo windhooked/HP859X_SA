@@ -113,16 +113,15 @@ the POST address-decoder self-test (ROM `0x4AA0`). Backed by `HP8593AMMIO.addrLa
 ## 5. MMIO window `0xFFF000–0xFFFFFF` (`device.HP8593AMMIO`)
 
 4 KB RAM-backed (`b [0x1000]byte`); specific offsets overridden on read/write. Offsets below
-are relative to `0xFFF000`. Multi-chip: 82C55A PPI, sweep registers, HD63484 ACRTC, TMS9914A
+are relative to `0xFFF000`. Multi-chip: 8254 timer, sweep registers, HD63484 ACRTC, TMS9914A
 HP-IB, the two indirect analog buses, and the A16 strap/POST registers.
 
 ### 5.1 Sweep / detector
 
 | Offset | Name | Read | Write | Status |
 |---|---|---|---|---|
-| `0x200` | sweep-start latch / **video-ADC** | word, **only when `SweepActive`** → `Sweep.DetectADC()` (§6 SweepEngine); else backing store | backing store; bit13 = sweep active/trigger | MODELED (when active) |
-| `0x300` | **sweep-status** | word read OR'd with `sweepStatusReady = 0x1000` (**bit12 = sweep-hardware-ready**, always set) | backing store | STUB (bit12 forced) |
-| `0x300` bit11 | sweep-**complete** gate | **NOT forced** — reads backing store | — | GAP (the trace-completion gate; see DRIVETICK_BLOCKER) |
+| `0x200` | **converter** | word, **only when `SweepActive`**: the reading (§6.5); else backing store | input and detector select; bit 13 = each reading raises IRQ6 | MODELED (`sweepcontrol.go`) |
+| `0x300` | **sweep control and status** | bit 12 = reading ready (always set); bit 11 = triggered, sweep in progress | bit 3 = run (arm the trigger); clear = stop | MODELED (`sweepcontrol.go`) |
 | `0x400` | ADC / sweep-DAC output | backing store | written by IRQ5 handler | STUB |
 | `0x634` | timer interrupt ack | backing store | write 1 to ack IRQ5 | STUB |
 | `0x700–0x718` | LO, span, bandwidth, gain and attenuator controls | backing store | set up the sweep model (§6.5) | MODELED |
@@ -210,7 +209,7 @@ See [option-detection memory note].
 | `0x614`,`0x616` | preset to `0xFF` at construction — POST-bypass strap (ROM `0x49A0` "mark all pass" branch) | STUB (faithful bypass) |
 | `0x700–0x77F` | writes update `addrLatch` (read back at `0x320000`) | MODELED |
 | `0x780–0x7FF` | read **mirrors** `0x700–0x77F` (low addr bit 7 undecoded) — the f700↔f780 data-path loopback the POST `0x4A0E` test verifies | MODELED |
-| `0x000–0x00F` | 82C55A PPI (front-panel I/O; control at `0x007`) | STUB (backing store) |
+| `0x001–0x007`, odd bytes | Intel 8254 timer on 7.3728 MHz, control at `0x007`. Counter 0 (`0x001`) starts each reading. | MODELED (counter 0) |
 
 POST result word = `NOT(0xFFF612):NOT(0xFFF610)`; with the bypass strap + loopback mirror +
 address latch + the HD63484 read-back (§7), the result is **`0x0000`** (clean — no FAIL line).
@@ -244,6 +243,9 @@ Programs the A7 assembly (YTO/LO tune, band switch, sweep ramp, ref-level DAC, B
 and reads A7/A25 status. Select word `(reg<<8 & 0x0FFF) | ($AD7C & 0xF000)`; reg = `(sel>>8)&0xF`.
 - **Regs 2–4, reg 7 bits 4–7:** the LO counter, an Intel 8254 (`locounter.go`). The firmware corrects
   its tuning from it, and waits for its status at ROM `0x22818`. **MODELED.**
+- **Reg 7 bits 0–3:** bit 0 = locked to the 10 MHz reference (clear shows `REF UNLOCK`, ROM `0x22784`), bit 1 =
+  sampling oscillator locked (clear shows `SMPLR UNLCK`, ROM `0x23DFC`), bit 2 clear = oven reference fitted, bit 3 =
+  hardware variant. Both are locked. **MODELED.**
 - **Reg 0:** sampling oscillator for the counter. **Reg 6:** FM range and fine counting. **MODELED.**
 - **Others:** last-written latches. **STUB.** Diagnostics: `A7ReadHist`/`A7WriteHist` when env `A7_LOG` set.
 - Full RE: [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md).
@@ -311,12 +313,16 @@ scale the trace, so they must be right for levels to read correctly. Faithful se
   firmware's corrections then cancel them. Flatness lowers signals but not the noise, so the displayed
   noise rises with frequency.
 
-All **MODELED**. `Machine.BootToOperatingWithSweep` / `driveSweepCycle` raise IRQ6 (capture) while
-the firmware has a sweep running (`0xFFF300` bit 3 set, `bf34` = `0x40B8` or `0x410A`) and the
-buffer is not full (`A5<bf30`). The IRQ6 handler ends the sweep itself: it sets `befa` bit 13 and
-writes "stop" to `0xFFF300`. A span that crosses bands is swept in segments; the firmware moves
-`bf30` to the end of each one. Points are paced by the sweep time in `b0a2`, but slow sweeps are
-capped at 2300 cycles per point (about 58 ms in all) and so finish sooner than on the real unit.
+All **MODELED**. For each sweep the firmware writes run to `0xFFF300`, waits for bit 11 (triggered),
+selects its IRQ6 handler, restarts the reading timer, starts the ramp and sets `0xFFF200` bit 13
+(ROM `0x188B6`, `0x18A8C`, `0x171F6`). From then on `driveSweepCycle` raises IRQ6 once per period of
+the timer, so a sweep takes the time it is set to. Up to 50 ms there is one reading per point; slower
+sweeps take `bf3c` readings per point, about 40 per second of sweep time. The handler ends the sweep
+itself: it clears bit 13, sets `befa` bit 13 and writes "stop" to `0xFFF300`. A span that crosses
+bands is swept in segments; the firmware moves `bf30` to the end of each one.
+
+**GAP:** `DET NEG` uses the fast converter during a frequency sweep. `FastVideo` only covers zero
+span, so the trace is flat.
 
 IRQ1 (`0x2AB8`) also ends a running sweep. The model raises it once, at the end of the sweep time,
 for sweeps taken by a fast converter (`a9a0` >= 0): those fill the converter's own memory and get no
@@ -439,7 +445,7 @@ effect on the picture). Any un-allowlisted control register **panics**.
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
 | HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |
 | Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs. |
-| PIT / PPI regs | STUB | Backing-store only; enough to pass boot polls. |
+| PIT regs | STUB | Backing-store only; enough to pass boot polls. |
 | Display ORG | GAP | Drawing-origin (ORG command) not applied; minor left-margin X offset. |
 | Dotted grid | MODELED | Per-line WPTN stipple applied in drawLine (0x1111 dotted minor lines, frame solid). |
 

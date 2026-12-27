@@ -120,30 +120,18 @@ type Machine struct {
 
 	// SweepDrive, when true, makes the boot loop fire the sweep interrupt
 	// (IRQ6 capture) autonomously while the firmware has a sweep running —
-	// modelling the converter, which raises it for every reading. Off by default so BootToOperating (and the golden screen
-	// test) are unaffected; enabled by BootToOperatingWithSweep. See
-	// driveSweepCycle.
+	// modelling the converter, which raises it for every reading. Off by
+	// default so BootToOperating (and the golden screen test) are unaffected;
+	// enabled by BootToOperatingWithSweep. See driveSweepCycle.
 	SweepDrive bool
 	// Sweep segment being captured: trace point indexes (see trackSegment).
 	segmentStart, segmentEnd, segmentPos int
 
-	sweepAccum int // cycle accumulator that paces sweep points (see driveSweepCycle)
-	// SweepCyclesPerPoint overrides the sweep-point pacing (default
-	// sweepCyclesPerPoint); tunable for erase-cadence sync experiments.
-	SweepCyclesPerPoint int
-	// polledReads counts CPU-polled sweep samples served through the indirect-ADC
-	// video hook (ROM 0x5f88x loops — see New8593A's SetVideoSample closure);
-	// lastPolledReads is driveSweepCycle's previous observation: when the counter
-	// advanced since the last chunk, the polled path owns the sweep and the
-	// IRQ6 injection stands down (both paths writing the trace buffer mixes their
-	// units and corrupts the trace).
-	polledReads     int
-	lastPolledReads int
-	// sweepHold counts down the driveSweepCycle chunks remaining in the "firmware
-	// is sweeping" hold. Each sweep-wait poll (MMIO.ConsumeSweepRegionPoll) refreshes
-	// it to sweepHoldChunks; while >0 the sweep injection free-runs. It decays to 0
-	// within ~1 frame once the firmware stops polling the sweep-wait (CAL DISP / menus).
-	sweepHold int
+	sweepAccum float64 // cycles of sweep time not yet used up (see driveSweepCycle)
+	sweepSeen  uint64  // CPU.Cycles at the last driveSweepCycle
+	// polledReads counts the readings the firmware has polled instead of taking
+	// them by interrupt (ROM 0x5F88x loops); see SetVideoSample.
+	polledReads int
 
 	// Timer is the autonomous periodic-interrupt source: it synthesises the
 	// firmware's IRQ5 timer tick that real hardware (the MC68230 PIT, a zeroed
@@ -156,15 +144,18 @@ type Machine struct {
 }
 
 // Timer models the periodic IRQ5 timer-tick source. Period is the number of
-// mainline CPU cycles between ticks; ServiceCost is the cycle budget given to
-// the handler to run once asserted. accum carries the running cycle count so a
-// tick fires every whole Period regardless of how callers chunk their Run()s.
+// CPU cycles between ticks; ServiceCost is the cycle budget given to the handler
+// to run once asserted.
 type Timer struct {
-	Period      int  // mainline cycles between IRQ5 ticks
+	Period      int  // cycles between IRQ5 ticks
 	ServiceCost int  // cycles allowed for the IRQ5 handler to run
 	Enabled     bool // when false, pumpTimer is a no-op (legacy/manual driving)
-	accum       int  // executed-cycle accumulator toward the next tick
+	next        uint64
 }
+
+// timerTickHz is the rate of the firmware's clock. It counts milliseconds: the
+// 5-minute OVEN COLD message ends at 300,000 ticks (ROM 0x4DF4A).
+const timerTickHz = 1000
 
 // New8593A creates a Machine loaded with romImage. The image must be exactly
 // 512 KB (ROMSize bytes); it is mapped read-only at address 0.
@@ -216,16 +207,11 @@ func New8593A(romImage []byte) (*Machine, error) {
 		return nil, err
 	}
 
-	// Let the MMIO sweep-status read handler see the current PC, so it can tell a
-	// sweep-wait poll (spectrum display) from the background poll — the trigger
-	// the analog sweep driver gates on (driveSweepCycle).
-	mmio.PCFunc = func() uint32 { return c.Reg(cpu.PC) }
-
 	m := &Machine{
 		Bus: b, CPU: c, ROM: rom, CalNVRAM: calNVRAM, CalRAM: calRAM,
 		ATKeyboard: atKbd, FrontPanel: fp,
 		TestRAM: testRAM, RAM: ram, MMIO: mmio,
-		Timer: Timer{Period: bootChunkCycles * bootIRQPeriod, ServiceCost: bootIRQServiceCost, Enabled: true},
+		Timer: Timer{Period: cpuClockHz / timerTickHz, ServiceCost: bootIRQServiceCost, Enabled: true},
 	}
 
 	// CPU-polled sweep video (★ 2026-07-13): in spectrum measure mode the
@@ -234,9 +220,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// a9a2 samples per trace point — expecting the ADC to digitize the video
 	// input. Feed the detector model through that path: the point index
 	// advances every a9a2 reads (read from RAM 0xFFA9A2 live), so the trace
-	// buffer receives the same spectrum the IRQ6 path produces. The counter
-	// also tells driveSweepCycle the polled path owns the sweep (see
-	// polledReads/lastPolledReads) so the IRQ path doesn't double-write.
+	// buffer receives the same spectrum the IRQ6 path produces.
 	mmio.SetVideoSample(func() (uint16, bool) {
 		if !mmio.SweepActive {
 			return 0, false
@@ -270,6 +254,8 @@ func New8593A(romImage []byte) (*Machine, error) {
 		return mmio.Sweep.ADCAt(p), true
 	})
 
+	mmio.Triggered = func() bool { return !m.tvTriggered() || !mmio.TV.Waiting() }
+
 	// Sweep-sync anchor: serve 0xFFF200 detector reads by the firmware's OWN
 	// trace-buffer store index (capture pointer A5), not a free-running
 	// counter — extra f200 reads (background polls) otherwise
@@ -287,8 +273,9 @@ func New8593A(romImage []byte) (*Machine, error) {
 // traceBufStart is where the capture handlers store the first trace point.
 const traceBufStart = 0x2FD508
 
-// maxConversionsPerPoint covers the longest sweep time, 100 s.
-const maxConversionsPerPoint = 4096
+// maxSweepStep is the most sweep time, in cycles, that one driveSweepCycle call
+// makes up for, so that a caller that ran the CPU alone gets no burst of readings.
+const maxSweepStep = 10 * bootChunkCycles
 
 // tvTriggered reports whether the firmware is set to trigger on TV video. The
 // trigger mode is in bits 11-13 of its settings word.
@@ -317,10 +304,6 @@ func (m *Machine) traceBufIndex() (int, bool) {
 	return int(a5-bufStart) / 2, true
 }
 
-// PolledReads returns the count of CPU-polled video samples served through the
-// indirect-ADC hook — for sweep-sync diagnostics.
-func (m *Machine) PolledReads() int { return m.polledReads }
-
 // DefaultHPIBAddress is the HP factory-default instrument HP-IB primary address
 // (18), seeded into the battery-backed config (CalRAM 0x2FC000) at construction.
 const DefaultHPIBAddress = 18
@@ -338,24 +321,16 @@ func (m *Machine) SetHPIBAddress(addr byte) {
 
 // Boot-loop tuning (see package doc for why each is needed).
 const (
-	bootChunkCycles     = 2000 // cycles per Run() call
-	bootBreakThresh     = 50   // consecutive same-loop chunks before LoopBreaker fires
-	bootIRQPeriod       = 5    // inject an IRQ5 timer tick every N chunks
-	bootIRQServiceCost  = 400  // cycles allowed for the IRQ5 handler to run
-	sweepCyclesPerPoint = 2300 // pace: one sweep point per ~2300 cycles ⇒ ~58 ms / 401-pt sweep
-	sweepStopCost       = 400  // cycles allowed for the IRQ1 sweep-stop handler to run
-	sweepCaptureCost    = 250  // cycles allowed for the IRQ6 capture handler to run
-	// sweepHoldChunks is how many driveSweepCycle chunks the sweep injection keeps
-	// free-running after each sweep-wait poll. It must bridge the gap between the
-	// firmware's (sparse, when fed) sweep-wait polls — ~one sweep ≈ 461 chunks — so
-	// 1000 (≈2M cycles ≈ one GUI frame) bridges comfortably while still letting the
-	// hold decay within a frame once the firmware leaves the sweep code (cal mode).
-	sweepHoldChunks = 1000
+	bootChunkCycles    = 2000 // cycles per Run() call
+	bootBreakThresh    = 50   // consecutive same-loop chunks before LoopBreaker fires
+	bootIRQServiceCost = 400  // cycles allowed for the IRQ5 handler to run
+	sweepStopCost      = 400  // cycles allowed for the IRQ1 sweep-stop handler to run
+	sweepCaptureCost   = 250  // cycles allowed for the IRQ6 capture handler to run
 )
 
-// pumpTimer advances the autonomous timer by ranCycles of just-executed mainline
-// CPU time, firing the IRQ5 tick (assert → service → clear) once per whole Period
-// that has elapsed. This is the single place IRQ5 is synthesised; every driver
+// pumpTimer fires the IRQ5 tick (assert → service → clear) when a Period has
+// passed since the last one. Ticks missed in a longer run are lost, as they are on
+// a real interrupt line. This is the single place IRQ5 is synthesised; every driver
 // funnels through it (directly or via RunTimed) so timer-driven firmware delays
 // resolve no matter how the caller chunks execution. No-op when the timer is
 // disabled.
@@ -364,17 +339,15 @@ const (
 // single Step (or an immediate clear) never lets the 68000 take the autovector
 // exception, so the ISR never runs and bf12/befb never advance — the failure
 // mode that masqueraded as "the firmware is frozen". See docs/HPIB_E2E_FLOW.md.
-func (m *Machine) pumpTimer(ranCycles int) {
-	if !m.Timer.Enabled || m.Timer.Period <= 0 {
+func (m *Machine) pumpTimer() {
+	now, period := m.CPU.Cycles(), uint64(m.Timer.Period)
+	if !m.Timer.Enabled || period == 0 || now < m.Timer.next {
 		return
 	}
-	m.Timer.accum += ranCycles
-	for m.Timer.accum >= m.Timer.Period {
-		m.Timer.accum -= m.Timer.Period
-		m.CPU.SetIRQ(5)
-		m.CPU.Run(m.Timer.ServiceCost)
-		m.CPU.SetIRQ(0)
-	}
+	m.Timer.next = now - now%period + period
+	m.CPU.SetIRQ(5)
+	m.CPU.Run(m.Timer.ServiceCost)
+	m.CPU.SetIRQ(0)
 }
 
 // RunTimed advances the CPU by approximately `cycles` mainline cycles while the
@@ -389,8 +362,8 @@ func (m *Machine) RunTimed(cycles int) {
 		if rem := cycles - done; rem < n {
 			n = rem
 		}
-		ran := m.CPU.Run(n)
-		m.pumpTimer(ran)
+		m.CPU.Run(n)
+		m.pumpTimer()
 	}
 }
 
@@ -420,8 +393,8 @@ func (m *Machine) BootToOperatingFaithful(maxCycles int) {
 
 // BootToOperatingWithSweep boots like BootToOperating but ALSO drives the analog
 // sweep: it enables the SweepEngine detector model (SweepActive) and fires the
-// capture interrupt (IRQ6) whenever the firmware has a sweep running (see driveSweepCycle). This lets the firmware run real sweep cycles —
-// capturing the modelled spectrum into the trace buffer, completing sweeps via its
+// capture interrupt (IRQ6) for each reading of a running sweep (see
+// driveSweepCycle). This lets the firmware run real sweep cycles — capturing the modelled spectrum into the trace buffer, completing sweeps via its
 // own IRQ handlers, and drawing the trace + advancing the operating loop. Use this
 // (not BootToOperating) when you want a live, sweeping instrument; it is kept
 // separate so the deterministic golden-screen boot is unaffected. Inject signals
@@ -437,21 +410,16 @@ func (m *Machine) BootToOperatingWithSweep(maxCycles int) {
 // SweepDrive is set it also drives the sweep interrupts (see driveSweepCycle).
 func (m *Machine) bootLoop(maxCycles int, lb *emutest.LoopBreaker) {
 	for done := 0; done < maxCycles; done += bootChunkCycles {
-		ran := m.CPU.Run(bootChunkCycles)
+		m.CPU.Run(bootChunkCycles)
 		if lb != nil {
 			lb.Check(m.CPU.Reg(cpu.PC), m.CPU.SetReg)
 		}
-		m.pumpTimer(ran)
+		m.pumpTimer()
 		if m.SweepDrive {
 			m.driveSweepCycle()
 		}
 	}
 }
-
-// SweepIdle reports whether the firmware is NOT currently sweeping — i.e. the
-// sweep-wait hold has fully decayed (no sweep-wait poll for ~1 frame). CAL DISP and
-// menus that replace the spectrum leave it so.
-func (m *Machine) SweepIdle() bool { return m.sweepHold == 0 }
 
 // DriveOneSweepChunk fires the sweep IRQs for one boot-chunk's worth of cycles.
 // GUI and other real-time drivers call this once per CPU chunk (after CPU.Run)
@@ -464,54 +432,22 @@ func (m *Machine) DriveOneSweepChunk() {
 	}
 }
 
-// driveSweepCycle models the converter during a sweep: while the firmware has a
-// sweep running and a capture handler armed (bf34 = 0x40B8 store / 0x410A
-// peak-detect), it raises IRQ6 for each reading until the buffer is full
-// (A5 >= bf30). The capture handler then sets the sweep-done flag (befa bit 13)
-// itself. The readings come from m.MMIO.Sweep. A sweep taken by a fast converter
-// gets one IRQ1 instead, when its time is up.
+// driveSweepCycle models the converter during a sweep. While the firmware lets
+// readings interrupt, it raises IRQ6 for each one. The capture handler ends the
+// sweep when the trace is full. A sweep taken by a fast converter gets one IRQ1
+// instead, when its time is up.
 func (m *Machine) driveSweepCycle() {
-	// Faithful trigger: only inject a sweep while the firmware is in its sweep
-	// code. It reads the sweep-status register (0xFFF300) from a sweep-wait region
-	// (measurement processor 0x171xx / operating-loop wait 0x188BA) only when
-	// displaying the spectrum; a non-sweep screen (CAL DISP, menus) reaches neither
-	// and so never opens the gate. Those polls are sparse when the firmware is
-	// being fed (it isn't spinning), so a one-shot gate would throttle injection to
-	// nothing — instead each poll REFRESHES a short hold and we free-run inject
-	// while the hold is live, matching the old continuous feed. In cal mode no poll
-	// refreshes it, so the hold decays within ~1 frame and the screen persists.
-	// This replaces the old unconditional free-run (gated only on the bf34 capture
-	// vector, which stays armed in cal mode) that dragged the firmware into an SCLR
-	// storm and wiped the cal display.
-	if m.MMIO.ConsumeSweepRegionPoll() {
-		m.sweepHold = sweepHoldChunks
-	} else if m.sweepHold > 0 {
-		m.sweepHold--
-	}
-	if m.sweepHold == 0 {
-		return
-	}
-	// Polled-sweep ownership: while the firmware's CPU-polled sweep loops are
-	// consuming video samples (the indirect-ADC hook counter is advancing),
-	// stand down — injecting IRQ6 as well would double-write the trace buffer
-	// in different units.
-	if m.polledReads != m.lastPolledReads {
-		m.lastPolledReads = m.polledReads
-		return
-	}
-	// Deliver points only while the firmware has the sweep running. Between the
-	// segments of a multi-band sweep it stops, retunes and moves the buffer end
-	// (bf30), and it clears the first point of each segment (ROM 0x1724E).
-	m.MMIO.TV.Advance(float64(bootChunkCycles) / cpuClockHz)
-	if !m.MMIO.SweepRunning() || m.tvTriggered() && m.MMIO.TV.Waiting() {
+	elapsed := m.sweepElapsed()
+	m.MMIO.TV.Advance(elapsed / cpuClockHz)
+	if !m.MMIO.SweepTriggered() {
 		m.sweepAccum = 0
 		return
 	}
 	// The fast converters fill their own memory, so the end of the ramp stops
 	// their sweeps: IRQ1 (ROM 0x2AB8).
 	if m.fastSweep() {
-		m.sweepAccum += bootChunkCycles
-		if float64(m.sweepAccum) >= m.MMIO.Sweep.SweepTime()*cpuClockHz {
+		m.sweepAccum += elapsed
+		if m.sweepAccum >= m.MMIO.Sweep.SweepTime()*cpuClockHz {
 			m.sweepAccum = 0
 			m.CPU.SetIRQ(1)
 			m.CPU.Run(sweepStopCost)
@@ -519,38 +455,30 @@ func (m *Machine) driveSweepCycle() {
 		}
 		return
 	}
-	bf34 := m.Bus.Read(0xFFBF34, bus.Long)
-	if bf34 != 0x40B8 && bf34 != 0x410A {
+	if !m.MMIO.ReadingsInterrupt() {
+		m.sweepAccum = 0
 		return
 	}
-	// Pace the points by the sweep time the firmware set, because it times sweeps:
-	// a preset shows ADC-TIME FAIL when one overruns (ROM 0x17484), and the ADC
-	// reference measurements wait only the nominal time. Slow sweeps are capped at
-	// sweepCyclesPerPoint so they finish sooner than on the real instrument.
-	m.sweepAccum += bootChunkCycles
-	bf30 := m.Bus.Read(0xFFBF30, bus.Long)
-	m.trackSegment(bf30)
-	pace := m.SweepCyclesPerPoint
-	if pace <= 0 {
-		pace = int(m.MMIO.Sweep.SweepTime() * cpuClockHz / float64(m.MMIO.Sweep.Points))
-		pace = min(max(pace, sweepCaptureCost), sweepCyclesPerPoint)
+	m.trackSegment(m.Bus.Read(0xFFBF30, bus.Long))
+	m.sweepAccum += elapsed
+	period := max(m.MMIO.ReadingPeriod()*cpuClockHz, sweepCaptureCost)
+	for m.sweepAccum >= period && m.MMIO.ReadingsInterrupt() {
+		m.sweepAccum -= period
+		m.CPU.SetIRQ(6)
+		m.CPU.Run(sweepCaptureCost)
+		m.CPU.SetIRQ(0)
+		// Readings can be less than one chunk apart, so time goes on here.
+		m.pumpTimer()
+		m.sweepAccum += m.sweepElapsed()
 	}
-	// The peak detector (ROM 0x410A) takes BF3C conversions per point; the plain
-	// capture handler (ROM 0x40B8) stores every one.
-	spb := 1
-	if n := int(m.Bus.Read(0xFFBF3C, bus.Word)); bf34 == 0x410A && n > 0 && n <= maxConversionsPerPoint {
-		spb = n
-	}
-	// The capture handler ends the sweep itself when the buffer is full (ROM
-	// 0x40C2), so IRQ1 is not needed here. It would cut the sweep short.
-	for m.sweepAccum >= pace && m.CPU.Reg(cpu.A5) < bf30 {
-		m.sweepAccum -= pace
-		for k := 0; k < spb && m.CPU.Reg(cpu.A5) < bf30; k++ {
-			m.CPU.SetIRQ(6)
-			m.CPU.Run(sweepCaptureCost)
-			m.CPU.SetIRQ(0)
-		}
-	}
+}
+
+// sweepElapsed returns the cycles that have passed since its last call.
+func (m *Machine) sweepElapsed() float64 {
+	now := m.CPU.Cycles()
+	elapsed := min(now-m.sweepSeen, maxSweepStep)
+	m.sweepSeen = now
+	return float64(elapsed)
 }
 
 // trackSegment notes which trace points the sweep segment in progress fills. A
@@ -687,10 +615,10 @@ func (m *Machine) SendHPIB(bytes []byte, maxCycles int) int {
 		m.CPU.SetIRQ(4)
 		m.CPU.Run(bootIRQServiceCost)
 		m.CPU.SetIRQ(0)
-		ran := m.CPU.Run(bootChunkCycles)
+		m.CPU.Run(bootChunkCycles)
 		// Autonomous timer ticks between IRQ4 deliveries so timer waits
 		// inside the receive/parse path advance.
-		m.pumpTimer(ran)
+		m.pumpTimer()
 	}
 	return m.hpibPending()
 }
@@ -710,11 +638,11 @@ func (m *Machine) hpibPending() int {
 // receive/parse/output paths make progress. Stops early when stop() is true.
 func (m *Machine) driveHPIB(maxCycles int, stop func() bool) {
 	for done := 0; done < maxCycles; done += bootChunkCycles {
-		ran := m.CPU.Run(bootChunkCycles)
+		m.CPU.Run(bootChunkCycles)
 		m.CPU.SetIRQ(4)
 		m.CPU.Run(bootIRQServiceCost)
 		m.CPU.SetIRQ(0)
-		m.pumpTimer(ran)
+		m.pumpTimer()
 		m.DriveOneSweepChunk()
 		if stop != nil && stop() {
 			return
@@ -840,8 +768,8 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 
 	m.CPU.SetReg(cpu.PC, OperatingTickDeepBlock)
 	for done := 0; done < maxCycles; done += bootChunkCycles {
-		ran := m.CPU.Run(bootChunkCycles)
-		m.pumpTimer(ran)
+		m.CPU.Run(bootChunkCycles)
+		m.pumpTimer()
 		if pred != nil && pred() {
 			return m.CPU.Reg(cpu.PC), done + bootChunkCycles
 		}
@@ -852,7 +780,7 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 // ForceOperatingTick directly invokes the firmware's main operating-tick
 // function at fcn.18568 by setting the CPU's PC to OperatingTickEntry and
 // running for `maxCycles` cycles, with periodic IRQ5 (timer) injection
-// every bootIRQPeriod chunks of bootChunkCycles cycles. Returns the PC
+// at the timer's rate. Returns the PC
 // reached when execution stops (either by the cycle budget or by the
 // function transferring control to a handler that doesn't return —
 // e.g. through the stack-rts trick fcn.1B40 uses).
@@ -885,8 +813,8 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 func (m *Machine) ForceOperatingTick(maxCycles int) uint32 {
 	m.CPU.SetReg(cpu.PC, OperatingTickEntry)
 	for done := 0; done < maxCycles; done += bootChunkCycles {
-		ran := m.CPU.Run(bootChunkCycles)
-		m.pumpTimer(ran)
+		m.CPU.Run(bootChunkCycles)
+		m.pumpTimer()
 	}
 	return m.CPU.Reg(cpu.PC)
 }
@@ -918,9 +846,9 @@ func (m *Machine) PressKeyMatrix(matrix [6]byte, maxCycles int) bool {
 
 	lb := emutest.NewLoopBreaker(bootBreakThresh)
 	for done := 0; done < maxCycles; done += bootChunkCycles {
-		ran := m.CPU.Run(bootChunkCycles)
+		m.CPU.Run(bootChunkCycles)
 		lb.Check(m.CPU.Reg(cpu.PC), m.CPU.SetReg)
-		m.pumpTimer(ran)
+		m.pumpTimer()
 		if m.FrontPanel.Consumed() {
 			return true
 		}

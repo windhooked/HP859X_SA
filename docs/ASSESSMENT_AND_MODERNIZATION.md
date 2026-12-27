@@ -30,6 +30,9 @@
   Residuals at the time: DAC→Hz calibration (~10 % off — firmware
   paints 1.450 GHz where the linear model derives 1.206 GHz from coarse `0x08E8`);
   RF-atten line-code→dB decode; span-DAC location.
+- **Update 2026-12-27: the sweep gate is modelled.** `0xFFF300` bit 11 is "triggered", not
+  "complete", and an 8254 at `0xFFF001–007` (taken for an 82C55A below) times the readings. The
+  program-counter classifier is gone and sweeps take their set time ([HARDWARE.md](HARDWARE.md) §6.5).
 - **Update 2026-12-27: remote control with the original firmware works in the
   emulator.** `cmd/saweb` sets the instrument, reads its trace over HP-IB and shows
   both in a browser ([WEB_UI.md](WEB_UI.md)). It needs no new firmware, so it covers
