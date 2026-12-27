@@ -33,8 +33,9 @@
 //     attribute bits, frame composition, and the decoded hp-logo routine).
 //   - Hitachi HD63484 ACRTC User's Manual (1985), U75 — the primary
 //     register-map / command-format reference. URL in docs/research.md.
-//   - MAME hd63484.cpp — the structural reference (LGPL-licensed, used
-//     here as architectural inspiration; no code copied verbatim).
+//   - MAME hd63484.cpp, by Angelo Salese and Sandro Ronco. The addressing,
+//     block clear and control registers are ported from it, under the BSD
+//     3-Clause license in NOTICE.md at the top of the repository.
 //   - Empirical RE of the 8593's data-port stream — see cmd/displayprobe
 //     and pkg/emu/device/hd63484/*_test.go.
 //

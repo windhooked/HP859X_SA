@@ -85,3 +85,13 @@ Without it, use `make test-fast`. The tools in `cmd/` are listed in
 
 The 68000 core is [Musashi](https://github.com/kstenerud/Musashi) by Karl Stenerud, in
 `third_party/musashi`.
+
+## License
+
+You may use, change and share this project for any noncommercial purpose, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). For commercial use, ask first by
+opening an [issue](https://github.com/windhooked/HP859X_SA/issues).
+
+The HP firmware and manuals are not covered: they belong to their owners. Musashi and
+the parts taken from MAME and shadcn-svelte have their own licenses.
+[NOTICE.md](NOTICE.md) has the details.
