@@ -30,6 +30,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:1234", "listen address")
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
 	demo := flag.Bool("demo", false, "put changing test signals on the input")
+	comb := flag.Bool("comb", false, "connect the input to COMB OUT, for CAL YTF, instead of CAL OUT")
 	romDir := flag.String("rom", "hp8593a_eeproms", "ROM directory")
 	flag.Parse()
 
@@ -52,6 +53,7 @@ func main() {
 			log.Fatalf("%s: %v", *calPath, err)
 		}
 	}
+	m.MMIO.ConnectComb(*comb)
 	srv, err := prologix.Listen(*addr, m.MMIO.HPIBChip)
 	if err != nil {
 		log.Fatal(err)

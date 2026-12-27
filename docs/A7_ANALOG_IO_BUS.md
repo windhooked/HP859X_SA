@@ -131,7 +131,7 @@ control in the top nibble (refined by the reg-2/gain-map RE 2026-07-12, below).
 | `0xF70E` | `B1AA` | **preselector (YTF) DAC, fine** | `fcn.7ac8` `0x7b42` | [V] |
 | `0xF710` | — | **bandwidth DACs**: LC filters [8:15], crystal filters [0:7] | cal table `0xFF9EF8` | [V] |
 | `0xF712` | `B204` | **3rd-conv DAC [0:7] + IF step/lin gain code [8:13] + LC filters [14] + linear detector [15]** | `fcn.080a0` `0x8290–0x82ae`; CAL AMPTD `fcn.48344` `0x48432` | [V] mech / [M] which-gain |
-| `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
+| `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB; bit 15 clear = comb generator on (`B0A0` bit 6); bits 0–11 mixer bias DAC, a value per band | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
 | `0xF716` | `B1B4` | **span range [0:3]**, ramp range [6] and [9], ramp on [7], monitor line [11:13], 0–2.9 GHz path [15] | `0x23f8c`, `0x93E8`–`0x9444`, `0x229FA`, `0x21E88` | [V] |
 | `0xF718` | `AF34` | **cal-attenuator [8:12] (5-bit, code == dB) + fine DAC drives the FM coil [15]** | `fcn.080a0` `0x8326`; assemble `0x23864`; setter `fcn.4515c` | [V] |
 | `0xF728/F72A` | `AD7C` | A7 serial sub-bus select/data (Level 2) | driver module | [V] |
@@ -264,12 +264,30 @@ preselected bands: first IF 321.4 MHz, LO harmonic N = 1–4. The preselector pa
 (`F70C`·256 + `F70E`)·24.997 kHz + 2226.15 MHz, which tells which harmonic is in
 use. Displayed span = N × LO span.
 
+**Preselector.** The firmware works out both settings for each band (`0x1EF74`, `0x1F3C2`):
+
+    F70C·256 + F70E − PRESEL DAC = A·f² + B·f + C      (f in Hz)
+    F706 = S · span / 10^r
+
+`PRESEL DAC` (`B0CA`) is 2048 unless `PP` has peaked the preselector. r is 0 up to 70 MHz of span, 1 up to
+700 MHz and 2 up to 7 GHz; `F716` bits 4–5 hold r + 1.
+
+| Constant | RAM, a float per band | Default |
+|---|---|---|
+| A | `A046` | 0 |
+| B | `A05A` | 4.00045e-5 |
+| C | `A06E` | −91104.2 |
+| S | `A082` | 4.10400e-5 |
+
+`CAL DUMP` does not include these.
+
 **Level.** At 0 dBm reference level: 10 dB input attenuation, no step gain, cal
 attenuator 10 dB, gain DAC `0x82`.
 
 | Field | Effect |
 |---|---|
 | `F714` [12:14] | input attenuator, (7−code)·10 dB |
+| `F714` [15] | clear = comb generator on |
 | `F712` [8:13] | step gains of 10, 20, 20, 10, 10, 20 dB |
 | `F712` [0:7] | third converter gain; `0x70` = 10 dB less |
 | `F712` [14] / [15] | LC instead of crystal filters / linear detector |
@@ -376,6 +394,17 @@ bit 3 is set after a failure. A full run takes over 7 minutes of instrument time
 `TestCalAmp` and `TestCalAmpNarrowBand` change the emulated hardware, and `CAL AMP` finds the changes. With a real
 8593E's `CAL DUMP` loaded, `CAL AMP` arrives at that unit's own values: the main filter DACs exactly, filter errors
 within 0.04 dB and the log curve within 0.05 dB from 20 dB up.
+
+**`CAL YTF`** (`0x44928`) finds the preselector's constants. The cable has to be on COMB OUT:
+
+1. Comb check (`0x43814`), 0.95 to 1.95 GHz with 40 dB of attenuation: lines 100 MHz apart, above −30 dBm.
+2. A first estimate of B and C, from the lines at 3.0 and 6.3 GHz.
+3. For each band, C at five lines between 3.0 and 22.0 GHz, and a curve through them.
+4. For each band, S, where the lines in a sweep of 6.4 or 7 GHz read highest.
+
+It moves each DAC past the peak and takes the middle between the two points some dB below it. A run takes 4 to 7
+minutes of instrument time. `TestCalYTF` starts with a preselector that loses over 20 dB; afterwards the loss is
+below 0.5 dB across every band.
 
 ## Still open (ordered by value)
 

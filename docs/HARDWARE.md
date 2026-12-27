@@ -337,6 +337,14 @@ scale the trace, so they must be right for levels to read correctly. Faithful se
   harmonics up to 2.7 GHz. The first LO leaks through the mixer and shows at 0 Hz, −10 dBm with 10 dB of
   attenuation and more with more attenuation. Below 0 Hz every signal appears mirrored. `CAL FREQ` needs
   all of these. The levels of the feedthrough and of the even harmonics are estimates.
+- **Comb generator.** `COMB ON` clears bit 15 of `0xFFF714`, which makes lines 100 MHz apart up to 26.5 GHz.
+  They reach the input when the cable is on COMB OUT instead of CAL OUT: `ConnectComb`, "In:" in the toolbar
+  of `make gui` (Ctrl+K), or `gpibserver -comb`. As on the real unit, `CAL YTF` needs the cable there and
+  `CAL FREQ` and `CAL AMP` need it on CAL OUT; `CAL FREQ` checks this by switching the comb on and off
+  (ROM `0x4602A`). The lines' level, −8 dBm at 1 GHz and −32 dBm at 22 GHz, is an estimate.
+- **Preselector** (`pkg/emu/analog/preselector.go`). Above 2.9 GHz it takes level from signals that it is not
+  tuned to, but not from the noise. It is 40 MHz wide, an estimate. Its tuning follows `0xFFF70C`, `0xFFF70E`
+  and `0xFFF706`; see [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md), "Receiver settings".
 - **Monitor line** (`ramp.go`). Bits 11–13 of `0xFFF716` choose what it carries: 0 main coil drive, 1
   preselector drive, 2 FM coil span, 3 main coil span, 4 sweep ramp (`DET SWPR`; −10 V at the bottom of the
   screen, +10 V at the top). The last three are modelled; the others read half way.
@@ -499,7 +507,7 @@ effect on the picture). Any un-allowlisted control register **panics**.
 | Digital demodulator (151) | partial | Fast sweeps only; no demodulation (§6.1). |
 | Digital demodulator's calibration table | contents not decoded | The model returns one that passes the firmware's check (`0x5E3E2`) and corrects nothing. |
 | EMI filters (9 and 120 kHz) after `CAL AMP` | approximate | The firmware sets these 6 dB down. The model's filters are Gaussian and the real ones have wider skirts, so their DACs settle 13 to 16 counts from the real unit's. The other filters agree. |
-| 100 MHz comb generator, preselector response | GAP | `CAL YTF` needs both (`COMB SIGNAL NOT FOUND`). |
+| Mixer bias DAC (`0xFFF714` bits 0–11) | GAP | A value per band, which does not change the modelled mixer's loss. `CAL MXR` over HP-IB ends after a second without an error; not looked into. |
 | `DET NEG` with `MKFC ON` | GAP | A single sweep (`TS`) does not end: the firmware counts at the marker again and again, because a fast converter sweep of no points does not move its pointer. Whether a real unit does this is not known. |
 | Spans of 50 kHz and less without calibration data | as the firmware does | It starts with an FM coil span constant of 0 (`9F50`), so they show as zero span until `CAL FREQ` has run or data is loaded. |
 | `DRTS` card (`0x768`/`0x76A`) | not fitted | The only option marked absent; see [HPIB_9914.md](HPIB_9914.md). |

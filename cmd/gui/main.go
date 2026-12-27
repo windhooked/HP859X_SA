@@ -23,7 +23,7 @@
 //
 // Toolbar (clickable) + shortcuts: view Amber/ByCmd (Ctrl+V), Phosphor on/off,
 // Speed Fast/Real (real = 16 MHz / 60 fps), Save PNG (Ctrl+S), capture arm
-// (Ctrl+R).
+// (Ctrl+R), input cable on CAL OUT or COMB OUT (Ctrl+K; CAL YTF needs COMB OUT).
 //
 //	DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib go run ./cmd/gui/
 package main
@@ -270,7 +270,19 @@ var buttons = []button{
 			}
 		},
 	},
+	{
+		label: func(g *game) string {
+			if g.m.MMIO.CombConnected() {
+				return "In: COMB OUT"
+			}
+			return "In: CAL OUT"
+		},
+		click: (*game).moveCable,
+	},
 }
+
+// moveCable moves the cable at the input to the other output.
+func (g *game) moveCable() { g.m.MMIO.ConnectComb(!g.m.MMIO.CombConnected()) }
 
 const (
 	btnW, btnH, btnGap, btnX0, btnY0 = 112, 18, 8, 4, 2
@@ -396,6 +408,9 @@ func (g *game) Update() error {
 		// Ctrl+V: toggle the display view (same as the toolbar button).
 		if inpututil.IsKeyJustPressed(ebiten.KeyV) {
 			g.byCmd = !g.byCmd
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyK) {
+			g.moveCable()
 		}
 	}
 

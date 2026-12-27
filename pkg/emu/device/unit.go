@@ -5,9 +5,10 @@ import "github.com/windhooked/HP859X_SA/pkg/emu/analog"
 // Unit holds what differs between instruments: the constants and errors that
 // calibration measures and the firmware then allows for.
 type Unit struct {
-	Tuning     analog.TuneConstants
-	Bandwidths BandwidthTable
-	NarrowBand NarrowBandTrims
+	Tuning      analog.TuneConstants
+	Preselector analog.PreselectorConstants
+	Bandwidths  BandwidthTable
+	NarrowBand  NarrowBandTrims
 
 	// GainDAC is the third converter gain DAC setting that gives the nominal
 	// gain, for each band.
@@ -69,10 +70,11 @@ func (t *FlatnessTable) At(hz float64) float64 {
 func DefaultUnit() Unit {
 	const dac = 0x82
 	return Unit{
-		Tuning:     analog.DefaultTuneConstants(),
-		Bandwidths: DefaultBandwidths(),
-		NarrowBand: DefaultNarrowBandTrims(),
-		GainDAC:    [Bands]int{dac, dac, dac, dac, dac},
+		Tuning:      analog.DefaultTuneConstants(),
+		Preselector: analog.DefaultPreselectorConstants(),
+		Bandwidths:  DefaultBandwidths(),
+		NarrowBand:  DefaultNarrowBandTrims(),
+		GainDAC:     [Bands]int{dac, dac, dac, dac, dac},
 	}
 }
 

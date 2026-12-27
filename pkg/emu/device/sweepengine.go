@@ -188,7 +188,7 @@ func (s *SweepEngine) bucketPeakDBm(p int) float64 {
 		peak(center - bw/2 + bw*float64(i)/sub)
 	}
 	// A narrow filter can miss a tone between those steps.
-	for _, f := range s.Spectrum.Tones() {
+	for _, f := range s.Spectrum.Tones(center) {
 		if math.Abs(f-center) <= bw/2 {
 			peak(f)
 		}
@@ -425,6 +425,9 @@ func (s *SweepEngine) inputDBm(f float64) float64 {
 		spectrum.Shape = s.nbw.shape()
 	}
 	level := spectrum.LevelDBm(f)
+	if s.TuneActive {
+		level -= s.Tune.PreselectorLossDB(f)
+	}
 	if s.tg != nil && s.tg.Through && s.tg.On() {
 		level = powerSumDBm(level, s.tg.LevelDBm())
 	}

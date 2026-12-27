@@ -6,7 +6,7 @@ import "testing"
 func TestFrequencyModel(t *testing.T) {
 	low := FrequencyModel{CoarseDAC: 1236, FineDAC: 2051, FMDAC: 2109, FMHigh: true, FineToFM: true}
 	high := FrequencyModel{CoarseDAC: 2015, FineDAC: 2265, FMDAC: 2426, FMHigh: true,
-		HighBand: true, PreselectorHz: PreselectorHz(0xAD1, 0x87A)}
+		HighBand: true, Preselector: Preselector{Coarse: 0xAD1, Fine: 0x87A, Constants: DefaultPreselectorConstants()}}
 	for name, c := range map[string]struct {
 		f            FrequencyModel
 		span, rng    int

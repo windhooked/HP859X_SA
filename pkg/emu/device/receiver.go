@@ -13,17 +13,19 @@ const (
 	regFM        = 0x700
 	regFine      = 0x702
 	regCoarse    = 0x704
+	regYTFSpan   = 0x706
 	regSpan      = 0x708
 	regYTFCoarse = 0x70C
 	regYTFFine   = 0x70E
 	regBandwidth = 0x710 // bits 8-15 LC filter DAC, bits 0-7 crystal filter DAC
 	regIFGain    = 0x712
-	regAtten     = 0x714 // bits 12-14 input attenuator
+	regAtten     = 0x714 // bits 12-14 input attenuator, bit 15 comb generator
 	regSweep     = 0x716
 	regCalAtten  = 0x718 // bits 8-12 calibration attenuator
 )
 
 const (
+	combOff     = 0x8000 // in regAtten
 	ifLinear    = 0x8000 // linear detector instead of the log amplifier
 	ifLCFilters = 0x4000 // LC bandwidth filters instead of crystal
 	sweepLowRF  = 0x8000 // 0-2.9 GHz path
@@ -102,6 +104,7 @@ func (m *HP8593AMMIO) updateReceiver() {
 		s.Spectrum.RBWHz = bandwidth(m.unit.Bandwidths.Crystal, m.reg(regBandwidth)&0xFF)
 	}
 
+	s.Spectrum.CombOn = m.combCable && m.reg(regAtten)&combOff == 0
 	s.LossDB = m.RFAttenDB()
 	if s.Tune.Harmonic() >= 3 {
 		s.LossDB += highMixLossDB
@@ -132,19 +135,37 @@ func (m *HP8593AMMIO) updateReceiver() {
 	s.PeakOffset = m.unit.PeakOffset
 }
 
+// ConnectComb moves the cable at the input from CAL OUT, where it is at first, to
+// the comb generator's COMB OUT, or back. CAL YTF needs it there; CAL FREQ and CAL
+// AMP need CAL OUT, and CAL FREQ checks that the comb is not connected.
+func (m *HP8593AMMIO) ConnectComb(on bool) {
+	m.combCable = on
+	m.Sweep.Spectrum.CalSignalOn = !on
+	m.updateReceiver()
+}
+
+// CombConnected reports whether the cable is on COMB OUT; see ConnectComb.
+func (m *HP8593AMMIO) CombConnected() bool { return m.combCable }
+
 // tuning reads the first LO's settings.
 func (m *HP8593AMMIO) tuning() analog.FrequencyModel {
 	return analog.FrequencyModel{
-		CoarseDAC:     m.reg(regCoarse) & 0xFFF,
-		FineDAC:       m.reg(regFine) & 0xFFF,
-		FMDAC:         m.reg(regFM) & 0xFFF,
-		SpanDAC:       m.reg(regSpan) & 0xFFF,
-		SpanRange:     m.reg(regSweep) & 0xF,
-		FineToFM:      m.reg(regCalAtten)&fineToFM != 0,
-		FMHigh:        m.a7bus.regs[6]&a7FMHigh != 0,
-		HighBand:      m.reg(regSweep)&sweepLowRF == 0,
-		PreselectorHz: analog.PreselectorHz(m.reg(regYTFCoarse)&0xFFF, m.reg(regYTFFine)&0xFFF),
-		Constants:     m.unit.Tuning,
+		CoarseDAC: m.reg(regCoarse) & 0xFFF,
+		FineDAC:   m.reg(regFine) & 0xFFF,
+		FMDAC:     m.reg(regFM) & 0xFFF,
+		SpanDAC:   m.reg(regSpan) & 0xFFF,
+		SpanRange: m.reg(regSweep) & 0xF,
+		FineToFM:  m.reg(regCalAtten)&fineToFM != 0,
+		FMHigh:    m.a7bus.regs[6]&a7FMHigh != 0,
+		HighBand:  m.reg(regSweep)&sweepLowRF == 0,
+		Preselector: analog.Preselector{
+			Coarse:    m.reg(regYTFCoarse) & 0xFFF,
+			Fine:      m.reg(regYTFFine) & 0xFFF,
+			SpanDAC:   m.reg(regYTFSpan) & 0xFFF,
+			SpanRange: m.reg(regSweep) >> 4 & 3,
+			Constants: m.unit.Preselector,
+		},
+		Constants: m.unit.Tuning,
 	}
 }
 

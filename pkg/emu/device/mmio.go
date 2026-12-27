@@ -198,8 +198,9 @@ type HP8593AMMIO struct {
 
 	// Sweep is the analog-model sweep engine backing the 0xFFF200 video-ADC
 	// reads (faithful spectrum: CAL peak + noise floor). See sweepengine.go.
-	Sweep *SweepEngine
-	unit  Unit // see SetUnit
+	Sweep     *SweepEngine
+	unit      Unit // see SetUnit
+	combCable bool // see ConnectComb
 
 	// HPIBInstalled models the HP-IB / parallel I/O option board (Option 041)
 	// as present. The firmware reads the I/O-board descriptor at 0xFFF110 (byte
@@ -384,6 +385,7 @@ func NewHP8593AMMIO() *HP8593AMMIO {
 	m.abus.demod.Video = m.Sweep.FastVideo
 	m.Sweep.Monitor = m.monitorHeight
 	m.unit = DefaultUnit()
+	beWrite(m.b[:], regAtten, bus.Word, combOff)
 	m.a7bus.loHz, m.a7bus.ifHz = m.loHz, m.ifHz
 
 	// SCI/display controller: pre-assert all ready bits so every firmware

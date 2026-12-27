@@ -123,16 +123,16 @@ func (b bench) setSpanConstant(perHz float64) {
 	b.Bus.Write(0xFF9F50, bus.Long, uint32(int32(fraction*(1<<23)))<<8|uint32(uint8(exponent)))
 }
 
-// calAmpFails runs CAL AMP to the end. The firmware reports a failed calibration
+// calFails runs CAL AMP to the end. The firmware reports a failed calibration
 // as broken hardware in the status byte.
-func (b bench) calAmpFails() bool {
+func (b bench) calFails(cmd string) bool {
 	b.t.Helper()
 	const broken = 8
 	b.send("RQS 8;")
-	b.HPIBWrite("CAL AMP;", 200_000_000)
+	b.HPIBWrite(cmd, 200_000_000)
 	reply, ok := b.HPIBQuery("STB?;", 6_000_000_000)
 	if !ok {
-		b.t.Fatal("CAL AMP does not end")
+		b.t.Fatalf("%s does not end", cmd)
 	}
 	status, err := strconv.Atoi(strings.TrimSpace(string(reply)))
 	if err != nil {
@@ -146,7 +146,7 @@ func (b bench) calAmpFails() bool {
 func TestCalAmpNeedsCalFreq(t *testing.T) {
 	b := newBench(t, nil)
 	b.send("IP;SNGLS;")
-	if !b.calAmpFails() {
+	if !b.calFails("CAL AMP;") {
 		t.Error("CAL AMP reports no failure")
 	}
 }
@@ -157,7 +157,7 @@ func (b bench) calAmp(unit device.Unit) (word func(addr uint32, i int) float64) 
 	b.MMIO.SetUnit(unit)
 	b.send("IP;SNGLS;")
 	b.setSpanConstant(unit.Tuning.FMSpanPerHz[0])
-	if b.calAmpFails() {
+	if b.calFails("CAL AMP;") {
 		b.t.Error("CAL AMP reports a failure")
 	}
 	return func(addr uint32, i int) float64 { return float64(int16(b.Bus.Read(addr+2*uint32(i), bus.Word))) }
@@ -258,4 +258,78 @@ func TestCalAmpNarrowBand(t *testing.T) {
 	}
 	// So does the bottom of its log scale.
 	b.near("calibrator 65 dB down", peak(b.sweep("RB 300HZ;SP 1KZ;AT 50DB;RL 45DM;")), -20, 1)
+}
+
+// CAL YTF makes the preselector follow the tuning, with lines of the comb
+// generator from 3 to 22 GHz.
+func TestCalYTF(t *testing.T) {
+	b := newBench(t, nil)
+	unit := device.DefaultUnit()
+	unit.Preselector.HzPerCount *= 1.015
+	unit.Preselector.OffsetHz -= 50e6
+	unit.Preselector.SpanHzPerCount *= 1.02
+	b.MMIO.SetUnit(unit)
+
+	// worst returns the highest loss in sweeps over each band.
+	worst := func() (loss float64) {
+		for _, band := range []string{"HNLOCK 1;FA 3GZ;FB 6.4GZ;", "HNLOCK 2;FA 6.1GZ;FB 12.7GZ;", "HNLOCK 3;FA 12.5GZ;FB 19.3GZ;", "HNLOCK 4;FA 19.2GZ;FB 21.9GZ;"} {
+			b.sweep(band)
+			tune := &b.MMIO.Sweep.Tune
+			start, stop := b.MMIO.Sweep.Window()
+			for i := range 11 {
+				loss = max(loss, tune.PreselectorLossDB(start+(stop-start)*float64(i)/10))
+			}
+		}
+		b.send("HNUNLK;")
+		return loss
+	}
+	if loss := worst(); loss < 20 {
+		t.Errorf("before: %.1f dB of loss, want a preselector that is off", loss)
+	}
+	b.send("IP;SNGLS;")
+	b.MMIO.ConnectComb(true)
+	if b.calFails("CAL YTF;") {
+		t.Error("CAL YTF reports a failure")
+	}
+	if loss := worst(); loss > 0.5 {
+		t.Errorf("after: %.1f dB of loss", loss)
+	}
+}
+
+// PP peaks the preselector at the marker.
+func TestPreselectorPeak(t *testing.T) {
+	b := newBench(t, nil)
+	unit := device.DefaultUnit()
+	unit.Preselector.OffsetHz -= 25e6
+	b.MMIO.SetUnit(unit)
+	b.MMIO.Sweep.Spectrum.Signals = []analog.Signal{{Hz: 10e9, DBm: -30}}
+	b.near("off peak", peak(b.sweep("IP;SNGLS;CF 10GZ;SP 10MZ;")), -34.5, 0.5)
+	b.send("MKPK HI;")
+	b.HPIBWrite("PP;", 200_000_000)
+	b.query("ERR?;")
+	b.near("peaked", peak(b.sweep("")), -30, 0.1)
+}
+
+// COMB ON switches on lines 100 MHz apart, which show with the cable on COMB OUT.
+func TestCombLines(t *testing.T) {
+	b := newBench(t, nil)
+	lines := func(cmd string) (n int) {
+		trace := b.sweep(cmd)
+		for i := 1; i < len(trace)-1; i++ {
+			if trace[i] > -20 && trace[i] > trace[i-1] && trace[i] >= trace[i+1] {
+				n++
+			}
+		}
+		return n
+	}
+	if n := lines("IP;SNGLS;FA 950MZ;FB 1450MZ;RB 1MZ;COMB ON;"); n != 0 {
+		t.Errorf("%d lines with the cable on CAL OUT", n)
+	}
+	b.MMIO.ConnectComb(true)
+	if n := lines(""); n != 5 {
+		t.Errorf("%d lines with the comb on, want 5", n)
+	}
+	if n := lines("COMB OFF;"); n != 0 {
+		t.Errorf("%d lines with the comb off", n)
+	}
 }

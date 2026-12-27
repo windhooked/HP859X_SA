@@ -52,6 +52,24 @@ func calHarmonics() []Signal {
 	return signals
 }
 
+// The comb generator, which COMB ON switches on, supplies lines 100 MHz apart. Their
+// level is an estimate: flat, then falling by 6 dB for each doubling of frequency.
+// CAL YTF wants lines at 1 to 2 GHz that rise 15 dB above the noise with 40 dB of
+// attenuation (ROM 0x43814), and at 6 GHz not far above -20 dBm.
+const (
+	combHz       = 100e6
+	combLines    = 265
+	combDBm      = -5
+	combCornerHz = 1e9
+)
+
+// combLine returns the comb line nearest to f.
+func combLine(f float64) Signal {
+	n := min(max(math.Round(math.Abs(f)/combHz), 1), combLines)
+	x := n * combHz / combCornerHz
+	return Signal{math.Copysign(n*combHz, f), combDBm - 10*math.Log10(1+x*x)}
+}
+
 // SpectrumModel is the frequency-domain "input": the thermal noise floor plus
 // the internal 300 MHz CAL signal plus any injected signals. LevelDBm(f)
 // returns the input power (dBm) the analyzer would see at frequency f.
@@ -63,6 +81,8 @@ type SpectrumModel struct {
 	// CalSignalOn routes the internal 300 MHz CAL OUT to the input (as during
 	// CAL AMPTD / a boxed analyzer with the cal cable connected).
 	CalSignalOn bool
+	// CombOn puts the comb generator's lines on the input.
+	CombOn bool
 	// RBWHz is the resolution bandwidth — sets the noise floor (narrower → lower)
 	// and the displayed peak width.
 	RBWHz float64
@@ -70,23 +90,27 @@ type SpectrumModel struct {
 	Shape func(offsetHz, rbw float64) float64
 }
 
-// Tones returns the frequencies of every signal present.
-func (s *SpectrumModel) Tones() []float64 {
-	var f []float64
-	for sig := range s.all() {
-		f = append(f, sig.Hz)
+// Tones returns the frequencies of the signals near f. All but those of the comb
+// generator count as near; of these it is the nearest.
+func (s *SpectrumModel) Tones(f float64) []float64 {
+	var hz []float64
+	for sig := range s.near(f) {
+		hz = append(hz, sig.Hz)
 	}
-	return f
+	return hz
 }
 
-// all yields every signal present, and each one's image below 0 Hz: tuned there,
+// near yields the signals near f, see Tones, and each one's image below 0 Hz: tuned there,
 // the first LO is below the IF and the mixer's sum product takes its place.
-func (s *SpectrumModel) all() iter.Seq[Signal] {
+func (s *SpectrumModel) near(f float64) iter.Seq[Signal] {
 	lists := [][]Signal{s.Internal, s.Signals}
 	if s.CalSignalOn {
 		lists = append(lists, calSignals)
 	}
 	return func(yield func(Signal) bool) {
+		if s.CombOn && !yield(combLine(f)) {
+			return
+		}
 		for _, list := range lists {
 			for _, sig := range list {
 				if !yield(sig) || sig.Hz > 0 && !yield(Signal{-sig.Hz, sig.DBm}) {
@@ -117,7 +141,7 @@ func (s *SpectrumModel) LevelDBm(f float64) float64 {
 		response = filterDB
 	}
 	powmW := dbmToMW(noiseFloorDBm + 10*math.Log10(rbw/1e6))
-	for sig := range s.all() {
+	for sig := range s.near(f) {
 		if atten := response(f-sig.Hz, rbw); atten >= -120 {
 			powmW += dbmToMW(sig.DBm + atten)
 		}
@@ -136,7 +160,7 @@ func filterDB(offsetHz, rbw float64) float64 {
 // at the highest level when tuned to f. ok is false if all are below the noise.
 func (s *SpectrumModel) Strongest(f float64) (hz float64, ok bool) {
 	best := noiseFloorDBm + 10*math.Log10(s.RBWHz/1e6)
-	for sig := range s.all() {
+	for sig := range s.near(f) {
 		if level := sig.DBm + filterDB(f-sig.Hz, s.RBWHz); level > best {
 			best, hz, ok = level, sig.Hz, true
 		}

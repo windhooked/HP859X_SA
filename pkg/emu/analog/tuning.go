@@ -10,10 +10,6 @@ const (
 	lowIFHz   = 3.9214e9 // first IF, 0-2.9 GHz
 	highIFHz  = 321.4e6  // first IF above that
 	harmonics = 4        // highest LO harmonic mixed
-
-	// Preselector tuning, 0xFFF70C (coarse) and 0xFFF70E (fine).
-	ytfFineHz   = 24.9971878e3 // per fine count; a coarse count is 256 of them
-	ytfOffsetHz = 2.22614956e9
 )
 
 // TuneConstants are the properties of one instrument's first LO that its
@@ -59,15 +55,10 @@ type FrequencyModel struct {
 	FMHigh bool
 	// HighBand is true above 2.9 GHz, where the preselector picks the harmonic.
 	HighBand bool
-	// PreselectorHz is the preselector's frequency; see PreselectorHz.
-	PreselectorHz float64
+	// Preselector is the filter ahead of the mixer, which only HighBand uses.
+	Preselector Preselector
 
 	Constants TuneConstants
-}
-
-// PreselectorHz converts the preselector's DAC settings to a frequency.
-func PreselectorHz(coarse, fine int) float64 {
-	return float64(coarse*256+fine)*ytfFineHz + ytfOffsetHz
 }
 
 func (f *FrequencyModel) fmRange() int {
@@ -106,7 +97,7 @@ func (f *FrequencyModel) Harmonic() float64 {
 	}
 	best, miss := 1.0, math.Inf(1)
 	for n := 1.0; n <= harmonics; n++ {
-		if d := math.Abs(n*f.YTOHz() - highIFHz - f.PreselectorHz); d < miss {
+		if d := math.Abs(n*f.YTOHz() - highIFHz - f.Preselector.CenterHz()); d < miss {
 			best, miss = n, d
 		}
 	}
