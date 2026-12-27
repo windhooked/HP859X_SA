@@ -6,7 +6,7 @@ other way around: the C operating loop is real and infinite, but its
 **dominant per-iteration work is draining a DLP execution ring**. Most
 "internal" firmware procedures live in ROM as DLP source text and run
 under interpreter control. Public HP-IB commands split into two camps
-— direct C handlers (e.g. `MEASOFF`), and DLP trampolines that schedule
+— direct C handlers (e.g. `SMOOTH`), and DLP trampolines that schedule
 a ROM-resident DLP script.
 
 This was verified empirically against the Rev L 98.06.15 disassembly
@@ -19,9 +19,9 @@ This was verified empirically against the Rev L 98.06.15 disassembly
 | Boot init | C, `reset_pc @ 0x1B34` → `fcn.5ACB2` (menu init) → `slot 0x118 → 0x184A2` (post-init) → falls through to operating loop |
 | Operating loop | C, `fcn.18568`, infinite (`bra.w fcn.18568` at `0x18A88`) |
 | DLP executor entry | `slot 0x72A` (PC `0x72A → 4EF9 0003 4EE8`), called twice per loop iteration |
-| DLP scheduler entry | `slot 0xD18` (PC `0xD18 → 4EF9 0003 49B6`), reachable via the secondary parser-name table |
-| Public-command path | parser → secondary table (`0x71E02`) → direct C handler (e.g. `MEASOFF → 0x3EC9A`) |
-| DLP-internal path | parser → secondary table → trampoline (e.g. `__GTMNK → 0x614C6`) → `fcn.349B6` → DLP source pointer queued for the operating loop |
+| DLP scheduler entry | `slot 0xD18` (PC `0xD18 → 4EF9 0003 49B6`), reachable through the token table |
+| Compiled commands | record → token → table (`0x71D76`) → C routine (e.g. `SMOOTH → 0x3EC9A`) |
+| Script commands | record → token → table → trampoline (e.g. `__GTMNK → 0x698EE`) → `fcn.349B6` → DLP source pointer queued for the operating loop |
 
 ## The operating loop is C, the DLP runtime is its tenant
 
@@ -101,55 +101,27 @@ form of "function call" in the firmware. The seed scheduling — getting
 the first DLP into the ring from a fresh boot or a fresh keypress —
 comes from the parser path described next.
 
-## Public vs internal command handlers
+## Compiled and script commands
 
-The parser-name table at `ROM 0x07D500..0x080100` encodes each command
-as `(tag, name, NUL, handler-bytes)`. The handler-byte decoding is in
-`docs/ROM_DATA_CATALOG.md` (resolved item 1). Slot indices ≥ `0x47D`
-resolve through the **secondary DLP runtime dispatch table at ROM
-`0x71E02`** (resolved item 4). The handler PC found there is *not
-necessarily a DLP trampoline* — it can be either:
+[COMMAND_REFERENCE.md](COMMAND_REFERENCE.md) explains how the firmware finds the routine of a command
+(corrected 2026-12-27; this page used to read the records wrongly). Of the 661 functions, 344 are compiled code
+and 317 only run a script. Names with `__` are mostly scripts, but documented commands can be too: `MEASOFF`
+(`0x67206`) runs `DLPINIT;DLPTERM;`.
 
-### Public commands: direct C
+### Script commands: trampoline → scheduler
 
-`MEASOFF (80 05 67)` → slot `0x567` → table entry `0x721AA` → handler
-PC `0x3EC9A`. Body:
+`__GTMNK` → routine `0x698EE`:
 
 ```
-0x3EC9A  link.w a6, -4
-0x3EC9E  move.l d0, (a7)
-0x3ECA0  cmpi.w #1, 0x8(a6)         ; arg-count check
-0x3ECA8  pea.l  -0xa(a6)            ; param-parse buffer
-0x3ECAE  jsr    fcn.0002F2          ; parse arg
-0x3ECB2  ...                        ; do the work
-0x3ECEA  move.w #0xFFFF, (a0, a4.w) ; store result
-0x3ECFA  unlk a6 ; rts
+0x698EE  link.w a6, 0
+0x698F2  move.w #0x23, -(a7)         ; length of the script
+0x698F6  lea.l  0x698CA(pc), a0      ; its text
+0x698FA  jsr    fcn.00000D18         ; → fcn.349B6 (DLP scheduler)
+0x698FE  unlk a6 ; rts
 ```
 
-Pure C, no DLP. The handler runs to completion inside the parser's
-call. No ring queueing.
-
-### DLP-internal commands: trampoline → scheduler
-
-`__GTMNK (80 05 C5)` → slot `0x5C5` → table entry `0x72322` → handler
-PC `0x614C6`. Body:
-
-```
-0x614C6  link.w a6, 0
-0x614CA  move.w #0x42, -(a7)         ; arg = 0x42
-0x614CE  lea.l  0x61484(pc), a0      ; a0 = ROM pointer to DLP source TEXT
-0x614D2  jsr    fcn.00000D18         ; → fcn.349B6 (DLP scheduler)
-0x614D6  unlk a6 ; rts
-```
-
-Three useful lines: load the DLP source address, push the arg, call
-the scheduler. **The DLP source for `__GTMNK` is at ROM `0x61484`** —
-that's where the compiled DLP text for the procedure body lives. It
-gets queued into the foreground ring, then drained by the operating
-loop over many subsequent ticks.
-
-This is what makes the architecture interesting: each `__`-prefixed
-DLP-internal command is a 16-byte ROM trampoline plus an arbitrarily
+This is what makes the architecture interesting: each script
+command is a 20-byte ROM trampoline plus an arbitrarily
 long DLP source block. The DLP source region at `0x60000..0x70000` is
 not "DLP scripts that the user can edit" — it's the **bulk of the
 firmware's user-visible logic**, compiled into a higher-level
@@ -175,23 +147,13 @@ operating loop fcn.18568
         ▼
 parser fcn.58C2E   ← (per char)
         │  on terminator (";", LF), look up the mnemonic in the
-        │  parser-name table at ROM 0x07D500..0x080100
+        │  command table (search at ROM 0x320FE)
         ▼
-parser-name handler bytes  →  decoded slot_idx
-        │
-   ┌────┴────┐
-   │         │
-slot < 0x468 slot ≥ 0x47D
-master table secondary table
-(0xC4)       (0x71E02)
-   │         │
-   ▼         ▼
-handler PC   handler PC
-   │         │
-   ▼         ▼
-direct C    ┌── direct C   (public DLP-commands like MEASOFF)
+token  →  table at 0x71D76  →  routine
             │
-            └── DLP trampoline (16 bytes; loads ROM DLP-source addr +
+            ├── compiled C
+            │
+            └── DLP trampoline (20 bytes; loads ROM DLP-source addr +
                                 arg, calls slot 0xD18 → fcn.349B6)
                           │
                           ▼
@@ -245,20 +207,13 @@ layer.
 - Decode the alternate ring at `0xFFBBA6` — what scripts use this
   queue? Likely sweep-update and marker-math background work.
 - Map the 297 `jsr fcn.00000d18` call sites back to which DLP
-  procedure each belongs to (their containing 16-byte trampoline) —
+  procedure each belongs to (their containing trampoline) —
   this gives a complete DLP-procedure call graph.
-- Decode the 256-byte `(arg, type)` byte-pair table at `0x71D00..
-  0x71E00` that sits immediately before the secondary dispatch table.
-  Format suggests per-slot prologue selection (arg + dispatch-style
-  flag). Without this, the 47 `cmd/jumptable` non-slot entries
-  (compound mnemonics + DLP-only `FFXXFFXX` placeholders) stay
-  unresolved.
 
 ## Cross-references
 
-- `docs/ROM_DATA_CATALOG.md` — open item 4 documents the secondary
-  dispatch table at `0x71E02`
+- [COMMAND_REFERENCE.md](COMMAND_REFERENCE.md) — every command with its routine or script
 - `docs/rom_annotations.md` — boot-menu loader chain (the preceding
   investigation)
-- `cmd/jumptable` — implements the master + secondary table lookup
+- `cmd/cmdref` — decodes the command table
 - `docs/rom.asm` — full disassembly with all PCs cited above

@@ -26,8 +26,8 @@ To check something new, prefer a Go test or a watchpoint in the GDB server
 | [disasm](disasm/main.go) | Disassembles an address range: `disasm 7340 7440`. |
 | [findref](findref/main.go) | Finds code that uses a 16-bit value, such as an MMIO address: `findref 0600`. |
 | [dispatch](dispatch/main.go) | Shows where a dispatch-table slot goes: `dispatch 69A`. |
-| [jumptable](jumptable/main.go) | Lists the dispatch tables and the parser names they serve. |
-| [cmdref](cmdref/main.go) | Regenerates the GPIB/DLP command reference (`make cmdref`). |
+| [jumptable](jumptable/main.go) | Lists the jump table at `0xC4`. |
+| [cmdref](cmdref/main.go) | Regenerates the command reference: routine, script or choices of every command (`make cmdref`). |
 | [softkeys](softkeys/main.go) | Lists the softkey labels. |
 | [romscan](romscan/main.go) | Sorts ROM regions by kind of data. |
 | [modulemap](modulemap/main.go) | Groups functions into likely source files, from `docs/rom.asm`. |

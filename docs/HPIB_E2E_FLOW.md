@@ -1,5 +1,9 @@
 # HP-IB (Option 041) end-to-end command/query flow
 
+> **Note, 2026-12-27:** command routines given below, such as `MEASOFF → 0x3EC9A`, and the "secondary table" at
+> `0x71E02` are wrong. That is also why the `MEASOFF` routine was "never called". See
+> [COMMAND_REFERENCE.md](COMMAND_REFERENCE.md).
+
 > **SUPERSEDED (2026-12-26) — see [HPIB_9914.md](HPIB_9914.md).** Queries now
 > return replies. The "option-board microcontroller", "talk command 0x13" and
 > "talker gate" analysis below is wrong: it fed HP-IB bytes into the keyboard

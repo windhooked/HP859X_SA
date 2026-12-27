@@ -236,77 +236,15 @@ This is the textbook M68K layout — no surprises.
 
 ## Open items
 
-1. ~~**Decode the parser-name table's type-dependent handler encoding**~~
-   — **RESOLVED**: bytes 2-3 (or 1-2 for 3-byte handlers) of every
-   parser-table handler are a **slot INDEX into the 1128-entry master
-   dispatch table**. Slot PC = `0xC4 + slot_index * 6`. Encoding:
-   - **3-byte form** `TYPE SlotIdxHi SlotIdxLo` for types `0x80, 0x82,
-     0x83, 0x96, 0x98, 0x99, 0x9D` (the high bit signals 3-byte)
-   - **4-byte form** `0x00 ARG SlotIdxHi SlotIdxLo` where `ARG` is
-     passed to the slot's handler in `d0`
-   - **Special prefixes** `0xE1, 0xE2, 0xE3, 0xD8` for compound
-     mnemonics like `TVSTNDdk`, `COUPLEmD`, `LIMIDISPlR` (last letter
-     is an attribute selector packed with the type byte)
+1. ~~**Decode the command table**~~ — **RESOLVED**, corrected 2026-12-27. See
+   "How the firmware finds a command" in [COMMAND_REFERENCE.md](COMMAND_REFERENCE.md):
+   each function has a token, and its routine is in the table at `0x71D76`. Before that
+   date this entry read the value in a record as an index into the jump table at `0xC4`,
+   which gave a wrong routine for every command.
 
-   `cmd/jumptable` now resolves **85 of 113 public HP-IB commands**
-   (75%) to their dispatch-table slot + JMP target. Examples:
-   - `IDNUM` → slot index 0x1B6 → slot PC 0x27A → `jmp 0x0101A4`
-   - `IP` is NOT in the parser-name table (short mnemonics go through
-     `fcn.1B7BE`'s inline switch instead)
-   - `DONE` → slot 0x736 → `jmp 0x59D2A` (matrix read — DONE reads
-     front-panel state)
-   - `REFF` → slot 0x72A → `jmp 0x34EE8` (ring consumer — REFF
-     recalls reference state via the ring)
-
-   The remaining 28 unresolved public commands are all **Option 027
-   extensions** (FFT, ACP, OBW, CHP, ACPE — all 22 of them) plus
-   **6 compound mnemonics with attribute selectors** (TVSTNDdk,
-   COUPLEmD, etc.). These dispatch through the **secondary DLP
-   runtime dispatch table** (see item 4 below).
-
-   The 298 `__`-prefixed DLP-internal entries (all `slot_idx > 1128`)
-   are all DLP procedures — they use the same secondary table.
-
-4. ~~**DLP runtime dispatch table** (slot_idx ≥ 0x47D)~~ — **RESOLVED**:
-
-   The parser-name encoding `80 HI LO` carries a slot index `(HI<<8)|LO`
-   that exceeds the master table's 1128 entries (max 0x467). For
-   slot indices in the range **`0x47D..0x6E9`** (~621 entries), the
-   firmware looks up the handler in a SECOND ROM-resident table:
-
-   - **Base**: ROM **`0x71E02`**
-   - **Entry size**: 4 bytes (longword absolute ROM pointer)
-   - **Lookup**: `handler_PC = ROM[0x71E02 + (slot_idx − 0x47D) × 4]`
-   - **Range**: covers slot indices `0x47D..0x6E9` (table ends near
-     `0x727B6`; the bytes after that revert to DLP source text)
-
-   Verified by spot-check:
-
-   | Parser entry          | slot_idx | Table entry @          | Handler PC | Confirmed |
-   |-----------------------|----------|------------------------|------------|-----------|
-   | `__WN_ON  (80 04 7D)` | 0x47D    | 0x71E02 (idx 0)        | `0x4C530`  | ✓ link.w prologue |
-   | `MEASOFF  (80 05 67)` | 0x567    | 0x721AA (idx 234)      | `0x3EC9A`  | ✓ link.w prologue |
-   | `FFTMS    (80 05 13)` | 0x513    | 0x7203A (idx 150)      | `0x2F53C`  | ✓ link.w prologue |
-
-   Many of the handlers in this secondary table are **also reachable
-   through the master dispatch table** (e.g., `0x3EC9A` is master
-   slot 0x274; `0x4C530` is master slot 0x4D8). The secondary table
-   is what the parser/DLP scheduler walks for Option-027 + DLP
-   procedure dispatch; the master table is what hand-written code in
-   the rest of the ROM uses for the same handlers. They overlap
-   intentionally — the DLP runtime needed a contiguous, dense index
-   space.
-
-   **The 256 bytes at `0x71D00..0x71E00`** preceding this table look
-   like a parallel `(arg, type)` byte-pair array — mostly `FF 02`
-   filler with a few non-default entries near the end (`FF 58`,
-   `FF AA`, `FF 5C`, etc.). Format and use are not yet decoded; my
-   guess is per-slot prologue/arg fixup, but verifying that requires
-   tracing a DLP-procedure invocation end-to-end.
-
-   With this table mapped, `cmd/jumptable` resolves the remaining
-   28 public HP-IB commands and 298 `__`-prefixed DLP procedures
-   to their handler PCs.
+4. ~~**DLP runtime dispatch table**~~ — **RESOLVED**, corrected 2026-12-27. There is one
+   table, at `0x71D76`, indexed by token. What this entry called a second table at
+   `0x71E02` is the middle of it.
 
 2. ~~**Per-menu position → handler-ID table**~~ — **RESOLVED**:
 

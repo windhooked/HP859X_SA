@@ -43,7 +43,10 @@ FAKE = "ZQZXNOTACMD?"
 # so leaving centre frequency alone is a second interlock in our favour.
 DENY = ("CAL INIT", "CALINIT", "CAL STORE", "CALSTORE", "CAL FETCH", "CALFETCH",
         "DEFAULT", "FACTSET", "INIT FLAT", "INITFLAT", "CAL STOR", "STORE FLAT",
-        "SET ATTN", "DISPOSE", "ERASE")
+        "SET ATTN", "DISPOSE", "ERASE",
+        # These write to any memory address or hardware register.
+        "MWR", "BWR", "STORREAL", "STORDBL", "STORBCDL", "OUTDAC",
+        "CALMXRDATA", "INITMXRDATA")
 
 IBERR = {0: "EDVR (driver/OS)", 1: "ECIC (not CIC)", 2: "ENOL (no listener)",
          3: "EADR (addressing)", 4: "EARG", 5: "ESAC", 6: "EABO (timeout)",

@@ -32,7 +32,10 @@ import argparse, sys
 FAKE = "ZQZXNOTACMD?"          # control: cannot exist
 DENY = ("CAL INIT", "CALINIT", "CAL STORE", "CALSTORE", "CAL FETCH", "CALFETCH",
         "DEFAULT", "FACTSET", "INIT FLAT", "INITFLAT", "CAL STOR", "STORE FLAT",
-        "SET ATTN", "DISPOSE", "ERASE")
+        "SET ATTN", "DISPOSE", "ERASE",
+        # These write to any memory address or hardware register.
+        "MWR", "BWR", "STORREAL", "STORDBL", "STORBCDL", "OUTDAC",
+        "CALMXRDATA", "INITMXRDATA")
 STATE = ("CF?", "SPAN?", "RL?", "ERR?")
 
 

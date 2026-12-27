@@ -60,8 +60,8 @@ rts
 ```
 
 Examples (verified): `__VCOM` → token `0x158` → `0x5FBDE`, which schedules the
-source `0x5FB0E` = `"VRD __A;…VRD __Z;NV"` (size `0xD0`). `__GTMNK` → `0x614C6`,
-scheduling source `0x61484` (size `0x42`). So a `__` routine **includes its own
+source `0x5FB0E` = `"VRD __A;…VRD __Z;NV"` (size `0xD0`). `__GTMNK` → `0x698EE`,
+scheduling source `0x698CA` (size `0x23`). So a `__` routine **includes its own
 DLP source** by pushing it onto the source stack and re-entering the scheduler.
 
 ## Source-include stack (nesting)

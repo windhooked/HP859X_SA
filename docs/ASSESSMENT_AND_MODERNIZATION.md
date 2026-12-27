@@ -377,9 +377,9 @@ contracts from inside the emulator. These captures resolve the open contracts au
 | C5 | **Option/system-ID + CalNVRAM `HAVE(*)` flags** | `CAL DUMP` over GPIB (some PDFs already exist); read system-ID straps | GPIB only | option matrix (§6) |
 | C6 | **HP-IB talker-addressing commit** | Capture the addressing handshake on a real bus controller↔8593A session | GPIB analyzer | query responses (§6) |
 
-> **Access note:** `pkg/859x/dump.py` (PyVISA `ZSETADDR`/`ZRDWR?`) already reads instrument memory over
-> GPIB — so C1, C3, C4, C5 are reachable with **GPIB-only** access. C2 and C6 need a **bus/IEEE-488
-> analyzer**. If you have a real 8593A, **C1 + C5 via dump.py is the cheapest, highest-value first
+> **Access note:** `MRD` and `MBRD` read instrument memory over GPIB (tested in the emulator only; see
+> [GPIB_MEMORY_ACCESS.md](../pkg/859x/GPIB_MEMORY_ACCESS.md)) — so C1, C3, C4, C5 are reachable with **GPIB-only** access. C2 and C6 need a **bus/IEEE-488
+> analyzer**. If you have a real 8593A, **C1 + C5 is the cheapest, highest-value first
 > capture** and directly unblocks the recommended path.
 
 ---

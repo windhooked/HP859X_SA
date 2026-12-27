@@ -1,44 +1,55 @@
 # 859x GPIB memory/cal access — what's actually supported (firmware-verified)
 
-Reviewed the Rev L firmware parser (via `cmd/jumptable`, the reliable name-table
-decoder) + the HP 8590 E-series Programmer's Guide, after the `ZSETADDR`/`ZRDWR`
-approach returned **UNDEFINED COMMAND** on the real 8593E.
+> **Corrected 2026-12-27: the firmware can read any memory address over GPIB.** Earlier versions of this page said
+> that it cannot. They had looked at the wrong routines, because the lookup rule for commands was wrong; see
+> [COMMAND_REFERENCE.md](../../docs/COMMAND_REFERENCE.md). Tested on the emulator with the Rev L firmware
+> (`TestMemoryCommands`). **Not yet tried on the real 8593E**, whose firmware is older (940822).
 
-## Headline
-- **`ZSETADDR` / `ZRDWR` do NOT exist in the 859x firmware.** They were an
-  **8563-family** service command (the old `dump.py` targeted an `HP8563E`). The
-  859x parser has no equivalent — confirmed by decoding the full command table.
-  Instrument responds `UNDEFINED COMMAND` on the real 8593E.
-- **The 859x has NO command to read an arbitrary memory address over GPIB.** Data
-  comes out only through **structured** commands. The DLP macro language has no
-  arbitrary-memory peek either (its only memory-ish function, `MSBIT(loc,bit)`,
-  reads fixed status-flag locations, not arbitrary addresses).
+## Reading memory
 
-### The read-mnemonic family is NOT memory access (RESOLVED 2026-07-25 — disassembled)
-The ROM *does* contain the suggestive strings `MRD MRDB MBRD MWR MWRB MBWR BRD
-BWR LRD LWR HRD` (in the parser command table ~0x7D982+). They look like
-Memory-ReaD / Memory-WRite / Block, but each one's firmware handler was resolved
-(via the type-byte record form `cmd/jumptable` skips) and disassembled — they are
-**Marker / Band** commands, not memory:
-
-| Mnemonic | Handler | What the code actually does |
+| Command | Routine | Returns |
 |---|---|---|
-| `MRD`  | 0x0348D2 | reads fixed **marker** RAM vars `$a62c/$a62e/$a630/$a632` |
-| `MRDB` | 0x03E3A0 | formats/outputs a **marker** value |
-| `MBRD` | 0x04063A | a 0..0xF `moveq #N,D1; jmp` **band/mode index** dispatch |
-| `BRD`  | 0x05ED70 | 2-instr stub returning constant band code `0x7D00` |
+| `MRD <address>;` | `0x3D2C8` | 16-bit word, as a signed decimal number |
+| `MRDB <address>;` | `0x3D380` | byte, as a decimal number |
+| `RDDBL <address>;` | `0x3D30C` | 32-bit integer |
+| `RDREAL <address>;` | `0x3D31C` | real number (24-bit fraction, 8-bit exponent) |
+| `RDBCDL <address>;` | `0x3D2FA` | 64-bit BCD number, usually a frequency |
+| `MBRD <address>,<length>;` | `0x3D3B0` | block: `#A`, the length in two bytes, then the bytes; at most 32,767 of them |
+| `BRD <n>;` | `0x3D28A` | register `0xFFF700 + 2n` on the analog interface board |
 
-So "M/B + RD" = **Marker/Band ReaD**, not Memory. Confirmed no `PEEK POKE PEEKB
-PEEKW RDMEM MEMRD GETMEM` string exists anywhere in the 1 MB ROM.
+Addresses are decimal. Examples from the emulator:
 
-### Independent confirmation — the KE5FX GPIB Toolkit (the proven-working tool)
+```
+MRD 4096;       20217                    the ROM holds 4EF9 at 0x1000
+MBRD 4096,16;   #A <00 10> 4E F9 ...     the 16 bytes from 0x1000
+```
+
+What is worth reading (addresses from the Rev L firmware; the memory map is the same for all revisions):
+
+| Memory | Command |
+|---|---|
+| Battery-backed calibration and state, `0x2FC000–0x2FFFFF` | `MBRD 3129344,16384;` |
+| Calibration SRAM, `0x200000–0x20FFFF` | `MBRD 2097152,16384;` and three more, 16384 further each |
+| Firmware ROM, `0x000000–0x0FFFFF` | `MBRD 0,16384;` and 63 more |
+
+**On the real unit, read before trusting it.** The firmware ignores commands that it does not know, and then answers
+with whatever number is left over. So first read a word of the ROM whose value is known: the first eight bytes hold
+the start-up stack pointer and address. Compare with the impossible command `ZQZXNOTACMD?`. Do not read
+`0xFFF000–0xFFFFFF`, where the hardware registers are, or use `BRD`: reading some of them changes their state.
+
+**Writing.** `MWR`, `MWRB`, `MBWR`, `STORDBL`, `STORREAL`, `STORBCDL` and `BWR` write to any address, or register,
+without a check or a passcode. **Never send them to the real unit**: a wrong address can destroy its calibration. The
+probe scripts refuse them.
+
+`ZSETADDR` and `ZRDWR` do not exist in this firmware. They belong to the 8563 family.
+
+## The KE5FX GPIB Toolkit
 `ke5fx.com/gpib` (John Miles' toolkit, works on the user's Windows setup) has **no
 memory/EEPROM/cal dumper for the 8590 family**. Its 8590-relevant tools are
 `7470.EXE` (HP-7470A **plotter-emulation screen capture** — the standard way to
 grab an 8590 screen), `SATRACE.EXE` (**trace** capture), and `BINQUERY.EXE` (send
 a query, grab the returned binary block — e.g. `CAL DUMP;` or `TRA?;`). Its cal
 state save/load (`VNA.EXE`) is **only** for the 8753/8510/8720 VNAs, not the 8590.
-Data leaves an 8590 over GPIB only through structured queries — never a raw peek.
 
 ## Goal A — restorable cal/state backup: SUPPORTED (documented commands)
 These read back ASCII you can store and later re-send to restore. Address 7:
@@ -88,35 +99,21 @@ Running the read-only probe on the real 8593E surfaced it:
 **Why `USTATE?` works** (firmware): `USTATE` is a **DLP array variable** — special-token
 class `type=0xc0`, array ID **12**, sitting immediately after the trace arrays
 `TRA=7 TRB=8 TRC=9 TRD=10`. The trace arrays are read/write (`TRA?` reads, `MOV TRA,…`
-writes); `USTATE` uses the **same generic array handler (slot 0x3F)**, so:
+writes); `USTATE` is of the same kind, so:
 - **Backup:** `USTATE?` → capture the `#A` block = full user-memory image.
 - **Restore (very likely):** re-send the block (bare `USTATE <#A block>` or via `MOV`) —
   symmetric with the trace arrays. **Test on the bench** (it does NOT touch cal NVRAM;
   worst case corrupts user DLP memory, which `USTATE?` itself just backed up).
 
-This is the "memory dump over GPIB" the 8563's `ZRDWR` was wrongly sought for — the 859x
-exposes it as a **named array variable**, not a raw peek. It covers the *writable/volatile*
-memory worth backing up; ROM we already have, and cal lives in NVRAM (use `CAL DUMP;`).
+It covers the user memory only; for the rest use `MBRD`.
 
-### Byte-exact NVRAM/RAM image (arbitrary address): still NO GPIB PATH
-`USTATE?` gives the user-memory region, not arbitrary addresses. For a byte-exact
-NVRAM/RAM image of any address:
-1. **Physically read the battery-backed SRAM.** The cal/state NVRAM is on the
-   removable A16A1 memory card (or the SRAM chips U5/U22). Read it with an
-   external reader (research.md §6: Molex 15-92-2050 breakout + Arduino/MCU, or a
-   PLCC/DIP SRAM reader). This is the ONLY way to get the factory-cal NVRAM image
-   and matches what the emulator's `CalNVRAM` models (0x200000, active data
-   0..0x303F).
-2. **ROM** we already have (the Rev L `*.HEX` dumps → `/tmp/rom_gold.bin`); no
-   need to read it over GPIB.
-3. A service/factory GPIB command MIGHT exist behind an undocumented mode, but
-   none was found in the parser table and the instrument rejects `ZSETADDR` — so
-   without a service reference this is a dead end.
+### Exact image of any memory
+
+`MBRD`, above. If the real unit turns out not to have it, the calibration memory can be read from the SRAM on the
+A16A1 memory card (or chips U5 and U22) with an external reader.
 
 ## Bottom line for the two goals
-- **Restorable cal backup (A):** do it over GPIB now — `AMPCOR?` + `SER?` +
-  a state save to a RAM card. Fully supported; captures the user-restorable data.
-- **Raw memory / factory-cal image (B):** GPIB cannot do it on the 859x. Use the
-  physical SRAM-card read. (The earlier `dump859x.py` + Windows prompt are built
-  on the 8563 `ZSETADDR` protocol and will NOT work here — supersede them with
-  the AMPCOR/state commands above for A, and the physical route for B.)
+
+- **Restorable calibration backup (A):** `CAL DUMP;` + `AMPCOR?` + `SER?` + a saved state.
+- **Raw memory image (B):** `MBRD`, once a test read on the real unit has confirmed it. `dump859x.py` and the Windows
+  prompt use the 8563's `ZSETADDR` and do not work here.

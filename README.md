@@ -64,7 +64,7 @@ To save one trace as CSV, JSON and a picture, there is also a Python script:
 | Read this | For |
 |---|---|
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Every register and address the firmware uses |
-| [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.md) | All 802 remote commands in the ROM, including the undocumented ones |
+| [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.md) | All 853 commands in the ROM's command table, including the undocumented ones, with their routines and scripts |
 | [docs/A7_ANALOG_IO_BUS.md](docs/A7_ANALOG_IO_BUS.md) | How the firmware sets the analog hardware |
 | [docs/HPIB_9914.md](docs/HPIB_9914.md) | The HP-IB interface |
 | [docs/HD63484_DRAWING_COMMANDS.md](docs/HD63484_DRAWING_COMMANDS.md) | The display chip |

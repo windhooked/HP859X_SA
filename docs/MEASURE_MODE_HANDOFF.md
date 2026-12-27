@@ -1,5 +1,9 @@
 # Measure-mode / trace-draw blocker — session handoff (2026-06-05)
 
+> **Note, 2026-12-27:** command routines given below, such as `MEASOFF → 0x3EC9A`, and the "secondary table" at
+> `0x71E02` are wrong. That is also why the `MEASOFF` routine was "never called". See
+> [COMMAND_REFERENCE.md](COMMAND_REFERENCE.md).
+
 > **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
 > deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
 
