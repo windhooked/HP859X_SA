@@ -30,6 +30,10 @@
   Residuals at the time: DAC→Hz calibration (~10 % off — firmware
   paints 1.450 GHz where the linear model derives 1.206 GHz from coarse `0x08E8`);
   RF-atten line-code→dB decode; span-DAC location.
+- **Update 2026-12-27: remote control with the original firmware works in the
+  emulator.** `cmd/saweb` sets the instrument, reads its trace over HP-IB and shows
+  both in a browser ([WEB_UI.md](WEB_UI.md)). It needs no new firmware, so it covers
+  much of what Path 5 is for. It has not run on the real 8593E yet.
 - **Gate-1/Gate-2 convergence hardened:** `fcn.12288` fully decoded (typed-command
   CLASS dispatcher, 33-case table `0x12754`; class 0x27 → CONTS); the service
   softkey IDs dispatch through the key-event emit layer = Gate 2's machinery.

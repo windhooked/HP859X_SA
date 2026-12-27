@@ -14,7 +14,7 @@ A reverse-engineering and emulation project for the **HP/Agilent 859X series spe
 make help          # list every target
 make tools         # build the cmd/ tools into bin/
 make gui           # open the live instrument (CAL=<CAL DUMP file> loads calibration data)
-make web           # browser interface: the emulator, or PROLOGIX=COM5 / VISA=GPIB0::7::INSTR
+make web           # browser interface: the emulator (CAL=<CAL DUMP file>), or PROLOGIX=COM5 / VISA=GPIB0::7::INSTR
 make dist          # saweb for Windows, Linux and the Raspberry Pi, in bin/
 make trace         # save the emulator's trace as CSV, JSON and PNG in traces/
 make test          # every test, ~30 s; the machine tests run in SHARDS=4 processes
@@ -33,7 +33,7 @@ a stray binary in the working dir; use `make tools` or `go build -o bin/
 builds to a temp dir, not the root).
 
 Two cgo dependencies:
-- **Musashi** (vendored in `third_party/musashi/`) — built by `go build` via unity build in `pkg/emu/cpu/musashi/musashi_core.c`; no separate install needed.
+- **Musashi** (vendored in `third_party/musashi/`) — built by `go build` via unity build in `pkg/emu/cpu/musashi/musashi_core.c`; no separate install needed. `m68kops.c` and `m68kops.h` are generated from `m68k_in.c` but **are kept in git**, so that a fresh clone builds. After changing `m68k_in.c`, regenerate them and commit the result: `cd third_party/musashi && cc -o m68kmake m68kmake.c && ./m68kmake`. `make clean` in that directory deletes them.
 - **Unicorn** — dynamically linked native library; install with `brew install unicorn` on macOS; set `DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib` when running Unicorn-linked tests.
 
 **Second checkout on the Linux bench host** (`yoda`, where the real 8593E hangs off GPIB): `/bigdata/src/HP859X_SA`, go 1.26.2. `go build ./...` is clean and the Musashi + romloader tests pass, so the emulator runs there. Two Linux-specific things: Musashi's `m68kfpu.c` calls `sin`/`cos`/`sincos`, which link implicitly on macOS but not on Linux — hence `#cgo linux LDFLAGS: -lm` in [pkg/emu/cpu/musashi/musashi.go](pkg/emu/cpu/musashi/musashi.go); and **libunicorn is not installed there**, so `internal/emutest` (the DiffCores oracle gate) fails to link — build/test the specific packages you need rather than `./...` if that matters.

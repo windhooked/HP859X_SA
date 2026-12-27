@@ -11,9 +11,17 @@ page to control it. It also works with the emulator in this repository.
 make web        # then open http://127.0.0.1:8593
 ```
 
-This needs Go, a C compiler and [Bun](https://bun.sh). The emulator gets test
-signals on its input: radio stations, a transmitter that keys on and off, and a
-hopping signal.
+This needs Go, a C compiler and [Bun](https://bun.sh); a fresh clone needs no other
+preparation. The page connects by itself once the emulator has started, after about
+10 seconds. Ctrl+C stops both programs.
+
+The emulator gets test signals on its input: radio stations, a transmitter that keys
+on and off, and a hopping signal.
+
+| Option | What it does |
+|---|---|
+| `make web CAL=pkg/859x/bench/data/cal/cal_dump.txt` | Loads a `CAL DUMP` capture. The emulated hardware then has that instrument's errors, and the firmware corrects them. |
+| `make web LISTEN=127.0.0.1:9000` | Serves the page on another port. |
 
 ## Connect the real analyzer
 
