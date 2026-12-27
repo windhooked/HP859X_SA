@@ -8,11 +8,13 @@ from the Go device code (`pkg/emu/...`). Each device/register is marked:
   the firmware moving, not faithful).
 - **GAP** — unmodeled / known-incomplete (reads return 0 or a placeholder).
 
-Cross-references: the real A16 board is documented in
-[rom_analysis.md](rom_analysis.md); calibration/self-test architecture in
-[POST_SELFTEST.md](POST_SELFTEST.md); display geometry in
-[CRT_GEOMETRY_DIAGNOSIS.md](CRT_GEOMETRY_DIAGNOSIS.md); the trace blocker in
-[DRIVETICK_BLOCKER.md](DRIVETICK_BLOCKER.md).
+Checked against the code and the firmware on 2026-12-27: every hardware register the firmware
+touches during a boot and a set of remote commands was recorded and compared with this page.
+Registers whose purpose is not known are listed in §5.8.
+
+Cross-references: the A16 board in [rom_analysis.md](rom_analysis.md), the self-test in
+[POST_SELFTEST.md](POST_SELFTEST.md), the A7 bus in [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md),
+HP-IB in [HPIB_9914.md](HPIB_9914.md), and the external keyboard in [KEYBOARD_MAP.md](KEYBOARD_MAP.md).
 
 ---
 
@@ -41,16 +43,17 @@ Cross-references: the real A16 board is documented in
 | Range | Size | Device | Go type | Status |
 |---|---|---|---|---|
 | `0x000000–0x0FFFFF` | 1 MB | **ROM** (Rev L firmware, read-only) | `bus.ROM` | MODELED |
-| `0x200000–0x20FFFF` | 64 KB | **CalNVRAM** (A16A1 battery-backed cal SRAM; U114 PAL `LCAL`) | `device.CalNVRAM` | MODELED (blank+checksum) |
+| `0x200000–0x20FFFF` | 64 KB | **CalNVRAM** (A16A1 battery-backed cal SRAM; U114 PAL `LCAL`) | `device.CalNVRAM` | MODELED (blank, or real data with `LoadCalDump`) |
 | `0x2FC000–0x2FFFFF` | 16 KB | **CalRAM** (cal-data working buffer / scratch) | `bus.RAM` | MODELED (RAM) |
 | `0x320000–0x32000F` | 16 B | **A16 write-address latch** (POST address-decoder readback) | `mmio.AddrLatch()` | MODELED |
-| `0xEF4000–0xEF401F` | 32 B | **FrontPanel** µC (keys + RPG + **BCD RTC** at `0x01–0x17`; PAL `LRTC`; IRQ3) | `device.FrontPanel` | partial (see §6.4) |
-| `0xEF8000–0xEF80FF` | 256 B | **ATKeyboard** / MC68230 PIT (AT scan codes; external keyboard; PAL `LKBD`; IRQ4) | `device.ATKeyboard` | MODELED (byte-inject) |
+| `0xEF4000–0xEF401F` | 32 B | **Clock chip** (battery-backed, BCD; PAL `LRTC`; IRQ3). No keys here. | `device.FrontPanel` | MODELED (§6.4) |
+| `0xEF8000–0xEF80FF` | 256 B | **External keyboard** receiver in the MC68230 (AT scan codes; PAL `LKBD`; IRQ4) | `device.ATKeyboard` | MODELED (§6.4b) |
 | `0xFC0000–0xFEBFFF` | 176 KB | **DLPRAM** (DLP heap + symbol table; `$bb4e`/`$bb54`) | `bus.RAM` | MODELED (RAM) |
 | `0xFEC000–0xFEFFFF` | 16 KB | **TestRAM** (lower half of the march-test range) | `bus.RAM` | MODELED (RAM) |
 | `0xFF0000–0xFFEFFF` | 60 KB | **RAM** (stack `SP=0xFF948A` + firmware variables) | `bus.RAM` | MODELED (RAM) |
 | `0xFFF000–0xFFFFFF` | 4 KB | **MMIO** window (§5) | `device.HP8593AMMIO` | mixed |
-| `0x310000` | — | sweep-generator output latch (write-only) | *unmapped* | GAP (OnFault→0) |
+| `0x310000` | word | written `0xFFFF`, then 0, around the option and ID reads at boot (ROM `0x2E74`, `0x2E9C`, `0x4916`); purpose not known | *unmapped* | GAP (writes dropped) |
+| `0xF00000`, `0xF80000`, `0xFBF5FE` | word | probed at boot to find how much RAM is fitted (ROM `0x33E4`–`0x347E`) | *unmapped* | reads 0 = no more RAM |
 | everything else | — | unmapped → `OnFault` returns **0** | — | — |
 
 Notes: the firmware's march RAM test sweeps `0xFEC000–0xFFC000` (TestRAM + lower main
@@ -67,15 +70,16 @@ Autovectored IRQs; handler addresses are ROM longwords at offsets `0x60–0x7C`.
 |---|---|---|---|
 | IRQ1 | `0x002AB8` | sweep stopped | sets `befa` bit 13, writes "stop" to f300, resets f200/f70a; ends fast-converter sweeps (§6.5) |
 | IRQ2 | `0x003A94` | rte-only (noop) | |
-| IRQ3 | `0x002B1E` | front-panel | key/RPG event; sets RAM `bc67.0` / `bd77.0` |
-| IRQ4 | `0x002642` | HP-IB | TMS9914A service |
-| IRQ5 | `0x003ECE` | timer tick | increments RAM timer counter (`$bfca`); **must be injected periodically** by tests/tools or timer-wait loops never exit |
-| IRQ6 | `0x004088` | sweep sample capture | reads ADC (`$f200`) → store-to-`(A5)+` (capture, dispatch `0x40B8`) or end-of-sweep (`0x40C2`), vectored via `$bf34` |
+| IRQ3 | `0x002B1E` | clock tick | sets `bc67.0` and acknowledges at `0xEF401B`; redraws the time and date. Not a key interrupt |
+| IRQ4 | `0x002642` | HP-IB and external keyboard | TMS9914A (§5.3) and `0xEF8000` |
+| IRQ5 | `0x003ECE` | 1 ms timer tick | counts milliseconds in `bf12`, **scans the front-panel keys and knob** (§5.1a), acknowledges at `0xFFF634`. `pumpTimer` raises it every 16,000 CPU cycles |
+| IRQ6 | `0x004088` | sweep reading | reads `$f200` and jumps through `bf34`: `0x40B8` one reading per point, `0x410A` highest, `0x412A` last, `0x4140` last above a threshold, `0x4162` average, `0x40C2` end of sweep |
 | IRQ7 | `0x003A9E` | NMI | |
 
-**IRQ injection protocol:** `CPU.SetIRQ(level)` → run ~400 cycles to service → `CPU.SetIRQ(0)`.
-The device models do **not** assert IRQs themselves; the run loop drives them (e.g.
-FrontPanel raises IRQ3 while `Pending()`; TMS9914A exposes `IRQAsserted()` as a predicate).
+**Who raises them:** the `Machine` run loops (`BootToOperatingWithSweep`, `RunHPIB` and the GUI), not
+the devices. IRQ4 follows `HPIB9914.IRQ()` and the keyboard queue, IRQ5 the CPU cycle count, IRQ1 and
+IRQ6 the sweep signals (§6.5). To raise one by hand: `CPU.SetIRQ(level)`, run ~400 cycles,
+`CPU.SetIRQ(0)`.
 
 ---
 
@@ -91,8 +95,10 @@ HEX chip dumps MSB/LSB per bank → 1 MB image). Writes dropped.
 - **`NewCalNVRAM()`** = all-zero ("dead battery" → firmware uses ROM defaults).
 - **`Synthesize()` / `SynthesizeRevL()`:** zeros all, then `b[0]=0x01`, `b[1]=0x01` — the
   even/odd-byte checksum anchors (Σ even ≡ 1, Σ odd ≡ 1 mod 256) that satisfy the Rev L
-  startup checksum sweep at ROM `0x454A`, clearing "CAL: USING DEFAULTS". **GAP:** real
-  per-band correction tables are all-zero (defaults substituted).
+  startup checksum sweep at ROM `0x454A`, clearing "CAL: USING DEFAULTS". The
+  correction tables stay zero, so the firmware uses its defaults.
+- **`Machine.LoadCalDump()`** puts the constants of a real unit's `CAL DUMP` in, and gives the
+  hardware models that unit's errors (§6.5).
 - **Boot access pattern (faithful, measured):** firmware reads all 65536
   bytes once (checksum sweep) + reads offset 0 three more times as a longword (CPU integrity
   test ROM `0x44AA–0x44B8`); offset 0 is the only byte written. **No magic gate byte** —
@@ -113,8 +119,9 @@ the POST address-decoder self-test (ROM `0x4AA0`). Backed by `HP8593AMMIO.addrLa
 ## 5. MMIO window `0xFFF000–0xFFFFFF` (`device.HP8593AMMIO`)
 
 4 KB RAM-backed (`b [0x1000]byte`); specific offsets overridden on read/write. Offsets below
-are relative to `0xFFF000`. Multi-chip: 8254 timer, sweep registers, HD63484 ACRTC, TMS9914A
-HP-IB, the two indirect analog buses, and the A16 strap/POST registers.
+are relative to `0xFFF000`. Behind it: an 8254 timer, sweep registers, the front-panel key matrix,
+the HP-IB chip, the display controller, the A7 bus, the option cards and the strap and self-test
+registers.
 
 ### 5.1 Sweep / detector
 
@@ -122,64 +129,80 @@ HP-IB, the two indirect analog buses, and the A16 strap/POST registers.
 |---|---|---|---|---|
 | `0x200` | **converter** | word, **only when `SweepActive`**: the reading (§6.5); else backing store | input and detector select; bit 13 = each reading raises IRQ6 | MODELED (`sweepcontrol.go`) |
 | `0x300` | **sweep control and status** | bit 12 = reading ready (always set); bit 11 = triggered, sweep in progress | bit 3 = run (arm the trigger); clear = stop | MODELED (`sweepcontrol.go`) |
-| `0x400` | ADC / sweep-DAC output | backing store | written by IRQ5 handler | STUB |
+| `0x001–0x007`, odd bytes | 8254 timer on 7.3728 MHz | backing store | control at `0x007`; counter 0 (`0x001`) starts each reading | MODELED (counter 0) |
 | `0x634` | timer interrupt ack | backing store | write 1 to ack IRQ5 | STUB |
 | `0x700–0x718` | LO, span, bandwidth, gain and attenuator controls | backing store | set up the sweep model (§6.5) | MODELED |
+
+### 5.1a Front-panel keys and knob `0x400`, `0x300`
+
+**Found 2026-12-27.** `0x400` is not a sweep DAC: it is the front-panel key matrix, and `0x300` also
+carries the knob. The timer interrupt scans both (ROM `0x3EFC`–`0x4086`). Checked by giving a copy of
+the emulator these inputs. The digits, units GHz and MHz, step keys, softkeys 1 and 6 and every menu
+key did what the table says, and 20 knob steps one way and back moved the centre frequency from 300 to
+299 MHz and back. The other entries come from the firmware's key records.
+
+| Register | Read | Write |
+|---|---|---|
+| `0x400` | low byte: 8 columns, **0 = pressed** | low byte: 8 rows, 0 = selected. Bit 8 = clear the knob event. Bit 9 is also used; purpose not known |
+| `0x300` | bit 14 = the knob moved one step, bit 15 = its direction (1 = up) | see §5.1 |
+
+With no key down the firmware selects all rows. When a column goes low it finds the row, waits for 30
+equal scans, and queues the key number, row × 8 + column. Key *n* runs the firmware's record 8000 + *n*.
+
+| Row | Column 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | CONFIG | SAVE | RECALL | GHz | MHz | kHz | Hz | PRESET |
+| 1 | MODE | TRIG | DISPLAY | 9 | 6 | 3 | − | step up |
+| 2 | PEAK SEARCH | BW | TRACE | 8 | 5 | 2 | . | step down |
+| 3 | MKR FCTN | AUTO COUPLE | MKR → | 7 | 4 | 1 | 0 | next window |
+| 4 | SWEEP | softkey 1 | softkey 2 | softkey 3 | softkey 4 | softkey 5 | softkey 6 | MKR |
+| 5 | AUX CTRL | MEAS/USER | CAL | COPY | SGL SWP | FREQUENCY | SPAN | AMPLITUDE |
+| 6 | window on | window key, not identified | HOLD | next window | – | – | – | – |
+
+From the records alone: SGL SWP (`S2`), HOLD (`HD`) and the window keys (`__WN_ON`, `WINNEXT`). kHz and Hz
+are inferred from the order of the unit keys, and softkeys 2–5 from the firmware's number range (33–38).
+
+**GAP:** the emulator does not model this. `0x400` returns what was last written, which the firmware
+takes for CONFIG held down (`bb5e` = `0xFFFF`); this does not change the boot screen. The GUI
+sends its keys through the external keyboard port instead (§6.4b).
 
 ### 5.2 HD63484 ACRTC display (offsets `0x5FC–0x5FF`) — see §7
 
 | Offset | Name | Read | Write | Status |
 |---|---|---|---|---|
 | `0x5FC` | command register | — | word → `Display.WriteCmd` | MODELED |
-| `0x5FD` | **status byte** | overridden to `sciStatusReady = 0x27` (bits 0,1,2,5 all "ready") | re-asserts ready bit | STUB (always ready) |
+| `0x5FD` | **status byte** | `Display.ReadStatus()`: done and ready (bits 0, 1, 5), bit 2 while the read FIFO holds a word | — | MODELED |
 | `0x5FE` | data / FIFO port | word → `Display.ReadData()` (block read-back; §7) | word → `Display.WriteData`: AR=0 → command/parameter FIFO; AR 0xC8..0xCF → display-address register (RAR1/MWR1/SAR1, page-flip — §7.1) | MODELED |
 
-### 5.3 TMS9914A HP-IB (offsets `0x600–0x60F` + FP data path) — §6
+### 5.3 HP-IB: TMS9914A at `0x120–0x12E` (`hpib9914.go`)
 
-| Offset | Read (R regs) | Write (W regs) | Status |
-|---|---|---|---|
-| `0x600` | IS0 | IMR0 | STUB |
-| `0x602` | IS1 | IMR1 | STUB |
-| `0x604` | ADSR | AUXCR (only `swrst` honored) | STUB |
-| `0x606` | BSR | ADR | STUB |
-| `0x608` | — | SPMR | STUB |
-| `0x60A` | CPTR | PPR | STUB |
-| `0x60E` | **DIR** (drains 1 byte from input buf; clears IS0.BI) | CDOR (not transmitted) | MODELED in / GAP out |
-| `0x160` | `0x03` if `PendingInput()>0` else `0` (FP-port HP-IB status) | — | MODELED |
-| `0x140` | `HPIB.ReadByte(0xE)` (pops DIR; FP-port HP-IB data) | — | MODELED |
-
-Byte-width only; odd offsets / idx≥8 ignored. `0x610–0x61F` not routed.
-The firmware's actual HP-IB **TX** register is **`0x122`** (the option-board parallel
-interface, *not* the TMS9914A CDOR) — hooked via `MMIO.HPIBTx` (and `TMS9914A.OnTX`
-for the chip path) to capture responses.
-
-**HP-IB / RS-232 option board (Option 041/043) — `device.HP8593AMMIO.InstallHPIB()`.**
-HP-IB is an *add-on option*, detected via the I/O-board descriptor at `0x110`
-(16 bytes; byte `0x11E` → RAM `bf09`: 4=HP-IB, 8=RS-232, 0=none; read at ROM 0x2EA4).
-The option board has its own serial-interface chip at `0x120–0x14F`. When installed,
-the boot runs a handshake against it (ROM 0x3004+): writes command bytes to `0x148`
-and polls bit 0 "ack" (waits SET, e.g. 0x300A) + bit 1 "busy" (waits CLEAR, e.g.
-0x3070). Models (only when `HPIBInstalled`):
-
-| Offset | Behavior | Note |
+| Offset | Read | Write |
 |---|---|---|
-| `0x11E` | `0x04` (HP-IB present) | sets `bf09=4` |
-| `0x148` | `0x01` (bit0 set "ack", bit1 clear "busy") | satisfies both poll types → handshake completes |
-| `0x142` | `HPIB.ReadByte(0xE)` | HP-IB data-in, IRQ4 receive path |
-| `0x120` | bit 0 forced clear | transmitter-ready |
-| `0x122` | `MMIO.HPIBTx(b)` | TX data out |
+| `0x120` | interrupt status 0 | interrupt mask 0 |
+| `0x122` | interrupt status 1 | interrupt mask 1 |
+| `0x124` | address status | – |
+| `0x126` | bus status | auxiliary command |
+| `0x128` | – | address |
+| `0x12A` | – | serial poll |
+| `0x12C` | command pass-through | parallel poll |
+| `0x12E` | data in | data out |
 
-Default OFF (bare instrument; golden boot unaffected). With it installed the boot
-reaches the operating loop (bf09=4, UI renders — the old "HP-IB regresses boot" issue
-is fixed). RECEIVE works; query RESPONSE (CAL DUMP/ID? output) still emits nothing —
-GAP. Uses IRQ4. See memory `hpib-option-board`.
+**MODELED**, commands and queries, in both directions: addressing, data with EOI, device clear, remote
+and local. Serial and parallel poll are not. Use `Machine.HPIBWrite` and `HPIBQuery`; the driver and the
+comparison with the real 8593E are in [HPIB_9914.md](HPIB_9914.md).
 
-### 5.4 Indirect analog ADC bus `0x75C` (select) / `0x75E` (data) — §6 analogBus
+**Which interface is fitted** is read from the descriptor byte `0x11E` at boot (ROM `0x2EE8`): 0 = HP-IB,
+4 = HP-IB combination board with a keyboard port at `0x140`, 8 = RS-232. The default is 0.
+
+`InstallHPIB()` selects 4 and an older model (`0x140`, `0x142`, `0x148`, `0x160`, and `TMS9914A` at
+`0x600–0x60F`, `tms9914a.go`). It only receives; do not use it for HP-IB traffic. The firmware does not
+use `0x600–0x60F` for HP-IB (§5.8).
+
+### 5.4 Digital demodulator port `0x75C` (select) / `0x75E` (data) — §6.1
 
 Word-only. `0x75C` write → `abus.writeSelect`; `0x75E` read → `abus.readData`; `0x75E`
-write → `abus.writeData`. Select `0x9A`=ADC status (conversion state machine), `0x97`=DAC-low
-(triggers conversion), `0x9F`=12-bit result. **MODELED** (ADC conversion state machine);
-+2VREF channel is a GAP.
+write → `abus.writeData`. Selects `0x95`–`0x97` = 24-bit word out, `0x9A` = status, `0x9F` = word in.
+**MODELED** (§6.1).
 
 ### 5.5 A16→A7 analog-interface I/O bus `0x728` (select) / `0x72A` (data) — §6 a7IOBus
 
@@ -194,13 +217,11 @@ are last-written latches.
 | `0x73C` | `SystemIDWord73C` | `0x0018` → board_id 3 → **IDNUM 0x2191 (8593)** | MODELED (IDNUM only) |
 | `0x73E` | `SystemIDWord73E` | `0x0000` | MODELED |
 | `0x77C` | `SystemIDWord77C` | `0x0100`: option bits, **0 = fitted**. Bit 8 = DRTS card absent; bits 0–3 (CARD, FADC, TV, QPD), 7 (TG), 9 (GATE) and 10 (NBW) read as fitted and are modelled, see §6.7 | MODELED |
-| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 = fast converter on the CPU board (tested at ROM `0x5ECA2`), reads as fitted | MODELED |
+| `0x77E` | `SystemIDWord77E` | `0x0000`: bit 13 = digital demodulator, Option 151, 0 = fitted (tested at ROM `0x5ECA2`); reads as fitted, see §6.1 | MODELED |
 
 `HP8593AMMIO.SystemID` holds the four words; change it before reset to fit or remove an option.
 
-**GAP:** installed-option bits (Opt 026/027/041/043) and the I/O-board descriptor at
-`0xFFF110`/`0x11E` (HP-IB presence) are **not wired** — option-detection reads them absent.
-See [option-detection memory note].
+The interface board has its own descriptor at `0x110–0x11E` (§5.3).
 
 ### 5.7 POST / self-test hardware models
 
@@ -209,34 +230,67 @@ See [option-detection memory note].
 | `0x614`,`0x616` | preset to `0xFF` at construction — POST-bypass strap (ROM `0x49A0` "mark all pass" branch) | STUB (faithful bypass) |
 | `0x700–0x77F` | writes update `addrLatch` (read back at `0x320000`) | MODELED |
 | `0x780–0x7FF` | read **mirrors** `0x700–0x77F` (low addr bit 7 undecoded) — the f700↔f780 data-path loopback the POST `0x4A0E` test verifies | MODELED |
-| `0x001–0x007`, odd bytes | Intel 8254 timer on 7.3728 MHz, control at `0x007`. Counter 0 (`0x001`) starts each reading. | MODELED (counter 0) |
 
 POST result word = `NOT(0xFFF612):NOT(0xFFF610)`; with the bypass strap + loopback mirror +
 address latch + the HD63484 read-back (§7), the result is **`0x0000`** (clean — no FAIL line).
 Full RE: [POST_SELFTEST.md](POST_SELFTEST.md).
 
+### 5.8 Registers the firmware uses that are not understood
+
+All are backing store only (**STUB**); the firmware runs without more.
+
+| Offset | What the firmware does |
+|---|---|
+| `0x604`, `0x606`, `0x608` | written at boot and in the self-test: `0xFF`, `0xFF`, `0xFA` or `0xF2` (ROM `0x32AA`, `0x4942`, `0x498C`) |
+| `0x60A` | the self-test expects `0x0F`, and `0xF0` after inverting it (ROM `0x4922`) |
+| `0x618` | self-test: writes `0xFF`, then a single 0 bit in turn, and reads bit 0 each time (ROM `0x4948`–`0x4988`), which looks like reading straps. Bit 1 is switched at ROM `0x1C36` |
+| `0x620`, `0x624–0x62A` | a 24-bit value and the start command `0xE1` (ROM `0x2BC0`–`0x2BCC`), the layout of an MC68230 timer |
+| `0x71A–0x71E` | only written by the address self-test |
+| `0x720/722`, `0x724/726`, … `0x738/73A`; `0x744/746`, `0x748/74A`, `0x74C/74E`; `0x770/772`, `0x774/776`, `0x778/77A` | searched at boot for cards: writes `0x8000` to the first of each pair and reads the second (ROM `0x28494`). It looks for `0xFFFB` and `0xFFF7`; which cards answer so is not known. None are fitted |
+| `0x801`, `0x80B`, `0x80F` | bytes, used by the code at ROM `0x2F456`–`0x2FE2C`; not used in a normal boot |
+
 ---
 
 ## 6. Peripheral device models (detail)
 
-### 6.1 analogBus — A16 analog-control hybrid (`analogbus.go`, embedded in MMIO)
-U47 12-bit ADC + 8-ch mux + DACs. Select-then-data via `0x75C`/`0x75E`.
+### 6.1 Digital demodulator card, Option 151 (`analogbus.go`, `digitaldemod.go`)
+**Corrected 2026-12-27:** this port was taken for an ADC, multiplexer and DAC on the CPU board. It is the
+host port of the signal processor on the digital demodulator card.
 
-| Select (`sel&0xFF`) | Read | Write | Status |
-|---|---|---|---|
-| `0x9A` ADC status | ready-pulse: `0x0000` busy except every **256th** read → `0x06` idle (ready bit1 + settled bit2) / `0x07` when conversion done (EOC bit0, self-clears after one pulse). A converting sample → done after **8** status reads. | stored | MODELED |
-| `0x9F` ADC result | `uint16(latchedADC)&0x1FFF`; consumes conversion | stored | MODELED |
-| `0x9D` ADC hi | `0x0000` (so 32-bit value = `0x9F` word); consumes conversion | stored | STUB |
-| `0x97` DAC[7:0] | reg passthrough | store + **trigger conversion** (`sampleADC`) | MODELED |
-| `0x96`/`0x95` DAC[15:8]/[23:16] | reg passthrough | store | MODELED (store) |
-| `0x91` ctrl (mux ch) | reg passthrough | store; low 3 bits = mux channel | STUB |
-| `0x90`/`0x93`/`0x20` ctrl/init | reg passthrough | store | STUB |
-| other | `regs[sel&0xFF]` | store | STUB |
+- **It is that card:** the routines that drive the port report `DD DSP FAIL` (ROM `0x5E34A`) and
+  `DD DSP ERROR` (`0x5E36E`), and the options screen lists what the presence test finds as `DD/FADC`. The
+  service guide (08590-90316, chapter 10) says Option 151 supplies "fast time domain sweeps, digital
+  demodulation measurements, and DSP-assisted measurements". Its limits for the negative peak detector,
+  800 ms with Option 151 and 200 ms with Option 101, are the two in the firmware (ROM `0x95BE`).
+- **The processor is of the Motorola DSP56001 family:** eight host registers in that chip's order, with
+  its power-up values, and words clamped to signed 24 bits (ROM `0x5E378`). This is inferred: the part
+  has not been read from a card or a parts list.
 
-`sampleADC()` per mux channel (`regs[0x91]&7`): ch0 CRD_ANLG_2→0, ch1 VIDEO_IF→32, ch2
-+2VREF→`0x100`, default→`int16(dac&0x1FF)`. **GAP:** ch2 +2VREF transfer function is a
-placeholder — PRESET ADC cal (`fcn.5E6E8`) not fully satisfied → ADC-TIME/GND/2V annunciators
-remain cosmetically. See [ANALOG_BUS_MODEL.md](ANALOG_BUS_MODEL.md).
+Writing `0x90` + *n* to `0x75C` selects host register *n* for writing, `0x98` + *n* for reading.
+
+| Select | Host register | Status |
+|---|---|---|
+| `0x90` | interrupt control | stored |
+| `0x91` | command vector (`0x12` at power-up) | stored |
+| `0x93` | interrupt vector (`0x0F`) | stored |
+| `0x95`, `0x96`, `0x97` | word to the processor, bits 23–16, 15–8, 7–0; the last one sends it | MODELED |
+| `0x9A` | status (`0x06`): bit 0 = a word is waiting, bits 1–2 = ready for the next one, bits 3–4 = flags set by the processor. Bit 0 sets 8 status reads after a word was sent | MODELED, flags always 0 |
+| `0x9D`, `0x9F` | word from the processor, bits 23–16 and the low 16 bits; the second one takes it | MODELED; replies other than samples are a constant |
+| `0x20` | written before the start-up handshake (ROM `0x5E33A`), probably a reset | stored |
+
+The firmware also has remote commands for the card (`DDCMD`, `DDSEND`, `DDREAD`, `DDMEAS` and others).
+**GAP:** only the fast sweeps are modelled, not demodulation.
+
+A message is the number of parameters, the parameters, and a function code. Seen from the firmware:
+
+| Code | Parameters | Meaning |
+|---|---|---|
+| `0x91` | 7: –, sample period in 0.1 µs, –, detector (0 sample, 1 positive, 2 negative peak), –, –, – | set up a sweep |
+| `0x90` | – | arm |
+| `0x94`, `0x95` | 2: number of samples, first sample (0 = at the trigger) | read them, 10 bits signed, one per read of `0x9F` |
+| `0x20` | 4, the first is a count | that many words follow |
+| `0xAF` | – | 120 words follow |
+| `0x8B`, `0x8D`, `0x8F`, `0x92`, `0x93`, `0x97`, `0x9E` | 0 to 4 | not decoded |
 
 ### 6.2 a7IOBus — A16→A7 analog I/O bus (`a7iobus.go`, embedded in MMIO)
 Programs the A7 assembly (YTO/LO tune, band switch, sweep ramp, ref-level DAC, BW companding)
@@ -250,45 +304,26 @@ and reads A7/A25 status. Select word `(reg<<8 & 0x0FFF) | ($AD7C & 0xF000)`; reg
 - **Others:** last-written latches. **STUB.** Diagnostics: `A7ReadHist`/`A7WriteHist` when env `A7_LOG` set.
 - Full RE: [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md).
 
-### 6.3 TMS9914A — HP-IB controller (`tms9914a.go`, `NewTMS9914A()`)
+### 6.3 HPIB9914 — HP-IB controller (`hpib9914.go`, `NewHPIB9914()`)
+The chip of §5.3 together with a bus controller: `Write` and `StartRead` queue bus traffic, `Clear`
+is a device clear, `GoToLocal` returns the instrument to local, `Received` gives the reply. A device clear
+also presets the instrument; the firmware does that.
 
-> **Corrected 2026-12-26:** the HP-IB chip is at `0xFFF120–0xFFF12E`, modelled in
-> `hpib9914.go`, not at `0x600`. See [HPIB_9914.md](HPIB_9914.md). The text below
-> describes the earlier `0x600` model.
-8 registers (`wregs[8]`/`rregs[8]`), `inputBuf`. **MODELED:** input drain (`DIR`/offset `0x60E`
-pops one byte, clears IS0.BI), `Push([]byte)` (sets IS0.BI), `PendingInput()`, `IRQAsserted()`
-= `(IS0&IMR0)|(IS1&IMR1) != 0`. **AUXCR** (offset `0x604`): only `swrst` (cmd 0, set bit) honored
-(clears IS0/IS1); other aux commands stored, not executed. **GAP:** talker/listener state machine,
-handshake, faithful IS0/IS1/ADSR/BSR semantics, CDOR transmit.
+### 6.4 FrontPanel — the clock chip (`frontpanel.go`, `NewFrontPanel()`)
+The name is historic: this window holds only the clock (OKI MSM6242 class). Registers are at odd
+offsets, one BCD digit each: seconds `0x01/03`, minutes `0x05/07`, hours `0x09/0B`, day `0x0D/0F`, month
+`0x11/13`, year `0x15/17` (units first), and control at `0x1B`, `0x1D`, `0x1F` (`0x1B` bit 1 = busy, always
+clear). `SetRTC(time.Time)` sets it; the default is 1998-06-15 12:00. **MODELED.**
 
-### 6.4 FrontPanel — front-panel µC (`frontpanel.go`, `NewFrontPanel()`, implements `bus.Device`)
-Keys + RPG; IRQ3 on event. `regs[0x20]`, `pending`/`consumed` flags. Offset = `addr & 0x1F`.
-
-| Offset | Read | Write | Status |
-|---|---|---|---|
-| `0x1B` status | `regs[0x1B] &^ 0x02` — always clears busy bit1 ("data ready") | store | STUB |
-| `0x17` | `regs[0x17]`; **read sets `consumed=true`** (run loop drops IRQ3) | store | MODELED |
-| `0x01,0x03…0x15,0x17` | matrix nibble regs | store | MODELED |
-| `0x1D`/`0x1F` | control strobes | store | STUB |
-
-API: `InjectMatrix([6]byte)` packs the 6-byte physical matrix into the 12 nibble regs (mirrors
-ROM `0x3AB52`), sets `pending`; `SetBit(byteIdx,bit)` presses one bit; `Release()` clears regs
-`0x01–0x17`; `Pending()`=`pending && !consumed`. **GAP:** the semantic key-code map (which matrix
-bit = which physical key) is not decoded — injection is by raw bitmap.
-
-**RTC (multiplexed on the same nibble regs `0x01–0x17`).** The 12 nibble registers carry a
-battery-backed BCD real-time clock (LRTC = literal name; OKI MSM6242-class) read by ROM fcn.59E2C
-in timedate mode: hi/lo nibble pairs for year(`0x17/15`)/month(`0x13/11`)/day(`0x0F/0D`)/hour(`0x0B/09`)/
-min(`0x07/05`)/sec(`0x03/01`). When **no key is pending** the regs return `rtcNibble()` (BCD time);
-when a key event is pending they return the injected matrix. `SetRTC(time.Time)` sets the clock;
-default = Rev L build date 1998-06-15 12:00. MODELED. See memory `hardware-rtc-frontpanel`.
+`InjectMatrix`, `SetBit`, `Release` and `Pending` date from when keys were thought to be here. They put
+values in the clock's registers and cannot press a key; the real keys are in §5.1a.
 
 ### 6.4b ATKeyboard — external AT keyboard receiver (`atkeyboard.go`, `NewATKeyboard()`)
-Backs `0xEF8000–0xEF80FF` (MC68230 PIT serial), replacing the old zeroed-RAM PIT stub. Byte-inject
+Backs `0xEF8000–0xEF80FF`. The GUI and the tests press keys here, because the firmware gives most
+front-panel functions a key on the external keyboard ([KEYBOARD_MAP.md](KEYBOARD_MAP.md)). Byte-inject
 AT Set-2 scan codes: `0xEF8002` bit 1 = data-ready (status); `0xEF8000` = scan-code byte (consumed
 on read). `Enqueue(ATMake(k)...)`/`ATBreak(k)` push make/break sequences; `Pending()` gates IRQ4.
 Full Set-2 table (`atSet2`) + `ATKey` enum (A-Z, 0-9, punctuation, F1-F12, arrows, numpad). MODELED.
-See memory `keyboard-dual-path`.
 
 ### 6.5 SweepEngine — video-ADC sweep model (`sweepengine.go`, `NewSweepEngine()`)
 Feeds `0xFFF200` (when `SweepActive`). Readings are 12-bit. Writes to `0xFFF200` select the converter input: bit 8 = ground,
@@ -321,17 +356,21 @@ sweeps take `bf3c` readings per point, about 40 per second of sweep time. The ha
 itself: it clears bit 13, sets `befa` bit 13 and writes "stop" to `0xFFF300`. A span that crosses
 bands is swept in segments; the firmware moves `bf30` to the end of each one.
 
-**GAP:** `DET NEG` uses the fast converter during a frequency sweep. `FastVideo` only covers zero
-span, so the trace is flat.
+**Fast converter sweeps** (`a9a0` >= 0). The firmware leaves two kinds of sweep to a fast converter:
+zero span below 20 ms, and every span with `DET NEG`. It takes `a9a2` samples per point and keeps the
+lowest (`DET NEG`), highest or first. Each sample holds the level of its own moment in the sweep, or
+the lowest or highest one until the next sample (`FastVideo`). With `DET NEG` the firmware limits the
+sweep time to 200 ms, because the fast ADC card reads as fitted; with only the digital demodulator
+the limit is 800 ms (ROM `0x95BE`). In a span with several segments each has its own sweep time, in the
+table at `0xFFAEA0` (at least 20 ms).
 
 IRQ1 (`0x2AB8`) also ends a running sweep. The model raises it once, at the end of the sweep time,
 for sweeps taken by a fast converter (`a9a0` >= 0): those fill the converter's own memory and get no
 IRQ6. That it marks the end of the ramp is inferred from the firmware.
 
 ### 6.6 SystemID — strap constants (`systemid.go`)
-Four `uint16` constants read at `0x73C/73E/77C/77E` (§5.6). MODELED for IDNUM=8593. The I/O-board
-descriptor at `0x110`/`0x11E` (HP-IB/RS-232 option) is now modeled via `MMIO.InstallHPIB()` (§5.3,
-default OFF). Other option bits not separately wired.
+Four `uint16` words read at `0x73C/73E/77C/77E` (§5.6): the model number (8593) and the fitted options.
+Change `MMIO.SystemID` before reset to fit or remove a card.
 
 ### 6.7 Option cards
 
@@ -344,15 +383,16 @@ firmware writes for each command; the hardware itself has not been measured.
 |---|---|---|---|
 | Memory card (003) | `0x75A` / `0x758` | `Card`, `memcard.go` | 2 = address low, 3 = address high, 4 = read, 5 = write (both advance the address), 8 = status in the high byte (bit 0 ready, 1 write-protected, 2 present). Insert one with `Card.Insert(NewMemoryCard(size))`. |
 | Tracking generator (010) | `0x766` / `0x764` | `TG`, `trackinggen.go` | 0 = level (bits 12–14: 8 dB attenuator steps, bits 0–11: DAC, 267.6 counts/dB), 5 = control (bit 7 output on), 6 = status (non-zero shows `TG UNLVL`). Set `TG.Through` to connect it to the input. |
-| Fast ADC (101) | `0x750` / `0x752` | `FastADC`, `fastadc.go` | 8-bit, 16K sample ring. Sample period = (256 − code) × 50 ns. |
+| Fast ADC (101) | `0x750` / `0x752` | `FastADC`, `fastadc.go` | 8-bit, 16K sample ring. Sample period = (256 − code) × 50 ns. The start word selects the detector: bit 4 = peak, with bit 15 = the lowest. |
 | TV trigger (102) | `0x756` *low* / `0x754` | `TV`, `tvtrigger.go` | Bit 0 = control (standard, field, sync polarity), bit 2 = line and mode: `0x1000`, `0x5000`, `0x7000` re-arm it for each sweep and `0xA000` turns it off. Give it a signal with `TV.Signal`; without one an armed sweep never starts. |
 | Quasi-peak (103) | `0x762` *low* / `0x760` | `QP`, `quasipeak.go` | Bit 0 = control (`0x0D` in the low byte puts it in circuit), bit 2 = CISPR band and ×10 gain. |
 | Time gate (105) | `0x76E` *low* / `0x76C` | `Gate`, `gatecard.go` | Bit 0 = control (bypass, level/edge, polarity), bit 1 = delay in µs, bit 2 = length in µs. Set the trigger input with `Gate.Input`. |
+| Digital demodulator (151) | `0x75C` / `0x75E` | `abus`, `digitaldemod.go` | Fast converter for zero span below 20 ms and for `DET NEG`, see §6.1. |
 | Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. |
 
 Limits:
 
-- With the straps as they are, the firmware uses the fast converter on the CPU board (`0x75C`/`0x75E`)
+- With the straps as they are, the firmware uses the digital demodulator (`0x75C`/`0x75E`) for fast sweeps
   and only initialises the fast ADC card. Set `MMIO.SystemID[3] = 0x2000` before reset to use the card.
 - The FM demodulator and audio registers of the TV and quasi-peak cards are latched only.
 - The firmware's default tracking generator calibration limits the DAC, so levels in the upper part
@@ -366,31 +406,14 @@ The display controller is the **HD63484 "ACRTC"** (U301 = `1820-6351`; U305/U306
 SRAM = 64 KB VRAM). The legacy name "SCI" persists in the code; the protocol at `0xFFF5FC/5FE`
 IS the HD63484 command set.
 
-### 7.1 Display geometry (from firmware init table ROM `0xA95E`) — MODELED
-- VRAM 1024×512 bits (`PaintRowPixels=1024`, `PaintHeight=512`, 64 KB).
-- **Displayed raster = 512×256** (MWR1=`0x40` → 512 px/line; VWW=`0x100` → 256 lines; ZFR=0,
-  no zoom; single base layer). `VisibleWidth=512`, `VisibleHeight=256`.
-- **Output framebuffer = 512×384** (`DisplayWidth=512`, `DisplayHeight=384`): the 256 raster
-  lines are upscaled ×1.5 vertically — the analog CRT's 4:3 stretch. Off-screen VRAM (rows ≥256,
-  e.g. the `0x4400` back-buffer fill at MAR `0x4000`) is not displayed.
-- **Display-start / page-flip:** RenderFrame scans VRAM from `displayStartRow()` = `RAR1/MWR1`
-  (the base raster-read address, decoded via the AR protocol — §7.2). The firmware sets RAR1=0
-  in the boot and never page-flips, so the display-start is static at row 0 (front buffer) and the
-  render is unchanged; if the firmware ever re-points RAR1 at the back-buffer the displayed buffer
-  follows. There is **no `CPY` / back-buffer→front copy** in the firmware stream — the back-buffer
-  content is prepared but never selected. MODELED (static here); locked by `TestDisplayStartPageFlip`.
-- **Y-axis flip:** the firmware draws **Y-up** (Cartesian, bottom-left origin: REF/AT at large Y,
-  CENTER/SPAN at small/negative Y). The pixel-write path flips it to raster Y-down:
-  `vramY = drawYOrigin - firmwareY` (`drawYOrigin=219`), mapping firmware Y[-22,~205] into the
-  visible window with both annotation blocks on-screen. So REF/AT renders at the top, CENTER/SPAN
-  at the bottom — matching the real instrument.
-- **X-axis origin:** the firmware lays its UI out across X ∈ [−40, +472] — the graticule box at
-  X=0..400, the **left-margin labels** (`LOG`/`dB/`/`REF .0`) at NEGATIVE X, and the right labels
-  out to X≈464: `vramX = firmwareX + drawXOrigin` (`drawXOrigin=42`). Without it the entire left
-  margin clipped off-screen and the box sat hard against the left edge. The lit-pixel extent is
-  X ∈ [−39, +469] (glyphs carry 1 px left / 2 px right cell padding), so the offset must satisfy
-  39 ≤ off ≤ 42 to fit the 512-px window; 42 gives the left margin a clean ~3 px gap. (The chip's
-  horizontal display origin; derived from the firmware's content span.) Symmetric with `drawYOrigin`.
+### 7.1 Display geometry (from the firmware's init table, ROM `0xA95E`) — MODELED
+- **2 bits per pixel** (`CCR` = `0x0180`), 8 pixels per word: text and graticule in colour 1, the trace in
+  colour 2, so each can be erased alone.
+- **Displayed raster: 512×256.** `MWR1` = 64 words per line, `SP1` = 256 lines, starting at `SAR1` + 1; the
+  one word is the board's pipeline delay (`externalSkew`). The 64 KB of video RAM hold more than that.
+- **Drawing origin:** the firmware sets it with ORG (`0x4003`, `0xA450`), and the chip draws with Y
+  upwards from there. On screen X runs from −40 to 471 and Y from −22 to 233; the graticule is X 0–400.
+- `RenderFrame` stretches the raster to 512×384, the CRT's 4:3 shape.
 
 ### 7.2 Command port `0x5FC` / status `0x5FD` / data `0x5FE`
 
@@ -418,7 +441,7 @@ commands the firmware uses are MODELED. ELPS, arcs, PAINT, RPTN, SCAN, area copi
 unknown opcodes **panic**.
 
 **Control registers (AR≠0)** decoded by `writeControlReg` (`strict.go`): display-address set
-(`0xC8` RAR1, `0xCA` MWR1, `0xCC/0xCE` SAR1) drive display-start/page-flip; all other control
+(`0xC8` RAR1, `0xCA` MWR1, `0xCC/0xCE` SAR1) set the displayed area; all other control
 registers (`0x02` CCR, whose bit 15 drops a half-sent command, `0x04` OMR, `0x06` DCR, `0x82–0x8a` raster timing, `0x92–0x9c` window/cursor,
 `0xe0–0xea` cursor/zoom) are **store-only latches**, each allowlisted with a reason (no observable
 effect on the picture). Any un-allowlisted control register **panics**.
@@ -439,15 +462,17 @@ effect on the picture). Any un-allowlisted control register **panics**.
 
 | Area | Status | Note |
 |---|---|---|
-| Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` raises IRQ6 for each reading → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
-| ADC-TIME / ADC-GND / ADC-2V FAIL | **MODELED** | Preset measures ground and +2 V with timed sweeps (`0x4E602`–`0x4E730`). ADC-TIME FAIL means a sweep overran its timeout (`0x17484`); GND must read `0x005`–`0x08C` and +2 V `0xBA4`–`0xFDF`. |
-| LO counter | MODELED | `locounter.go`; clears LOCK OFF. |
-| HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
-| HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |
-| Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs. |
-| PIT regs | STUB | Backing-store only; enough to pass boot polls. |
-| Display ORG | GAP | Drawing-origin (ORG command) not applied; minor left-margin X offset. |
-| Dotted grid | MODELED | Per-line WPTN stipple applied in drawLine (0x1111 dotted minor lines, frame solid). |
+| Front-panel key matrix and knob | GAP | `0x400` and `0x300` bits 14–15, §5.1a. Keys go through the external keyboard port instead. |
+| Digital demodulator (151) | partial | Fast sweeps only; no demodulation (§6.1). |
+| `DRTS` card (`0x768`/`0x76A`) | not fitted | The only option marked absent; see [HPIB_9914.md](HPIB_9914.md). |
+| HP-IB serial and parallel poll | GAP | §5.3. |
+| RS-232 interface | GAP | Only the HP-IB descriptor is used. |
+| Demodulator and audio parts of the TV and quasi-peak cards | latched only | §6.7. |
+| Registers in §5.8, `0x310000` | STUB | Purpose not known. |
+
+The trace, the ADC and lock annunciators, the LO counter, HP-IB replies and the dotted grid, listed
+here before, are modelled. The ADC limits at preset: ground must read `0x005`–`0x08C` and +2 V
+`0xBA4`–`0xFDF`; `ADC-TIME FAIL` means a sweep overran its timeout (ROM `0x17484`).
 
 ---
 
@@ -457,13 +482,11 @@ effect on the picture). Any un-allowlisted control register **panics**.
   **`Machine.BootToOperating(maxCycles)`** (LoopBreaker + periodic IRQ5) is the canonical boot
   (~5.7M cycles to the operating region). **`BootToOperatingFaithful`** runs the real
   ROM-checksum + march-RAM test with no LoopBreaker.
-  **`BootToOperatingWithSweep(maxCycles)`** additionally drives the two-IRQ sweep cycle so the
-  firmware runs real sweeps and **draws the trace** + reaches the live operating UI (use this for an
-  interactive/sweeping instrument; budget ≥150–250M cycles). Optionally `m.MMIO.InstallHPIB()` for
-  the HP-IB option before booting.
+  **`BootToOperatingWithSweep(maxCycles)`** also runs the sweep hardware, so the firmware sweeps and
+  **draws the trace**. Use this for a live instrument.
+- **`Machine.HPIBWrite` / `HPIBQuery`** send commands and read replies; **`Machine.LoadCalDump`** loads a
+  real unit's calibration.
 - Phase gates (in `internal/emutest` + `pkg/emu/machine`): DiffCores (Musashi==Unicorn prologue),
   boot milestones, `TestMachineBootScreen` (pixel-compares the 512×384 golden),
   `TestPOSTSelfTestPasses` (asserts POST `0x0000`).
-- Diagnostic tools in `cmd/`: `crtdiag` (CRT geometry), `dlpsched` (DLP/trace blocker),
-  `optprobe` (option straps), `caltrace` (cal NVRAM), `dispstream` (HD63484 command stream),
-  `tracedemo` (analog-trace overlay), `post`/`failcode` (POST), `gdbserver` (GDB remote stub).
+- Tools: see [cmd/README.md](../cmd/README.md).

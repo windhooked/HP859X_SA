@@ -90,39 +90,8 @@ func (m *HP8593AMMIO) displayStatus() uint32 {
 	return uint32(m.Display.ReadStatus())
 }
 
-// 0xFFF75C / 0xFFF75E are an indirect register-select-and-data pair —
-// the A16's analog-control hybrid (multiplexer + DAC + ADC readback) based
-// on the way the firmware drives it. The firmware writes a select to
-// 0xFFF75C, then reads/writes the addressed register through 0xFFF75E.
-// Selects observed:
-//
-//	0x20         calibration setup (write only)
-//	0x90/91/93   sweep / IF DAC writes
-//	0x95/96/97   front-end mux / gain setup (write)
-//	0x9A         ← read-only status / "ready" register (the operating-loop poll target)
-//	0x9D/9F      misc post-cal register reads
-//
-// Operating-loop poll at ROM 0x5E5FA:
-//
-//	move.w #$9A, $f75c.w
-//	move.w $f75e.w,   $9492.w      ← read F75E into RAM[0x9492] (word)
-//	move.b (-1,A6), D6              ← D6 = stack(-1,A6) = TEST byte
-//	and.b  $9493.w,  D6              ← D6 &= low byte of read (= MASK)
-//	cmp.b  (9,A6),  D6              ← compare against stack(+9,A6) = EXPECTED
-//	bne    skip_set; move.w #$FFFF, (-12,A6)
-//	...
-//	beq    poll_top                  ← loop until match
-//
-// Captured stack values during a real poll (via instrumentation; see
-// commit history): stack(-1,A6) = 0x12, stack(+9,A6) = 0x02. Match needs
-// `(0x12 & low_byte) == 0x02`; the simplest natural-match return is 0x0002.
-//
-// Modelled here as a self-clearing match register: 0xFFF75E reads return
-// 0x0002 ONCE then snap back to 0 so the polling cadence is preserved
-// (the firmware still does its background annunciator-redraw work between
-// "ADC ready" events). Returning 0x0002 every time fast-exits the loop and
-// degrades the render (see "DO NOT" comment that was here before — now we
-// have a real model instead of an override-or-don't binary choice).
+// 0xFFF75C selects a register of the digital demodulator card's signal processor
+// and 0xFFF75E reads or writes it. See analogBus.
 const indirectDataOffset = 0x75E
 
 // A16→A7 analog-interface I/O bus indirect register pair (see a7iobus.go).
@@ -293,11 +262,6 @@ func (m *HP8593AMMIO) A7TimebaseDAC() uint8 { return m.a7bus.TimebaseDAC() }
 // A7SettleStrobes returns the count of A7 reg-2 settle strobes (0xE2) issued.
 func (m *HP8593AMMIO) A7SettleStrobes() int { return m.a7bus.SettleStrobes() }
 
-// SetVideoSample arms the CPU-polled sweep video path on the indirect ADC:
-// when the hook returns ok, a 0x9F result read returns the detector sample
-// mapped to the signed-12-bit video range (see analogBus.videoSample).
-func (m *HP8593AMMIO) SetVideoSample(f func() (uint16, bool)) { m.abus.videoSample = f }
-
 // sweepDetector returns the synthesized detected video level (the ADC reading)
 // for sweep position pt: a low noise floor plus a single CAL-like peak. Values
 // are in the firmware's video-ADC range (≈0..0x1FF, 0 V→bottom graticule, +2 V
@@ -412,6 +376,7 @@ func NewHP8593AMMIO() *HP8593AMMIO {
 		SystemID: [4]uint16{SystemIDWord73C, SystemIDWord73E, SystemIDWord77C, SystemIDWord77E}}
 	m.Sweep.gate, m.Sweep.qp, m.Sweep.nbw, m.Sweep.tg = m.Gate, m.QP, m.NBW, m.TG
 	m.FastADC.Video = m.Sweep.FastVideo
+	m.abus.demod.Video = m.Sweep.FastVideo
 	m.unit = DefaultUnit()
 	m.a7bus.loHz = func() float64 { t := m.tuning(); return t.YTOHz() }
 

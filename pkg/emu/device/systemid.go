@@ -38,7 +38,7 @@ package device
 //
 //   - LONGWORD B (from 0xFFF77C/F77E into 0xFFBF2A) holds option-fitted bits
 //     that are active low: 0 means fitted. The firmware's option list (ROM
-//     0x27B9C-0x27F00) tests bit 13 fast ADC path, 16 CARD, 17 FADC, 18 TV,
+//     0x27B9C-0x27F00) tests bit 13 digital demodulator (DD/FADC), 16 CARD, 17 FADC, 18 TV,
 //     19 QPD, 24 DRTS, 25 GATE and 26 NBW. Only DRTS is marked absent here.
 //     The other cards are modelled; see HP8593AMMIO.
 //

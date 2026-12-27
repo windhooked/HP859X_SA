@@ -272,44 +272,13 @@ func (s *SweepEngine) Reset() { s.pos = 0 }
 // consumer index) — for sweep-sync diagnostics.
 func (s *SweepEngine) Pos() int { return s.pos }
 
-// ADCAt returns the video-ADC count at sweep point p WITHOUT advancing the
-// sweep position — for the CPU-polled sweep path (the firmware's 0x5f88x
-// loops read the indirect-ADC result 0x9F per sample; the caller paces the
-// point index from its samples-per-point state).
-//
-// The grass here is DETERMINISTIC PER POINT (a hash of p), NOT freshly random
-// per sweep: the firmware erases the previous trace by re-drawing its polyline
-// from the re-read buffer, so per-sweep-random grass makes every erase miss
-// (values changed) and vertical residue accumulates across sweeps into a wall
-// of bars. Stable per-point grass keeps draw and erase identical → a clean,
-// stable trace (the real instrument's erase uses its saved display copy; until
-// that copy path is modeled, stable grass is the faithful-looking equivalent).
-func (s *SweepEngine) ADCAt(p int) uint16 {
-	pts := s.Points
-	if pts <= 0 {
-		pts = 401
-	}
-	p = p % pts
-	sig := s.bucketPeakDBm(p)
-	if s.NoiseAmpDB != 0 {
-		return s.levelToADC(s.video(p, sig, s.noiseDBm(pointNoise(p))))
-	}
-	return s.levelToADC(s.video(p, sig, noSignalDBm))
-}
-
-// pointNoise hashes a point index to [0,1), the same on every sweep.
-func pointNoise(p int) float64 {
+// sampleNoise hashes a sample number to [0,1), the same on every sweep.
+func sampleNoise(p int) float64 {
 	h := uint32(p)*2654435761 + 0x8593
 	h ^= h >> 13
 	h *= 0x5bd1e995
 	h ^= h >> 15
 	return float64(h&0xFFFF) / 65536
-}
-
-// center returns the frequency the analyzer is tuned to.
-func (s *SweepEngine) center() float64 {
-	start, stop := s.window()
-	return (start + stop) / 2
 }
 
 // noSignalDBm stands for no power at all.
@@ -382,23 +351,49 @@ func (s *SweepEngine) ConvertADC() uint16 {
 
 const fastVideoFull = 0x3FF
 
-// FastVideo returns what a fast time-domain converter sees, 0 to 0x3FF, t
-// seconds into a zero-span sweep. n numbers the sample.
-func (s *SweepEngine) FastVideo(t float64, n int) uint16 {
+// fastVideoSteps is how many instants within a sample's period the peak
+// detectors of the fast converters look at.
+const fastVideoSteps = 4
+
+// FastVideo returns what a fast time-domain converter reads, 0 to 0x3FF.
+func (s *SweepEngine) FastVideo(at FastSample) uint16 {
 	switch {
 	case s.adcInput&adcInputGround != 0:
 		return 0
 	case s.adcInput&adcInputRef != 0:
 		return fastVideoFull
 	}
-	level := s.inputDBm(s.center())
-	if s.NoiseAmpDB != 0 {
-		level = powerSumDBm(level, s.noiseDBm(pointNoise(n)))
-	}
-	if s.gate != nil && !s.gate.OpenDuring(t, t) {
-		level = noSignalDBm
+	level := s.fastLevel(at, 0)
+	if at.Detector != DetectSample {
+		for i := 1; i < fastVideoSteps; i++ {
+			if l := s.fastLevel(at, i); at.Detector == DetectNegative {
+				level = min(level, l)
+			} else {
+				level = max(level, l)
+			}
+		}
 	}
 	return uint16(s.Detector.Height(level) * fastVideoFull)
+}
+
+// fastLevel returns the level at one of the steps within a sample.
+func (s *SweepEngine) fastLevel(at FastSample, step int) float64 {
+	part := float64(step) / fastVideoSteps
+	if t := at.Time + part*at.Period; s.gate != nil && !s.gate.OpenDuring(t, t) {
+		return noSignalDBm
+	}
+	start, stop := s.window()
+	f := (start + stop) / 2
+	if _, points := s.segment(); start != stop && at.Total > 0 && points > 1 {
+		// The ramp ends at the last point, and the samples after it.
+		ramp := (float64(at.N) + part) / float64(at.Total) * float64(points) / float64(points-1)
+		f = start + min(max(ramp, 0), 1)*(stop-start)
+	}
+	level := s.inputDBm(f)
+	if s.NoiseAmpDB != 0 {
+		level = powerSumDBm(level, s.noiseDBm(sampleNoise(at.N*fastVideoSteps+step)))
+	}
+	return level
 }
 
 // inputDBm returns the level at the detector when tuned to f.

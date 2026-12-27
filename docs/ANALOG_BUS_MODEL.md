@@ -1,5 +1,9 @@
 # A16 Analog-Bus (ADC / mux / DAC) — research & model design
 
+> **Corrected 2026-12-27:** this port is the host port of the signal processor (DSP56001-type registers)
+> on the digital demodulator card, Option 151, not an ADC with a DAC and a multiplexer. The status protocol below holds; the
+> "DAC words" are messages and the "ADC cal" is its start-up handshake. See [HARDWARE.md](HARDWARE.md) §6.1.
+
 > **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
 > deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
 

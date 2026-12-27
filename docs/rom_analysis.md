@@ -59,8 +59,8 @@ style makes rizin chain functions together (reported sizes are nonsense, e.g.
 |---|---|---|
 | `0x000000–0x0FFFFF` | ROM | 1 MB read-only (Rev L); the 17.12.90 build only used 0x000000–0x07FFFF |
 | `0x200000–0x20FFFF` | **CalNVRAM** (A16A1 battery-backed SRAM) | 64 KB; selected by U114 PAL's `LCAL` (`/MA23·MA21·/MA20`); see `pkg/emu/device/calnvram.go`. Stores cal constants, model/serial, DLPs. Blank → "CAL: USING DEFAULT DATA". (17.12.90 framed this as "RF/IF hardware" — the PAL decode in 2026-05-28 disproved that.) |
-| `0xEF4000–0xEF401F` | Front-panel µC | keys + RPG + LED readout; IRQ3 (§8). PAL `LRTC` select. |
-| `0xEF8000–0xEF80FF` | MC68230 PIT | HP-IB/serial; IRQ4 reads `0xEF8002` (PSRR). PAL `LKBD` select. |
+| `0xEF4000–0xEF401F` | Clock chip | time and date only; IRQ3. PAL `LRTC` select. (Corrected 2026-12-27: the keys are at `0xFFF400`.) |
+| `0xEF8000–0xEF80FF` | MC68230 PIT | external keyboard; IRQ4 reads `0xEF8002` (PSRR). PAL `LKBD` select. |
 | `0xFEC000–0xFEFFFF` | RAM (march-test lower) | 16 KB; also vector 17 handler at `0xFEC006` |
 | `0xFF0000–0xFFEFFF` | RAM | stack (Rev L SP `0xFF948A`; 17.12.90 was `0xFF88BE`) + variables |
 | `0xFFF000–0xFFFFFF` | MMIO | PPI, sweep, SCI display (HD63484 ACRTC), TMS9914A HP-IB |
@@ -73,7 +73,7 @@ style makes rizin chain functions together (reported sizes are nonsense, e.g.
 | `0xFFF110` | HP-IB status (bits 8–11 masked `0xF00` in IRQ4) |
 | `0xFFF200` | sweep-start latch (IRQ1/6 write) |
 | `0xFFF300` | sweep-status (**bit 12** = sweep ready — polled at `0xF608`) |
-| `0xFFF400` | sweep/ADC DAC output (IRQ5 writes) |
+| `0xFFF400` | front-panel key matrix, scanned by IRQ5 ([HARDWARE.md](HARDWARE.md) §5.1a; corrected 2026-12-27, not a DAC) |
 | `0xFFF5FC/5FD/5FE` | SCI display: command / status / data FIFO (§7) |
 | `0xFFF600–61F` | TMS9914A HP-IB (2-byte stride) |
 | `0xFFF634` | timer-tick ack (IRQ5 writes 1) |
@@ -143,7 +143,7 @@ Hot pages in the idle loop (runtime PC histogram): `0x5100` (dominant),
 
 - **Timer / scheduler** — IRQ5 (`0x19E2`) increments `bfca`/`bfce` 32-bit
   counters, decrements `bfd2`/`bfda`, sets `bfb9.7` on `bfce` wrap (the main-loop
-  heartbeat), and pushes the sweep DAC (`f400`). Emulator drives this by injecting
+  heartbeat), and scans the front-panel keys (`f400`). Emulator drives this by injecting
   periodic IRQ5 (`Machine.BootToOperating`).
 - **Display** — SCI command/data at `0xFFF5FC/5FE`; in-band MOVE/glyph protocol.
   Driver: send-word poll `0x7378/0x7394`, glyph blit `0x7390`, colour decode

@@ -129,9 +129,6 @@ type Machine struct {
 
 	sweepAccum float64 // cycles of sweep time not yet used up (see driveSweepCycle)
 	sweepSeen  uint64  // CPU.Cycles at the last driveSweepCycle
-	// polledReads counts the readings the firmware has polled instead of taking
-	// them by interrupt (ROM 0x5F88x loops); see SetVideoSample.
-	polledReads int
 
 	// Timer is the autonomous periodic-interrupt source: it synthesises the
 	// firmware's IRQ5 timer tick that real hardware (the MC68230 PIT, a zeroed
@@ -214,46 +211,6 @@ func New8593A(romImage []byte) (*Machine, error) {
 		Timer: Timer{Period: cpuClockHz / timerTickHz, ServiceCost: bootIRQServiceCost, Enabled: true},
 	}
 
-	// CPU-polled sweep video (★ 2026-07-13): in spectrum measure mode the
-	// firmware's polled-sweep loops (ROM 0x5f880–0x5f910: neg/pos/sample
-	// detect) read the indirect-ADC result 0x9F once per sample, pacing
-	// a9a2 samples per trace point — expecting the ADC to digitize the video
-	// input. Feed the detector model through that path: the point index
-	// advances every a9a2 reads (read from RAM 0xFFA9A2 live), so the trace
-	// buffer receives the same spectrum the IRQ6 path produces.
-	mmio.SetVideoSample(func() (uint16, bool) {
-		if !mmio.SweepActive {
-			return 0, false
-		}
-		if pc := c.Reg(cpu.PC); pc < 0x5f880 || pc > 0x5f910 {
-			return 0, false
-		}
-		spp := int(b.Read(0xFFA9A2, bus.Word))
-		if spp <= 0 {
-			spp = 1
-		}
-		pts := mmio.Sweep.Points
-		if pts <= 0 {
-			pts = 401
-		}
-		if m.fastSweep() {
-			if ptr := c.Reg(cpu.A3); ptr >= traceBufStart {
-				n := int(ptr-traceBufStart) / 2
-				return mmio.Sweep.FastVideo(float64(n)*mmio.Sweep.SweepTime()/float64(pts), n) / 2, true
-			}
-		}
-		// Prefer the firmware's own store pointer (A5 walks the trace buffer
-		// in the polled loop too) — the drift-free anchor; fall back to the
-		// polled-read counter when A5 is outside the buffer.
-		if idx, ok := m.traceBufIndex(); ok {
-			m.polledReads++
-			return mmio.Sweep.ADCAt(idx % pts), true
-		}
-		p := (m.polledReads / spp) % pts
-		m.polledReads++
-		return mmio.Sweep.ADCAt(p), true
-	})
-
 	mmio.Triggered = func() bool { return !m.tvTriggered() || !mmio.TV.Waiting() }
 
 	// Sweep-sync anchor: serve 0xFFF200 detector reads by the firmware's OWN
@@ -284,16 +241,31 @@ func (m *Machine) tvTriggered() bool {
 	return m.Bus.Read(0xFFB072, bus.Word)>>11&7 == tvMode
 }
 
-// fastSweep reports whether the firmware is digitizing a zero-span sweep with a
-// fast converter instead of stepping through it.
+// fastSweep reports whether the firmware is digitizing the sweep with a fast
+// converter instead of taking the readings itself.
 func (m *Machine) fastSweep() bool { return m.Bus.Read(0xFFA9A0, bus.Word)&0x8000 == 0 }
+
+// segmentTime returns the time for the sweep segment in progress, in seconds. A
+// span that crosses bands has more than one, each with its own time.
+func (m *Machine) segmentTime() float64 {
+	const (
+		segmented = 0xFFADC4 // negative if the span has several segments
+		segment   = 0xFFB0C8
+		times     = 0xFFAEA0 // microseconds
+	)
+	if m.Bus.Read(segmented, bus.Word)&0x8000 == 0 {
+		return m.MMIO.Sweep.SweepTime()
+	}
+	n := m.Bus.Read(segment, bus.Word)
+	return float64(m.Bus.Read(times+4*n, bus.Long)) * 1e-6
+}
 
 // cpuClockHz is the 68000's clock.
 const cpuClockHz = 16e6
 
 // traceBufIndex derives the current sweep-point index from the capture pointer
 // A5 when it points inside the trace buffer (0x2FD508 .. bf30], else ok=false.
-// A5 is the IRQ6 capture handler's store pointer (and the polled loop's), so
+// A5 is the IRQ6 capture handler's store pointer, so
 // during any store the index is exactly the slot about to be written.
 func (m *Machine) traceBufIndex() (int, bool) {
 	const bufStart = 0x2FD508 // trace buffer base (docs/TRACE_DISPLAY_PATH.md)
@@ -443,11 +415,12 @@ func (m *Machine) driveSweepCycle() {
 		m.sweepAccum = 0
 		return
 	}
+	m.trackSegment(m.Bus.Read(0xFFBF30, bus.Long))
 	// The fast converters fill their own memory, so the end of the ramp stops
 	// their sweeps: IRQ1 (ROM 0x2AB8).
 	if m.fastSweep() {
 		m.sweepAccum += elapsed
-		if m.sweepAccum >= m.MMIO.Sweep.SweepTime()*cpuClockHz {
+		if m.sweepAccum >= m.segmentTime()*cpuClockHz {
 			m.sweepAccum = 0
 			m.CPU.SetIRQ(1)
 			m.CPU.Run(sweepStopCost)
@@ -459,7 +432,6 @@ func (m *Machine) driveSweepCycle() {
 		m.sweepAccum = 0
 		return
 	}
-	m.trackSegment(m.Bus.Read(0xFFBF30, bus.Long))
 	m.sweepAccum += elapsed
 	period := max(m.MMIO.ReadingPeriod()*cpuClockHz, sweepCaptureCost)
 	for m.sweepAccum >= period && m.MMIO.ReadingsInterrupt() {

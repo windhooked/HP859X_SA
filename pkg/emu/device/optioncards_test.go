@@ -82,7 +82,7 @@ func TestMemoryCardSize(t *testing.T) {
 func TestFastADC(t *testing.T) {
 	m := NewHP8593AMMIO()
 	write, read := port(m, 0x750, 0x752)
-	m.FastADC.Video = func(t float64, n int) uint16 { return uint16(n*4 + 3) }
+	m.FastADC.Video = func(s FastSample) uint16 { return uint16(s.N*4 + 3) }
 
 	write(0x6EE0, 0x00FD)
 	near(t, "period", m.FastADC.SamplePeriod(), 150e-9, 1e-12)
@@ -104,11 +104,21 @@ func TestFastADC(t *testing.T) {
 		}
 	}
 	var at int
-	m.FastADC.Video = func(t float64, n int) uint16 { at = n; return 0 }
+	var last FastSample
+	m.FastADC.Video = func(s FastSample) uint16 { at, last = s.N, s; return 0 }
 	write(0x7CA0, trig-5)
 	read(0x78E0)
 	if at != -5 {
 		t.Errorf("sample before the trigger is number %d, want -5", at)
+	}
+	if last.Total != count+1 || last.Detector != DetectPositive {
+		t.Errorf("sample %+v, want %d in all, positive peak", last, count+1)
+	}
+	write(0x5FC3|0x8010, base)
+	write(0x7C60, 1) // the firmware reuses this register to read
+	write(0x7CA0, trig)
+	if read(0x78E0); last.Total != count+1 || last.Detector != DetectNegative {
+		t.Errorf("sample %+v, want %d in all, negative peak", last, count+1)
 	}
 	write(0x3EE0, 10)
 	write(0x7CA0, trig)
@@ -339,7 +349,11 @@ func TestOptionCardsShapeVideo(t *testing.T) {
 	m.Gate.Input = &PulseTrain{Period: 100e-3, Width: 50e-3}
 	gate(0x0B, 10000)
 	gate(0x0E, 0)
-	if in, out := s.ADCAt(105), s.ADCAt(150); in == 0 || out != 0 {
+	reading := func(p int) uint16 {
+		s.PosFunc = func() (int, bool) { return p, true }
+		return s.DetectADC()
+	}
+	if in, out := reading(105), reading(150); in == 0 || out != 0 {
 		t.Errorf("gated readings %d, %d, want signal then none", in, out)
 	}
 	gate(0x0E, 1)
@@ -350,8 +364,8 @@ func TestOptionCardsShapeVideo(t *testing.T) {
 	qp(0xFFFB, 0x8000)
 	var trace [401]uint16
 	for p := range trace {
-		trace[p] = s.ADCAt(p)
-		if again := s.ADCAt(p); again != trace[p] {
+		trace[p] = reading(p)
+		if again := reading(p); again != trace[p] {
 			t.Fatalf("point %d changed from %d to %d on a second read", p, trace[p], again)
 		}
 	}
@@ -374,7 +388,7 @@ func TestConverterReferences(t *testing.T) {
 		if got := uint16(m.Read(0x200, bus.Word)); got != c.main {
 			t.Errorf("input %#x reads %#x, want %#x", c.input, got, c.main)
 		}
-		if got := s.FastVideo(0, 0); got != c.fast {
+		if got := s.FastVideo(FastSample{}); got != c.fast {
 			t.Errorf("input %#x fast reads %#x, want %#x", c.input, got, c.fast)
 		}
 	}
@@ -383,7 +397,7 @@ func TestConverterReferences(t *testing.T) {
 	if got := uint16(m.Read(0x200, bus.Word)); got != adcRef {
 		t.Errorf("full-scale video reads %#x, want %#x", got, adcRef)
 	}
-	if got := s.FastVideo(0, 0); got < 0x3FC {
+	if got := s.FastVideo(FastSample{}); got < 0x3FC {
 		t.Errorf("full-scale fast video reads %#x", got)
 	}
 }

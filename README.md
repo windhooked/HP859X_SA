@@ -56,7 +56,6 @@ To save one trace as CSV, JSON and a picture, there is also a Python script:
 | Calibration data | A `CAL DUMP` from a real instrument can be loaded |
 | Option cards | Memory card, tracking generator, fast ADC, TV trigger, quasi-peak, time gate and narrow bandwidths are modelled |
 
-Known fault: with the negative peak detector (`DET NEG`) the trace is a flat line.
 `OVEN COLD` shows for the first 5 minutes, as it does on a real instrument.
 
 ## Documentation

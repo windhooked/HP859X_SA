@@ -121,10 +121,10 @@ func TestMemoryCardOption(t *testing.T) {
 }
 
 // TestFastADCOption takes 50 µs zero-span sweeps with the card and with the
-// converter on the CPU board, which the firmware prefers.
+// digital demodulator, which the firmware prefers.
 func TestFastADCOption(t *testing.T) {
-	const noBuiltIn = 0x2000
-	for name, strap := range map[string]uint16{"card": noBuiltIn, "built in": 0} {
+	const noDemod = 0x2000
+	for name, strap := range map[string]uint16{"card": noDemod, "digital demodulator": 0} {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t, func(m *machine.Machine) { m.MMIO.SystemID[3] = strap })
 			b.sweep("SP 0HZ;ST 50US;")
@@ -143,6 +143,48 @@ func TestFastADCOption(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestNegativePeakDetector compares DET NEG, which the firmware leaves to a fast
+// converter in any span, with DET POS. The second span crosses bands, so the
+// firmware sweeps it in two segments.
+func TestNegativePeakDetector(t *testing.T) {
+	const noDemod = 0x2000
+	for name, strap := range map[string]uint16{"card": noDemod, "digital demodulator": 0} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t, func(m *machine.Machine) { m.MMIO.SystemID[3] = strap })
+			b.MMIO.Sweep.Spectrum.Signals = []analog.Signal{{Hz: 2.86e9, DBm: -20}, {Hz: 2.98e9, DBm: -20}}
+			for _, c := range []struct {
+				cmd   string
+				tones []int
+			}{
+				{"CF 300MZ;SP 10MZ;RB 1MZ;", []int{200}},
+				{"FA 2.8GZ;FB 3GZ;RB 3MZ;", []int{120, 360}},
+				{"ST 100MS;", []int{120, 360}},
+			} {
+				pos := b.sweep(c.cmd + "DET POS;")
+				neg := b.sweep("DET NEG;")
+				for _, p := range c.tones {
+					b.near(c.cmd+" highest", peak(pos[p-3:p+4]), -20, 0.5)
+					b.near(c.cmd+" lowest", peak(neg[p-3:p+4]), -20.5, 1)
+				}
+				if h, l := mean(pos), mean(neg); l > h-1.5 {
+					t.Errorf("%s mean %.1f dBm with DET NEG, %.1f with DET POS", c.cmd, l, h)
+				}
+			}
+			if got := b.query("DET?;"); got != "NEG" {
+				t.Errorf("DET? = %s", got)
+			}
+		})
+	}
+}
+
+func mean(trace []float64) float64 {
+	sum := 0.0
+	for _, v := range trace {
+		sum += v
+	}
+	return sum / float64(len(trace))
 }
 
 func TestTimeGateOption(t *testing.T) {

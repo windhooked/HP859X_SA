@@ -14,7 +14,17 @@ var adcDebugN = func() int {
 	return n
 }()
 
-// analogBus models the A16 board's analog-control hybrid — the chip(s)
+// analogBus models the port at 0xFFF75C (select) and 0xFFF75E (data).
+//
+// Corrected 2026-12-27: this is the host port of the signal processor on the
+// digital demodulator card (Option 151). The firmware calls it "DD DSP". The
+// registers and their power-up values (0x12, 0x06, 0x0F) are those of the
+// Motorola DSP56001 family: 0x95-0x97 form the 24-bit word sent to it, 0x9D-0x9F
+// the word it returns, and 0x9A is the port's status. See demodDSP for the
+// words. The description below predates this; its status protocol holds, its
+// "DAC" and "multiplexer" do not.
+//
+// The earlier description: the A16 board's analog-control hybrid — the chip(s)
 // behind the indirect register-pair at 0xFFF75C (select) and 0xFFF75E
 // (data). Per CLIP 5963-2591 the physical components are:
 //
@@ -104,12 +114,9 @@ type analogBus struct {
 	convReadCount int       // sel=0x9A status reads since entering the current phase
 	latchedADC    int16     // ADC sample taken at trigger; returned on 0x9F/0x9D
 
-	// videoSample, when set, supplies the detector video sample for the
-	// CPU-polled sweep path: a 0x9F result read returns (sample*2 - 0x200)
-	// (the signed-12-bit video mapping) whenever the hook reports ok — i.e.
-	// a sweep is active and the PC is inside the firmware's polled-sweep
-	// loops (ROM 0x5f88x). Wired by machine.New8593A via SetVideoSample.
-	videoSample func() (uint16, bool)
+	// demod is the card behind this port. While it has samples to
+	// deliver, reads of 0x9F return them.
+	demod demodDSP
 }
 
 // convPhase is the U47 ADC conversion lifecycle.
@@ -189,6 +196,7 @@ func (a *analogBus) writeData(val uint16) {
 		// Writing the low DAC byte completes a send_dac_word (fcn.5E384) and
 		// triggers an ADC conversion on the currently-selected mux channel.
 		a.triggerConversion()
+		a.demod.receive(a.dac)
 		if adcDebugN > 0 {
 			adcDebugN--
 			fmt.Fprintf(os.Stderr, "ADC trig: ch=%d ctlA(90)=%04X ctlB(91)=%04X ctlC(93)=%04X dac=%06X -> adc=%d(%#04x)\n",
@@ -283,17 +291,8 @@ func (a *analogBus) readData() uint16 {
 		if a.sel&0xFF == abSelADCHi {
 			return 0x0000
 		}
-		// CPU-polled sweep path (★ 2026-07-13): during an active sweep the
-		// firmware's polled sweep loops (ROM 0x5f88x, pos/neg/sample detect)
-		// read 0x9F per sample expecting the mux to be on the VIDEO channel —
-		// the transform is (result + 0x200) << 2, i.e. a signed 12-bit sample
-		// in [-0x200, 0x1FF]. When the videoSample hook is armed (sweep active
-		// + PC in the polled-sweep region — see machine.New8593A), return the
-		// detector sample mapped into that range instead of the cal-path latch.
-		if a.videoSample != nil {
-			if v, ok := a.videoSample(); ok {
-				return uint16(int32(v)*2-0x200) & 0xFFFF
-			}
+		if v, ok := a.demod.read(); ok {
+			return v
 		}
 		return uint16(a.latchedADC) & 0x1FFF
 	default:

@@ -141,13 +141,19 @@ func TestSweepsTakeTheirTime(t *testing.T) {
 		{"ST 20MS;", 20},   // one reading per point
 		{"ST 465MS;", 465}, // highest of 19
 		{"ST 1SC;", 1000},
-		{"DET SMP;ST 200MS;TS;", 200}, // last of 8
+		{"DET SMP;ST 200MS;TS;", 200},        // last of 8
+		{"DET NEG;RB 1MZ;ST 100MS;TS;", 100}, // fast converter
 	} {
 		_, level := peakAt(b.sweep(c.cmd))
 		b.near(c.cmd, level, -20, 0.1)
 		if ms := float64(took) / 16e3; math.Abs(ms-c.ms) > 0.02*c.ms+0.5 {
 			t.Errorf("%s took %.1f ms", c.cmd, ms)
 		}
+	}
+	// Two segments, the second with 39 % of the points.
+	b.sweep("FA 2.8GZ;FB 3GZ;ST 180MS;TS;")
+	if ms := float64(took) / 16e3; math.Abs(ms-71) > 3 {
+		t.Errorf("the second segment took %.1f ms, want 71", ms)
 	}
 }
 

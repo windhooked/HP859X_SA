@@ -1,5 +1,9 @@
 # Front-panel input — CORRECTED (2026-07-12): the "bus-master µC keystone" is REFUTED
 
+> **★ CORRECTED 2026-12-27: the front panel has its own key matrix.** The keys are at `0xFFF400` and the
+> knob is in `0xFFF300` bits 14–15, both scanned by the timer interrupt: [HARDWARE.md](HARDWARE.md) §5.1a.
+> The conclusion below that no separate key or knob port exists is wrong.
+
 > **Removed tools and tests:** some `cmd/` tools and `Test…Diag` probes named below were
 > deleted on 2026-12-26. They are in git at `0c478d2`; see [cmd/README.md](../cmd/README.md#removed-tools).
 
