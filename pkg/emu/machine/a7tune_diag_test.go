@@ -2,8 +2,6 @@ package machine_test
 
 import (
 	"testing"
-
-	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
 )
 
 // TestA7TuneDiag boots the firmware with the sweep model and dumps the A7 tune
@@ -22,23 +20,19 @@ func TestA7TuneDiag(t *testing.T) {
 
 	fm, fine, coarse := m.MMIO.YTOCoilDACs()
 	g0, g1, g2 := m.MMIO.A7YTOChain()
-	t.Logf("YTO coil DACs: FM(F700)=%#04x  fine(F702)=%#04x  coarse(F704)=%#04x (DAC %#03x, RFatten=%d)",
-		fm, fine, coarse, coarse&0x0FFF, m.MMIO.RFAttenCode())
+	t.Logf("YTO coil DACs: FM(F700)=%#04x  fine(F702)=%#04x  coarse(F704)=%#04x (DAC %#03x, RFatten=%g)",
+		fm, fine, coarse, coarse&0x0FFF, m.MMIO.RFAttenDB())
 	t.Logf("reg-0 serial chain: g0(8b)=%#02x g1(12b)=%#04x g2(12b)=%#04x", g0, g1, g2)
 	t.Logf("timebase DAC (reg5)=%#02x  settle strobes=%d", m.MMIO.A7TimebaseDAC(), m.MMIO.A7SettleStrobes())
 
-	freq := analog.FrequencyModel{
-		CoarseDAC: int(coarse & 0x0FFF), // low 12 bits; top nibble = atten+flag
-		FineDAC:   int(fine & 0x0FFF),
-		FMDAC:     int(fm & 0x0FFF),
-	}
+	freq := m.MMIO.Sweep.Tune
 	tuned := freq.TunedHz()
 	t.Logf("derived: YTO=%.4f GHz  tuned(YTO-IF)=%.4f GHz", freq.YTOHz()/1e9, tuned/1e9)
 
 	// Assertions (measured 2026-07-12: coarse≈0x08e8 → tuned≈1.21 GHz):
 	// the firmware DID tune the YTO (non-zero coarse DAC), and the derived
 	// centre is a plausible band-0 input frequency (0..2.9 GHz). This is the
-	// evidence that the SweepEngine's DAC-derived window (syncSweepTune) rides
+	// evidence that the SweepEngine's DAC-derived window rides
 	// on a real, firmware-programmed value — not a fabricated span.
 	if coarse == 0 {
 		t.Fatal("YTO coarse DAC (F704) is 0 — firmware did not tune the YTO")
@@ -47,9 +41,9 @@ func TestA7TuneDiag(t *testing.T) {
 		t.Errorf("derived tuned centre = %.3f GHz, outside band-0 (0..2.9 GHz)", tuned/1e9)
 	}
 	// The SweepEngine must have picked up the same tuning (TuneActive set by
-	// syncSweepTune during the sweep-driven boot).
+	// updateReceiver on each register write).
 	if !m.MMIO.Sweep.TuneActive {
-		t.Error("SweepEngine.TuneActive not set — syncSweepTune never ran during boot")
+		t.Error("SweepEngine.TuneActive not set — the coarse tuning DAC was not written during boot")
 	}
 	if got := m.MMIO.Sweep.Tune.CoarseDAC; got != int(coarse&0x0FFF) {
 		t.Errorf("SweepEngine coarse DAC = %#x, want %#x (live port, masked)", got, coarse&0x0FFF)

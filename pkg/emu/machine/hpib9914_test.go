@@ -78,6 +78,9 @@ func TestHPIBTraceReadout(t *testing.T) {
 	if level := number(ask("MKA?;")); level != top {
 		t.Errorf("the trace peaks at %v dBm, the marker reads %v", top, level)
 	}
+	if at != 200 {
+		t.Errorf("the 300 MHz calibrator is at point %d of a sweep centred on it", at)
+	}
 	freq := 295e6 + float64(at)*10e6/400
 	if marker := number(ask("MKF?;")); math.Abs(marker-freq) > 10e3 { // MKF? is rounded to 10 kHz
 		t.Errorf("the trace peaks at %v Hz, the marker reads %v", freq, marker)

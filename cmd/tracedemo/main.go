@@ -1,15 +1,13 @@
 // Command tracedemo renders the analog-model spectrum on the firmware's real
-// boot UI, parameterised by tuning (center freq, span, ref level, injected
-// signal). It demonstrates the M3 analog-model capability — the trace follows
-// CF/span/RBW and shows injected signals at their true frequency/level — even
-// though the firmware's own trace-draw is still DLP-blocked. Each run boots
-// once and renders the requested tuning(s) onto the firmware graticule.
+// boot UI, for a chosen center frequency, span, reference level and injected
+// signal. The firmware's own trace follows its own settings; to change those,
+// send it commands (cmd/gpibserver) instead.
 //
 //	go run ./cmd/tracedemo                       # default full-span (CAL on left)
 //	go run ./cmd/tracedemo -cf 300e6 -span 10e6  # zoom to the 300 MHz CAL
 //	go run ./cmd/tracedemo -cf 1e9 -span 2e9 -sig 1.2e9:-30  # injected tone
-//	go run ./cmd/tracedemo -live                 # LIVE: window centred on the
-//	                                             # firmware's real YTO coil DACs
+//	go run ./cmd/tracedemo -live                 # use the firmware's own tuning,
+//	                                             # bandwidth and reference level
 package main
 
 import (
@@ -33,7 +31,7 @@ func main() {
 	sigHz := flag.Float64("sigHz", 0, "injected signal frequency Hz (0=none)")
 	sigDBm := flag.Float64("sigDBm", -30, "injected signal level dBm")
 	rbw := flag.Float64("rbw", 1e6, "resolution bandwidth Hz")
-	live := flag.Bool("live", false, "render the machine's own SweepEngine with the window centred on the firmware's real YTO coil DACs (★ 2026-07-12 A7 map) instead of a CLI-parameterised span")
+	live := flag.Bool("live", false, "use the firmware's own settings; -cf, -span, -refl and -rbw are ignored")
 	out := flag.String("out", "screens/trace_demo.png", "output PNG")
 	flag.Parse()
 
@@ -43,14 +41,10 @@ func main() {
 
 	var se *device.SweepEngine
 	if *live {
-		// Sweep-driven boot: syncSweepTune feeds the live coil DACs into the
-		// machine's own SweepEngine, so its window centres on the firmware's
-		// actual YTO tuning. Render THAT engine (not a fresh parameterised one).
+		// The machine's own sweep model follows the firmware's register settings.
 		m.MMIO.SweepActive = true
 		m.BootToOperatingWithSweep(200_000_000)
 		se = m.MMIO.Sweep
-		se.Detector.RefLevelDBm = *refl
-		se.Spectrum.RBWHz = *rbw
 		if *sigHz > 0 {
 			se.SetSignals([]analog.Signal{{Hz: *sigHz, DBm: *sigDBm}})
 		}
@@ -78,7 +72,7 @@ func main() {
 	png.Encode(f, img)
 	f.Close()
 	start, stop := se.Window()
-	fmt.Printf("wrote %s  (start=%.0fMHz stop=%.0fMHz ref=%.0fdBm)\n", *out, start/1e6, stop/1e6, *refl)
+	fmt.Printf("wrote %s  (start=%.0fMHz stop=%.0fMHz ref=%.0fdBm)\n", *out, start/1e6, stop/1e6, se.Detector.RefLevelDBm)
 }
 
 func drawTrace(img *image.RGBA, se *device.SweepEngine) {

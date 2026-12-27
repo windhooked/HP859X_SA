@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
+	"github.com/windhooked/HP859X_SA/pkg/emu/device"
 )
 
 // Calibration storage, as the firmware's CAL FETCH (ROM 0x434E6) lays it out in
@@ -99,7 +100,8 @@ type calDump struct {
 // LoadCalDump restores calibration data captured from an instrument with
 // CAL DUMP. It writes the values to battery-backed memory, on top of the
 // defaults for anything CAL DUMP does not report, and has the firmware load
-// them with CAL FETCH. The machine must have booted. The data survives a reset
+// them with CAL FETCH. The emulated hardware becomes the instrument the data
+// describes, so that the corrections are right. The machine must have booted. The data survives a reset
 // of the CPU.
 func (m *Machine) LoadCalDump(text string) error {
 	d, err := parseCalDump(text)
@@ -150,6 +152,8 @@ func (m *Machine) LoadCalDump(text string) error {
 	m.Bus.Write(calSum1, bus.Word, m.wordSum(0x2FC016, 0x2FC17E))
 	m.Bus.Write(calSum2, bus.Word, m.wordSum(0x2FC91A, 0x2FCB3E))
 
+	m.MMIO.SetUnit(calUnit(image))
+
 	const budget = 60_000_000
 	if !m.HPIBWrite("CAL FETCH;", budget) {
 		return fmt.Errorf("instrument did not accept CAL FETCH")
@@ -165,6 +169,79 @@ func (m *Machine) LoadCalDump(text string) error {
 		return fmt.Errorf("instrument did not return to local control")
 	}
 	return nil
+}
+
+// Calibration values that describe the hardware, in the working copy.
+const (
+	calLOOffset = 0xFF9F5C // calLong, hertz
+	calLOSlope  = 0xFF9F44 // calFloat, and those below
+	calFMGainHi = 0xFF9F48
+	calFMGainLo = 0xFF9F4C
+	calMainSpan = 0xFF9F40
+	calFMSpanHi = 0xFF9F3C
+	calFMSpanLo = 0xFF9F50
+
+	calGainDAC = 0xFF9ECD // calByte, third converter gain
+
+	// Bandwidth DAC settings, two bytes per bandwidth: LC filter, then crystal.
+	calBandwidths   = 0xFF9EF8
+	calFirstCrystal = 6 // 1, 3, 10 and 30 kHz
+	calFirstLC      = 10
+)
+
+// calUnit returns the instrument that calibration data describes. Values that no
+// instrument could have leave the default in place.
+func calUnit(image map[uint32]byte) device.Unit {
+	long := func(a uint32) uint32 {
+		return uint32(image[a])<<24 | uint32(image[a+1])<<16 | uint32(image[a+2])<<8 | uint32(image[a+3])
+	}
+	unit := device.DefaultUnit()
+	set := func(v *float64, got float64) {
+		if got > *v/2 && got < *v*2 {
+			*v = got
+		}
+	}
+	t := &unit.Tuning
+	set(&t.OffsetHz, float64(int32(long(calLOOffset))))
+	set(&t.CountsPerHz, calFloatValue(long(calLOSlope)))
+	set(&t.FMGain[0], calFloatValue(long(calFMGainLo)))
+	set(&t.FMGain[1], calFloatValue(long(calFMGainHi)))
+	set(&t.MainSpanPerHz, calFloatValue(long(calMainSpan)))
+	set(&t.FMSpanPerHz[0], calFloatValue(long(calFMSpanLo)))
+	set(&t.FMSpanPerHz[1], calFloatValue(long(calFMSpanHi)))
+	if dac := int(image[calGainDAC]); dac > device.GainDACLow {
+		unit.GainDAC = dac
+	}
+
+	b := &unit.Bandwidths
+	for i := range b.Crystal {
+		narrowestLast := uint32(calFirstCrystal + len(b.Crystal) - 1 - i)
+		b.Crystal[i].DAC = int(image[calBandwidths+2*narrowestLast+1])
+	}
+	for i := range b.LC {
+		b.LC[i].DAC = int(image[calBandwidths+2*uint32(calFirstLC+i)])
+	}
+	defaults := device.DefaultBandwidths()
+	rising := func(points []device.FilterPoint) bool {
+		for i := 1; i < len(points); i++ {
+			if points[i].DAC <= points[i-1].DAC {
+				return false
+			}
+		}
+		return true
+	}
+	if !rising(b.Crystal) {
+		b.Crystal = defaults.Crystal
+	}
+	if !rising(b.LC) {
+		b.LC = defaults.LC
+	}
+	return unit
+}
+
+// calFloatValue decodes a calFloat: a signed 24-bit fraction and an exponent.
+func calFloatValue(v uint32) float64 {
+	return math.Ldexp(float64(int32(v)>>8)/(1<<23), int(int8(v)))
 }
 
 // wordSum is the firmware's calibration checksum (ROM 0x6B1C).

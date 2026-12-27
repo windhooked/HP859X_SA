@@ -125,7 +125,7 @@ HP-IB, the two indirect analog buses, and the A16 strap/POST registers.
 | `0x300` bit11 | sweep-**complete** gate | **NOT forced** — reads backing store | — | GAP (the trace-completion gate; see DRIVETICK_BLOCKER) |
 | `0x400` | ADC / sweep-DAC output | backing store | written by IRQ5 handler | STUB |
 | `0x634` | timer interrupt ack | backing store | write 1 to ack IRQ5 | STUB |
-| `0x716` | sweep DAC / FP (boot init) | backing store | backing store | STUB |
+| `0x700–0x718` | LO, span, bandwidth, gain and attenuator controls | backing store | set up the sweep model (§6.5) | MODELED |
 
 ### 5.2 HD63484 ACRTC display (offsets `0x5FC–0x5FF`) — see §7
 
@@ -185,8 +185,8 @@ write → `abus.writeData`. Select `0x9A`=ADC status (conversion state machine),
 ### 5.5 A16→A7 analog-interface I/O bus `0x728` (select) / `0x72A` (data) — §6 a7IOBus
 
 Word-only. `0x728` write → `a7bus.writeSelect`; `0x72A` read → `a7bus.readData`; `0x72A`
-write → `a7bus.writeData`. 16-register file; **reg 3 reports live "settled/locked" status**
-(`(regs[3]&^0xC0)|0x80`); others are last-written latches. STUB except reg 3.
+write → `a7bus.writeData`. 16-register file: regs 2, 3, 4 and part of 7 are the LO counter, the others
+are last-written latches.
 
 ### 5.6 A16 system-ID / strap registers — §6 SystemID
 
@@ -242,10 +242,10 @@ remain cosmetically. See [ANALOG_BUS_MODEL.md](ANALOG_BUS_MODEL.md).
 ### 6.2 a7IOBus — A16→A7 analog I/O bus (`a7iobus.go`, embedded in MMIO)
 Programs the A7 assembly (YTO/LO tune, band switch, sweep ramp, ref-level DAC, BW companding)
 and reads A7/A25 status. Select word `(reg<<8 & 0x0FFF) | ($AD7C & 0xF000)`; reg = `(sel>>8)&0xF`.
-- **Reg 3:** live status `(regs[3]&^0x00C0)|0x80` — bit7=1 settled/locked (firmware spins at ROM
-  `0x22818` until `(readback&0xC0)==0x80`). **MODELED.**
-- **Regs 0–2,4–15:** last-written latches. **STUB.** **GAP:** A25 Counterlock frequency readback
-  not modeled. Diagnostics: `A7ReadHist`/`A7WriteHist` when env `A7_LOG` set.
+- **Regs 2–4, reg 7 bits 4–7:** the LO counter, an Intel 8254 (`locounter.go`). The firmware corrects
+  its tuning from it, and waits for its status at ROM `0x22818`. **MODELED.**
+- **Reg 0:** sampling oscillator for the counter. **Reg 6:** FM range and fine counting. **MODELED.**
+- **Others:** last-written latches. **STUB.** Diagnostics: `A7ReadHist`/`A7WriteHist` when env `A7_LOG` set.
 - Full RE: [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md).
 
 ### 6.3 TMS9914A — HP-IB controller (`tms9914a.go`, `NewTMS9914A()`)
@@ -293,16 +293,22 @@ Feeds `0xFFF200` (when `SweepActive`). Readings are 12-bit. Writes to `0xFFF200`
 bit 0 = +2 V reference, bits 8 and 9 = halfway, none = video. The firmware measures these at boot to
 scale the trace, so they must be right for levels to read correctly. Faithful semi-physical analog via `pkg/emu/analog`
 (`SpectrumModel` = thermal noise + 300 MHz CAL + injected tones; `Detector` = dBm→count).
-Defaults: span **0..2.9 GHz**, **401 points**, ref **0 dBm**, **1 MHz RBW**, CAL on, full-scale
-`videoADCFull = 0x1FF`.
-- `levelToADC(dBm)` = clamp(`(dBm-(RefLevel-80))/80 * 0x1FF`, 0, 0x1FF) — 80 dB display window.
-- `bucketPeakDBm(p)` sub-samples 32 points across each point's frequency bucket (catches narrow CW).
-- `DetectADC()` returns the count for the current point and advances (wraps → continuous repeat).
-- **Random noise floor (grass):** `NoiseFloorDBm` (default −72, ~10% up) + `NoiseAmpDB` (±6 dB) +
-  seeded RNG; `DetectADC` power-sums per-point random grass with the spectrum → classic noisy SA
-  baseline. The model's true −90 dBm floor is unchanged; grass is a display layer.
-- **`SetSignals([]Signal)`** — signal boundary/limit guard: drops tones outside the span
-  `[StartHz,StopHz]`, clamps amplitudes to `[RefLevel−80, RefLevel]`; returns dropped count.
+- **Settings come from the firmware's register writes** (`receiver.go`): frequency, span, bandwidth,
+  reference level and log or linear detector. Registers and formulas:
+  [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md), "Receiver settings". The fields `StartHz`/`StopHz` apply
+  only until the coarse tuning DAC is written.
+- In zero span all 401 points are at one frequency. A span that crosses bands is mapped segment by
+  segment (`Segment`).
+- The converter's range is the height of the screen: 80 dB below the reference level on the log
+  scale, 0 to the reference level on the linear one (`Detector.Height`).
+- Each point takes the highest level across its share of the span, so a narrow tone is not missed.
+- Displayed noise: `NoiseFloorDBm` (−72) plus up to `NoiseAmpDB` (6), for a 1 MHz bandwidth and 10 dB
+  of attenuation. It follows the bandwidth and the input loss.
+- `SetSignals` drops tones outside the present sweep and limits levels to the screen. To inject a tone
+  whatever the settings, append to `Spectrum.Signals`.
+- `Machine.LoadCalDump` also gives the hardware the constants in that CAL DUMP (`SetUnit`). Flatness
+  losses are not modelled, so levels then read high (2 dB at 1 GHz, 12 dB at 8 GHz).
+
 All **MODELED**. `Machine.BootToOperatingWithSweep` / `driveSweepCycle` raise IRQ6 (capture) while
 the firmware has a sweep running (`0xFFF300` bit 3 set, `bf34` = `0x40B8` or `0x410A`) and the
 buffer is not full (`A5<bf30`). The IRQ6 handler ends the sweep itself: it sets `befa` bit 13 and
@@ -427,11 +433,11 @@ effect on the picture). Any un-allowlisted control register **panics**.
 |---|---|---|
 | Spectrum **trace draw** | **MODELED** (sweep-driven boot) | `BootToOperatingWithSweep` raises IRQ6 for each reading → real sweep cycles complete, `befa` bit13 fires the firmware's own way, the trace **draws**. `cmd/gui` uses it. The plain `BootToOperating` still doesn't sweep (golden boot unchanged). Full trail: [TRACE_DISPLAY_PATH.md](TRACE_DISPLAY_PATH.md). |
 | ADC-TIME / ADC-GND / ADC-2V FAIL | **MODELED** | Preset measures ground and +2 V with timed sweeps (`0x4E602`–`0x4E730`). ADC-TIME FAIL means a sweep overran its timeout (`0x17484`); GND must read `0x005`–`0x08C` and +2 V `0xBA4`–`0xFDF`. |
-| A25 Counterlock freq | GAP | `a7IOBus` non-status registers are latches only → FREQ-related status approximate. |
+| LO counter | MODELED | `locounter.go`; clears LOCK OFF. |
 | HP-IB / RS-232 option board | **MODELED in** / RESPONSE GAP | `MMIO.InstallHPIB()` installs Option 041 (descriptor `0x11E`=4 → bf09=4) + the option-board serial-chip handshake (`0x148`) so the boot completes; RECEIVE works (IRQ4). Query **RESPONSE** (CAL DUMP/ID? output) still emits nothing. §5.3. |
 | HP-IB bus protocol | MODELLED | Addressing, data with EOI, device clear, remote/local (`hpib9914.go`). Serial and parallel poll are not modelled. |
 | Front-panel key-code map | GAP | Matrix injection by raw bitmap; named keys in `device.FrontPanelKeys` but (byte,bit) positions are stubs. |
-| PIT / PPI / sweep DAC regs | STUB | Backing-store only; enough to pass boot polls. |
+| PIT / PPI regs | STUB | Backing-store only; enough to pass boot polls. |
 | Display ORG | GAP | Drawing-origin (ORG command) not applied; minor left-margin X offset. |
 | Dotted grid | MODELED | Per-line WPTN stipple applied in drawLine (0x1111 dotted minor lines, frame solid). |
 

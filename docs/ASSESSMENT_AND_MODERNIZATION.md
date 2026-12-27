@@ -26,7 +26,8 @@
   6-byte-stride jmp table `0x502–0xd00` is the firmware's **A7 driver API**
   (Path-5 gold). Emulator now models the map (chain assembly, getters) and the
   sweep window **centres on the firmware's real YTO tuning** (`syncSweepTune`).
-- **New residuals replacing item 1:** DAC→Hz calibration (~10 % off — firmware
+- **Update 2026-12-27: these three are solved** ([A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md), "Receiver settings").
+  Residuals at the time: DAC→Hz calibration (~10 % off — firmware
   paints 1.450 GHz where the linear model derives 1.206 GHz from coarse `0x08E8`);
   RF-atten line-code→dB decode; span-DAC location.
 - **Gate-1/Gate-2 convergence hardened:** `fcn.12288` fully decoded (typed-command
@@ -69,8 +70,7 @@ UI, passes POST clean, renders the graticule, runs sweep cycles, and DRAWS THE S
 (the firmware's own polyline, amplitude-correct — `TestNaturalTracePaints`; the "trace paint" line
 above is superseded, see §5 Gate 1). What remains: **front-panel input** (mapped — the front panel
 speaks AT Set-2 on the EF8000 channel, keys drive the firmware; softkey ID→menu-action binding is
-the residual) and **HP-IB query responses**; plus calibration-fidelity gaps (DAC→Hz frequency axis
-~10 %). These are control-flow / calibration gaps, not data gaps.
+the residual) and **HP-IB query responses**; plus calibration-fidelity gaps (flatness losses). These are control-flow / calibration gaps, not data gaps.
 
 ---
 
@@ -84,10 +84,10 @@ the residual) and **HP-IB query responses**; plus calibration-fidelity gaps (DAC
 | **CalNVRAM** | A16A1 batt SRAM | `0x200000` | FAITHFUL | High | `[VERIFIED]` calnvram_test; checksum sweep ROM `0x454A` | Per-band cal **tables not populated** (firmware falls back to ROM defaults) — GAP for measurement accuracy |
 | **CalRAM / DLPRAM / TestRAM / RAM** | A16 SRAM | various | FAITHFUL (mapping) | High | `[VERIFIED]` boot tests | DLPRAM lower bound `0xFC0000` is approximate `[ASSERTED]` |
 | **HD63484 ACRTC** | U301 | `0xFFF5FC/E` | FAITHFUL | High | `[VERIFIED]` hd63484 pkg 41 pass/2 skip; full command decode | Status byte `0x27` always-ready (STUB, no observable effect); **trace-line render unasserted** (test gap) |
-| **Analog physics model** | (behavioral) | — | FAITHFUL | High | `[VERIFIED]` analog_test; YTO 3.0–6.8214 GHz, IF 3.9214 GHz, MU 0..8000, 300 MHz CAL | Behavioral, not circuit-level; RBW fixed 1 MHz |
+| **Analog physics model** | (behavioral) | — | FAITHFUL | High | `[VERIFIED]` analog_test; YTO 3.0–6.8214 GHz, IF 3.9214 GHz, MU 0..8000, 300 MHz CAL | Behavioral, not circuit-level |
 | **Indirect ADC bus** | U47 12-bit ADC + mux | `0xFFF75C/E` | FAITHFUL (ch0/1/3-7) / FUNCTIONAL-APPROX (ch2) | High/Med | `[VERIFIED]` analogbus_test; 0x9A conversion state machine | ch2 (+2VREF) returns a constant — true transfer function unknown |
-| **A7 analog I/O bus** | A16→A7 iface | `0xFFF700–73E` | FUNCTIONAL-APPROX (map KNOWN) | High | `[VERIFIED]` 2026-07-12 disasm RE + a7iobus_test; sweep window rides real YTO DACs | **map RESOLVED** (see refresh note): direct packed DAC ports + named sub-bus regs; residuals = DAC→Hz cal (~10 %), atten→dB, span-DAC |
-| **SweepEngine** | sweep+detector | `0xFFF200` | FAITHFUL | High | `[VERIFIED]` sweepengine_test; feeds the firmware's own trace draw (paints — §5 Gate 1 resolved) | frequency-axis DAC→Hz ~10 % off (calibration residual) |
+| **A7 analog I/O bus** | A16→A7 iface | `0xFFF700–73E` | FUNCTIONAL-APPROX (map KNOWN) | High | `[VERIFIED]` 2026-07-12 disasm RE + a7iobus_test; sweep window rides real YTO DACs | **map RESOLVED** (see refresh note): direct packed DAC ports + named sub-bus regs; tuning, span and level decoded 2026-12-27 |
+| **SweepEngine** | sweep+detector | `0xFFF200` | FAITHFUL | High | `[VERIFIED]` sweepengine_test; feeds the firmware's own trace draw (paints — §5 Gate 1 resolved) | follows the firmware's settings since 2026-12-27; no flatness losses |
 | **Sweep-status `0xFFF300`** | sweep clock | `0xFFF300` | STUB-TUNED (bit12) / GAP (bit11) | High | `[VERIFIED]` sweepgate_test (region classifier) | bit12 always-ready; **bit11 sweep-complete not auto-asserted** → DRIVETICK root |
 | **Front-panel µC** | sep. µC (LRTC) | `0xEF4000` | UNKNOWN-CONTRACT | High | `[VERIFIED]` disasm (§5 Gate 2); frontpanel_test (RTC/IRQ3 only) | bus-master RAM write-set unknown; **key dispatch impossible from passive model** |
 | **AT keyboard** | AT Set-2 / MC68230 | `0xEF8000` | FAITHFUL | High | `[VERIFIED]` atkeyboard_test | byte-inject FIFO; parser-side ASCII translation is separate |
@@ -118,8 +118,8 @@ and the device models; cross-checked against `docs/HARDWARE.md`.
 | `0xFFF700–77F` | word | W | A16 data-path block; write-index latched for POST | partial |
 | `0xFFF780–7FF` | word | R | **mirror of `0xFFF700`** (A7 bit not decoded) — POST loopback | FAITHFUL (models real decode) |
 | `0xFFF728 / 72A` | word | W→sel / R/W | **A7 serial sub-bus** (reg 0 YTO chain, reg 2 measurement-MUX, reg 3 status/readback, reg 5 timebase DAC, reg 6 mode, reg 7 status/ID) | FAITHFUL protocol + **map KNOWN (2026-07-12)** |
-| `0xFFF700/702/704` | word | W | **YTO coil DACs** FM / fine / coarse — F704 packs coarse[0:11]+RF-atten[12:14]+flag[15] | map KNOWN (2026-07-12) |
-| `0xFFF712 / 714 / 718` | word | W | 3rd-conv DAC+IF-gain / YTF DAC+atten / cal-atten latches | map KNOWN (2026-07-12) |
+| `0xFFF700/702/704` | word | W | **YTO coil DACs** FM / fine / coarse — F704 = coarse[0:11] | map KNOWN (2026-07-12) |
+| `0xFFF712 / 714 / 718` | word | W | 3rd-conv DAC+IF-gain / input attenuator / cal-atten latches | map KNOWN (2026-07-12) |
 | `0xFFF73C/73E/77C/77E` | word | R | system-ID straps → IDNUM | FUNCTIONAL-APPROX |
 | `0xFFF75C / 75E` | word | W→sel / R/W | **indirect ADC bus** (mux + DAC + 12-bit ADC, status select `0x9A`) | FAITHFUL (state machine) |
 | `0xFFF614/616` | word | (init) | POST bypass straps `=0xFF` | STUB-TUNED |
@@ -180,10 +180,10 @@ DLP/UI — is what a minimal-firmware or native-reimplement path depends on.
 |---|---|---|---|---|
 | **Video detector / trace** | `0xFFF200` R | (read-only) | 9-bit ADC per IRQ6 sample → trace buf `0x2FD508` | **`[VERIFIED]`** faithful (SweepEngine) |
 | **ADC mux + convert** | `0xFFF75C/75E` | sel `0x91`=channel, `0x95-97`=offset DAC, trigger via DAC-low write | sel `0x9A` status (state machine), `0x9F/9D` 12-bit result | **`[VERIFIED]`** (ch2 transfer fn approximate) |
-| **LO / YTO tune** | direct `F700/F702/F704` + serial reg 0 | coil DACs (F704 = coarse[0:11]+atten[12:14]) + `fcn.223b6` chain (AD60 ÷3/÷40) | reg-7 bit1 lock-error (two-point check) — tune is OPEN-LOOP (cal-based) | **`[VERIFIED]` 2026-07-12** — RESOLVED; residual = DAC→Hz cal (~10 %) |
-| **Sweep span** | ? | span DAC location still unknown (main/FM span mode = AD7C bit5 via reg 6) | — | **UNKNOWN port** (the one remaining tune unknown) |
-| **RF attenuator / step gain** | `F704[12:14]` / `F714[12:14]`; cal-atten `F718[8:12]` | active-low 3-line code (~step / ~(step+1)); cal-atten code==dB | — | **`[VERIFIED]` 2026-07-12** — RESOLVED; residual = line-code→dB decode in the model |
-| **IF gain / resolution BW** | `F712[8:13]` (IF step/lin gain, table `0x7734`) | 6-bit IFG1-6 line code | — | gain **`[VERIFIED]`**; RBW/BW-companding DACs still unmapped (RBW fixed 1 MHz in model) |
+| **LO / YTO tune** | direct `F700/F702/F704` + serial reg 0 | coil DACs (F704 = coarse[0:11]+atten[12:14]) + `fcn.223b6` chain (AD60 ÷3/÷40) | reg-7 bit1 lock-error (two-point check) — tune is OPEN-LOOP (cal-based) | **`[VERIFIED]` 2026-07-12** — RESOLVED; DAC→Hz and the LO counter resolved 2026-12-27 |
+| **Sweep span** | `F708`, range `F716[0:3]` | 12-bit DAC, ÷10 per range step | — | **RESOLVED 2026-12-27** |
+| **RF attenuator / step gain** | `F714[12:14]`; cal-atten `F718[8:12]` | active-low 3-line code (~step / ~(step+1)); cal-atten code==dB | — | **`[VERIFIED]` 2026-07-12** — RESOLVED, dB decode included (2026-12-27) |
+| **IF gain / resolution BW** | `F712[8:13]` (IF step/lin gain, table `0x7734`) ; bandwidth DACs `F710` | 6-bit IFG1-6 line code | — | gain **`[VERIFIED]`**; bandwidth resolved 2026-12-27 |
 | **Reference-level DAC** | `F712[0:7]` (3rd-conv variable gain) | 8-bit, CAL AMPTD binary-search calibrated | — | **`[VERIFIED]` 2026-07-12** — RESOLVED |
 | **Analog settle/lock** | `0xFFF728/72A` (A7) | — | reg 3: `(x & 0xC0)==0x80` settled gate | **`[VERIFIED]`** gate; other bits passthrough |
 | **Sweep arm / complete** | `0xFFF300` | bit13 arm, write to ACK/clear bit11 | bit12 ready (forced), bit11 complete (**GAP**) | STUB/GAP |
@@ -192,8 +192,8 @@ DLP/UI — is what a minimal-firmware or native-reimplement path depends on.
 is **resolved**. The analog protocol, physics, ADC/detector data path AND the register→DAC map are
 now known (which port/field = YTO coarse/fine/FM, RF atten, IF gain, cal-atten, timebase; plus the
 firmware's own A7 driver API at jmp-slots `0x502–0xd00`). A minimal firmware/monitor that tunes the
-instrument is now authorable; the remaining polish items are the DAC→Hz calibration curve, the
-atten line-code→dB decode, and the span-DAC port. **Path 5 is unblocked at the driver layer.**
+instrument is now authorable, and the DAC→Hz calibration, attenuator decode and
+span DAC are known since 2026-12-27. **Path 5 is unblocked at the driver layer.**
 
 ---
 
@@ -299,8 +299,8 @@ layout reverse-engineered, which is itself partly a ground-truth task (dump a re
 
 **Cross-cutting gating items (resolve these and every path improves):**
 1. ~~**A7-bus register→DAC semantic map is UNKNOWN**~~ — **RESOLVED 2026-07-12 via
-   disassembly RE** (see the refresh note). Residuals: DAC→Hz calibration, atten
-   line-code→dB, span-DAC port. Paths 2 & 5 are unblocked at the driver layer.
+   disassembly RE** (see the refresh note). Its residuals were solved on
+   2026-12-27. Paths 2 & 5 are unblocked at the driver layer.
 2. **No hardware time model** — blocks Path 3 (FPGA) and weakens Path 1.
 3. **Two UNKNOWN-CONTRACT peripherals** (front-panel µC write-set; CONTS/measure-mode entry) — block
    interactivity and the trace paint on Paths 1 & 4.
@@ -390,7 +390,7 @@ whenever a unit is available). The updated ordering:
    µC contract may also fall to consumer-side disassembly (satisfy the reader:
    `fcn.430/736` frame acquisition, `fcn.67c`/`fcn.59ef0` decode, the softkey
    emit layer) without the C2 capture. Unblocks input + trace paint + service keys.
-3. Residual calibration (DAC→Hz, atten→dB, span DAC) as polish.
+3. ~~Residual calibration (DAC→Hz, atten→dB, span DAC)~~ — done 2026-12-27.
 
 Parallel, independent quick win: **HD63484 replacement spec (Path 4)** — the decode is already a
 drop-in contract, so it can proceed without any capture.

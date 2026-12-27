@@ -311,7 +311,10 @@ func TestTrackingGenerator(t *testing.T) {
 }
 
 func TestOptionCardsShapeVideo(t *testing.T) {
-	m := NewHP8593AMMIO()
+	m := setReceiver(map[uint32]uint32{ // 0-2.9 GHz in a 1 MHz bandwidth
+		regFM: 0x087E, regFine: 0x0818, regCoarse: 0x08E8, regSpan: 0x0B71,
+		regSweep: 0x818C, regCalAtten: 0x6A00, regBandwidth: 0xA5FF,
+	})
 	s := m.Sweep
 	s.NoiseAmpDB = 0
 	s.SweepTime = func() float64 { return 401e-3 } // 1 ms a point

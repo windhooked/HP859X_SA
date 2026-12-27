@@ -15,6 +15,7 @@ const (
 	nbwIdle       = 6
 	nbwControl    = 7
 	nbwFilterMask = 0x78
+	nbwGainMask   = 0x03 // in 10 dB steps
 )
 
 // Filter select codes, in bits 3-6 of the control register.
@@ -40,4 +41,12 @@ func (n *NarrowBandCard) RBW() (hz float64, ok bool) {
 	}
 	hz, ok = nbwFilters[n.ctl&nbwFilterMask]
 	return hz, ok
+}
+
+// GainDB returns the gain of the card while it is in the signal path.
+func (n *NarrowBandCard) GainDB() float64 {
+	if _, ok := n.RBW(); !ok {
+		return 0
+	}
+	return float64(n.ctl&nbwGainMask) * 10
 }

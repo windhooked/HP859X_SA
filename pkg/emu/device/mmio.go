@@ -273,6 +273,7 @@ type HP8593AMMIO struct {
 	// Sweep is the analog-model sweep engine backing the 0xFFF200 video-ADC
 	// reads (faithful spectrum: CAL peak + noise floor). See sweepengine.go.
 	Sweep *SweepEngine
+	unit  Unit // see SetUnit
 
 	// HPIBInstalled models the HP-IB / parallel I/O option board (Option 041)
 	// as present. The firmware reads the I/O-board descriptor at 0xFFF110 (byte
@@ -320,22 +321,12 @@ func (l *A16AddrLatch) Write(addr uint32, sz bus.Size, val uint32) {}
 // at tune), fine = 0xF702 (B1A6), coarse = 0xF704 (B1A8). These are the RAW
 // ports; note F704 packs coarse-DAC in bits [0:11] with the RF attenuator in
 // bits [12:14] and a flag in bit 15 (reg-2 field-map RE), so the 12-bit YTO
-// coarse value is (coarse & 0x0FFF) — see RFAttenCode for the top field. F700/
+// coarse value is (coarse & 0x0FFF). F700/
 // F702 are pure DACs. The firmware's freq→DAC math (fcn.23e56) programs these.
 func (m *HP8593AMMIO) YTOCoilDACs() (fm, fine, coarse uint16) {
 	return uint16(beRead(m.b[:], 0x700, bus.Word)),
 		uint16(beRead(m.b[:], 0x702, bus.Word)),
 		uint16(beRead(m.b[:], 0x704, bus.Word))
-}
-
-// RFAttenCode returns the 3-bit RF-attenuator control field the firmware packs
-// into F704 bits [12:14] (reg-2 field-map RE 2026-07-12; committed by fcn.7ac8).
-// It is an active-low, non-binary line code — steps 0–3 map ~step, steps 4–7
-// map ~(step+1) for the 0..−70 dB / 10 dB range — so this is the raw control
-// field, not the dB value (dB decode is a documented follow-up). 8593E path;
-// the alt/YTF path uses F714 instead.
-func (m *HP8593AMMIO) RFAttenCode() uint16 {
-	return uint16(beRead(m.b[:], 0x704, bus.Word)>>12) & 0x7
 }
 
 // A7YTOChain returns the assembled A7 reg-0 YTO serial DAC chain (8-bit group,
@@ -474,6 +465,8 @@ func NewHP8593AMMIO() *HP8593AMMIO {
 		SystemID: [4]uint16{SystemIDWord73C, SystemIDWord73E, SystemIDWord77C, SystemIDWord77E}}
 	m.Sweep.gate, m.Sweep.qp, m.Sweep.nbw, m.Sweep.tg = m.Gate, m.QP, m.NBW, m.TG
 	m.FastADC.Video = m.Sweep.FastVideo
+	m.unit = DefaultUnit()
+	m.a7bus.loHz = func() float64 { t := m.tuning(); return t.YTOHz() }
 
 	// SCI/display controller: pre-assert all ready bits so every firmware
 	// polling pattern (bits 0, 1, and 2) returns immediately.
@@ -715,6 +708,9 @@ func (m *HP8593AMMIO) Write(addr uint32, sz bus.Size, val uint32) {
 
 	if sz == bus.Word {
 		m.writeAnalogControl(addr, uint16(val))
+		if addr >= regFM && addr <= 0x740 {
+			m.updateReceiver()
+		}
 	}
 
 	// TMS9914A HP-IB controller writes (byte-only).

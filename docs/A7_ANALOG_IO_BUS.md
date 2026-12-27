@@ -124,15 +124,16 @@ control in the top nibble (refined by the reg-2/gain-map RE 2026-07-12, below).
 |---|---|---|---|---|
 | `0xF700` | `B1A4` | **YTO FM-coil DAC** (set `0x800` midscale at tune) | `fcn.7ac8`: `31f8 b1a4 f700`; midscale writes `0x241f6/0x24252/0x2447a` | [V] |
 | `0xF702` | `B1A6` | **YTO fine-tune DAC** (12-bit) | `fcn.7ac8`: `31f8 b1a6 f702`; computed `0x24200` | [V] |
-| `0xF704` | `B1A8` | **YTO coarse DAC [0:11] + RF attenuator [12:14] + flag(b0a1.6) [15]** (8593E path) | `0x24094` (DAC), `fcn.7ac8` `0x7b02–0x7b20` (pack) | [V] |
-| `0xF708` | `B1AE` | tune re-commit latch (cleared at tune `0x23f7e`; ← `b1ae` in `fcn.1ce80`) | agent A + C | [M] |
+| `0xF704` | `B1A8` | **YTO coarse DAC [0:11]**; bits 12–15 are packed by the 8593E path but the 8593A attenuator is in `F714` (see the 2026-12-27 section) | `0x24094` (DAC), `fcn.7ac8` `0x7b02–0x7b20` (pack) | [V] |
+| `0xF708` | `B1AE` | **span DAC** (12-bit; cleared while tuning, `0x23f7e`) | `0x1F6AC` | [V] |
 | `0xF70A` | — | sweep re-arm (known from DRIVETICK RE) | docs/DRIVETICK_BLOCKER.md | [V] |
-| `0xF70C` | `B1AC` | extra tune DAC (model-gated `bfee≥0x218F & b212.15`) | `fcn.7ac8` `0x7b3c` | [M] |
-| `0xF70E` | `B1AA` | extra tune DAC (same gate) | `fcn.7ac8` `0x7b42` | [M] |
-| `0xF712` | `B204` | **3rd-conv DAC [0:7] + IF step/lin gain code [8:13] + uncal/mode [14:15]** | `fcn.080a0` `0x8290–0x82ae`; CAL AMPTD `fcn.48344` `0x48432` | [V] mech / [M] which-gain |
-| `0xF714` | `B1B2` | **YTF-preselector DAC [0:11] + RF atten [12:14]** (alt/YTF path) | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
-| `0xF716` | `B1B4` | sweep control (`B1B4 & 0xFFF0`; sweep re-arm path writes it) | `0x23f8c`; DRIVETICK | [V] |
-| `0xF718` | `AF34` | **cal-attenuator [8:12] (5-bit, code == dB) + strobe [12] + b1f6.7 [13]** | `fcn.080a0` `0x8326`; assemble `0x23864`; setter `fcn.4515c` | [V] |
+| `0xF70C` | `B1AC` | **preselector (YTF) DAC, coarse** (above 2.9 GHz) | `fcn.7ac8` `0x7b3c` | [V] |
+| `0xF70E` | `B1AA` | **preselector (YTF) DAC, fine** | `fcn.7ac8` `0x7b42` | [V] |
+| `0xF710` | — | **bandwidth DACs**: LC filters [8:15], crystal filters [0:7] | cal table `0xFF9EF8` | [V] |
+| `0xF712` | `B204` | **3rd-conv DAC [0:7] + IF step/lin gain code [8:13] + LC filters [14] + linear detector [15]** | `fcn.080a0` `0x8290–0x82ae`; CAL AMPTD `fcn.48344` `0x48432` | [V] mech / [M] which-gain |
+| `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
+| `0xF716` | `B1B4` | **span range [0:3]**, 0–2.9 GHz path [15] | `0x23f8c`; DRIVETICK | [V] |
+| `0xF718` | `AF34` | **cal-attenuator [8:12] (5-bit, code == dB) + fine DAC drives the FM coil [15]** | `fcn.080a0` `0x8326`; assemble `0x23864`; setter `fcn.4515c` | [V] |
 | `0xF728/F72A` | `AD7C` | A7 serial sub-bus select/data (Level 2) | driver module | [V] |
 
 ## Level 2 — the F728/F72A serial sub-bus registers
@@ -145,9 +146,9 @@ the live mode shadow OR'd into every access. **[V]**
 | Reg | Dir | Function | Key evidence | Tag |
 |---|---|---|---|---|
 | **0** | W | **YTO serial DAC chain** — `fcn.223b6(value=AD60)`: 8 nibble-writes, sub-index in select bits 4–7 (`addi #0x10` per nibble — bits 4–7, NOT the reg field), groups 2+3+3 nibbles; value split `÷3` (variant `b213.4`) or `÷40`, `0x7D0`(2000)-complement; third group constant `0x32`(50) | `0x223be–0x2249c`; two-point lock check loads `0x7C3`/`0x735` (`0x23daa/0x23ddc`) | [V] mech / [M] label |
-| **2** | W | **multiplexed MEASUREMENT-path / test-point-MUX select** (NOT band-switch — corrected 2026-07-12): pointer byte `(group<<6)\|0x30\|(sub<<1)` in bank-3, then 16-bit data as two byte-writes with **AD7C bits 13–14 = bank ≡ group** (routes to dest latch 0/1/2, or 3 = pointer). Strobes: **`0xE2` settle** (`fcn.227f2`), **`0xE4`/`0xE8`** (`0xE0\|(2<<n)`, n∈{1,2}) = dual internal-detector select then reg-3 readback (`fcn.2287e`). The `fcn.22830` group seq (grp0←`0x1C9C` const, grp1←0, grp2←`0xFFFF`) is called ONLY by the self-cal `fcn.22afe` — a measurement-MUX preset, not a frequency band. | `0x225a6/0x2260a/0x2287e` | [V] mech / [M] MUX-bit labels |
-| **3** | R | **status + 16-bit readback**: settle gate `(x&0xC0)==0x80` polled after reg2←0xE2 (the boot-freeze poll, `fcn.227f2` `0x2281a`); bit6 = data-invalid; two consecutive reads = hi/lo bytes of a measurement (negated) (`fcn.2287e` `0x228d4/0x228de`) | | [V] |
-| **4** | W | latch, only ever cleared to 0 at band-config end (`fcn.227e0`, sole caller `0x22876`) | | [V] |
+| **2** | W | **Intel 8254 timer, write** (the LO counter; the reading that follows is the earlier one, see the 2026-12-27 section). Earlier reading: **multiplexed MEASUREMENT-path / test-point-MUX select** (NOT band-switch — corrected 2026-07-12): pointer byte `(group<<6)\|0x30\|(sub<<1)` in bank-3, then 16-bit data as two byte-writes with **AD7C bits 13–14 = bank ≡ group** (routes to dest latch 0/1/2, or 3 = pointer). Strobes: **`0xE2` settle** (`fcn.227f2`), **`0xE4`/`0xE8`** (`0xE0\|(2<<n)`, n∈{1,2}) = dual internal-detector select then reg-3 readback (`fcn.2287e`). The `fcn.22830` group seq (grp0←`0x1C9C` const, grp1←0, grp2←`0xFFFF`) is called ONLY by the self-cal `fcn.22afe` — a measurement-MUX preset, not a frequency band. | `0x225a6/0x2260a/0x2287e` | [V] mech / [M] MUX-bit labels |
+| **3** | R | **Intel 8254 timer, read.** Earlier reading: **status + 16-bit readback**: settle gate `(x&0xC0)==0x80` polled after reg2←0xE2 (the boot-freeze poll, `fcn.227f2` `0x2281a`); bit6 = data-invalid; two consecutive reads = hi/lo bytes of a measurement (negated) (`fcn.2287e` `0x228d4/0x228de`) | | [V] |
+| **4** | W | **starts the counter gate**; only ever written with 0 (`fcn.227e0`, sole caller `0x22876`) | | [V] |
 | **5** | W | **10 MHz TIMEBASE reference DAC** (8-bit): live shadow RAM `0x9ED7`, cal-NVRAM byte `0x2FC037` (checksummed store via `fcn.42f60`, slot `0x3d6`); mixer-bias excluded (band-indexed per ROM strings `"mixer bias B <band>"`) | writer `0x22574` (slot `0x514`); callers `0x141e6/0x160e2/0x42f76/0x435b6/0x4e206` | [V] path / [M] label |
 | **6** | W | **analog control/mode latch**: band/mode values `0x41`(variant)/`0x04`, `0x82`, `7`, `1`; AD7C bit3 mirrored = YTO-lock strobe (two-point check toggles it, `fcn.23d30`); AD7C bit5 = main/FM span mode (`fcn.23362`) | writer `fcn.224c0`; callers `0x22b98…0x23d5c` | [V] mech / [M] bits |
 | **7** | R(/W strobe) | **status/ID**: bit0 → annunciator `0x2b` (`fcn.22784`); **bit1 = lock-error** (two-point YTO check); bit2 = status (`fcn.227ba`); **bit3 = hardware variant** → `b213.4` + scale consts `AD88–AD8E` (`fcn.22342`); dual-mode read after `reg7←7` strobe (`fcn.2273c`) | | [V] |
@@ -189,7 +190,7 @@ Label table at ROM `0x50330`. `[V]` mechanism / `[M]` some line assignments.
 
 | Control | Range | Port field | RAM | dB→code | Evidence |
 |---|---|---|---|---|---|
-| **RF attenuator** | 0..−70 dB / 10 dB | `F704[12:14]` (or `F714[12:14]` YTF path) | `b074[2:0]` | active-low 3-line: step 0–3 → `~step`, 4–7 → `~(step+1)` | `fcn.080a0` `0x817c–0x818a`; `fcn.7ac8` `0x7ae4–0x7b20` |
+| **RF attenuator** | 0..−70 dB / 10 dB | `F714[12:14]` | `b074[2:0]` | active-low 3-line: step 0–3 → `~step`, 4–7 → `~(step+1)` | `fcn.080a0` `0x817c–0x818a`; `fcn.7ac8` `0x7ae4–0x7b20` |
 | **3rd-conv (ref-level cal) DAC** | 0..255 (8-bit) | `F712[0:7]` | `b204[0:7]` | binary; CAL AMPTD binary-search | `fcn.48344` `0x48432`; seed `0x82`/`0x46` |
 | **21.4 step gain + lin gain** (IFG1-6) | 0..50 / 0..40 dB, 10 dB | `F712[8:13]` (6-bit) | `b204[13:8]` | table `0x7734` = `00 01 02 03 06 07 0F 1F 2F 3F` (10 ref zones → 6 IFG lines) | `fcn.080a0` `0x8290–0x82ae` |
 | **cal attenuator** (IFA1-5) | 0..−31 dB / 1 dB | `F718[8:12]` (5-bit) | `af34[12:8]` | binary-weighted 1/2/4/8/16 → **code == dB** | `fcn.080a0` `0x8326`; setter `fcn.4515c` |
@@ -226,57 +227,99 @@ frequency (`fcn.23e56`) · `0x7f4`=per-band tune setup · `0xba0`=span-mode swit
 A Path-5 minimal monitor can drive the analog hardware by calling these slots —
 no DLP/UI needed. **[V]**
 
-## Emulator wiring + a calibration cross-check (2026-07-12)
+## Receiver settings decoded from the registers (2026-12-27)
 
-The direct coil-DAC ports are now fed into the SweepEngine's frequency axis
-([sweepengine.go](../pkg/emu/device/sweepengine.go) `Tune`/`window()`;
-[machine.go](../pkg/emu/machine/machine.go) `syncSweepTune`): the swept window
-CENTRES on the firmware's real YTO tuning instead of a fixed span. Render it with
-`go run ./cmd/tracedemo -live` (→ `screens/trace_a7_live.png`).
+The emulator works out frequency, span, bandwidth, reference level and detector
+from what the firmware writes, in
+[receiver.go](../pkg/emu/device/receiver.go) and
+[tuning.go](../pkg/emu/analog/tuning.go). Checked by commanding the firmware over
+HP-IB and comparing its readout with the registers. The constants are the
+firmware's defaults; a unit's own come from its CAL DUMP. The hardware side is
+inferred from the firmware and has not been compared with a real unit.
 
-**Ground-truth cross-check surfaced by the live render** `[V]`: at a sweep-driven
-boot the firmware paints **CENTER 1.450 GHz, SPAN 2.90 GHz** (band-0 full span,
-START 0 / STOP 2.9) while the coil DACs read `coarse(F704)=0x08E8` (2280),
-`fine=0x0818`, `FM=0x087E`. Our linear model (`analog.FrequencyModel`: YTO
-3.0–6.8214 GHz across coarse 0–4095, IF 3.9214 GHz) maps that to tuned **1.206 GHz**
-— a **~244 MHz** gap vs the firmware's own 1.450 GHz centre. So coarse `0x08E8`
-↔ true centre 1.45 GHz (YTO ≈ 5.3714 GHz) is a real calibration point: the linear
-DAC→freq mapping is ~10 % off (either the YTO endpoint constants or the curve's
-non-linearity). Refining `FrequencyModel` against the firmware's freq→DAC math
-(`fcn.23e56`, partially decoded) is a follow-up — the *wiring* is faithful; the
-*DAC→Hz calibration* is the residual. Span stays the band-0 default (`SpanHz`,
-2.9 GHz) pending the span-DAC RE.
+**First LO.** The three tuning DACs form one number X, in coarse counts / 65536:
+
+    X  = coarse·65536 + (fine−2048)·256 [/G if F718 bit 15] + (FM−2048)/G
+    LO = 3.0 GHz − offset + X / slope
+
+| Constant | RAM | Default |
+|---|---|---|
+| offset | `9F5C` | 140 MHz |
+| slope | `9F44` | 0.0595 per Hz |
+| G, FM gain, high / low range (A7 reg 6 bit 5 set / clear) | `9F48` / `9F4C` | 1.6 / 4.5 |
+
+**Span.** `F708` is the span DAC and `F716` bits 0–3 its range. LO span = DAC /
+sensitivity, divided by 10 for each range step; in zero span nothing sweeps.
+
+| `F716` | Drives | Sensitivity (counts per Hz) |
+|---|---|---|
+| bits 2–3 not 0 | main coil | `9F40` = 1.01e-6 |
+| bits 0–1, bits 2–3 = 0 | FM coil | `9F3C` = 2e-4 high range, `9F50` low range |
+
+`9F50` is 0 by default, so an uncalibrated unit does not sweep when the LO span is
+below about 50 kHz.
+
+**Bands.** `F716` bit 15 set = 0–2.9 GHz, first IF 3921.4 MHz. Clear = the
+preselected bands: first IF 321.4 MHz, LO harmonic N = 1–4. The preselector passes
+(`F70C`·256 + `F70E`)·24.997 kHz + 2226.15 MHz, which tells which harmonic is in
+use. Displayed span = N × LO span.
+
+**Level.** At 0 dBm reference level: 10 dB input attenuation, no step gain, cal
+attenuator 10 dB, gain DAC `0x82`.
+
+| Field | Effect |
+|---|---|
+| `F714` [12:14] | input attenuator, (7−code)·10 dB |
+| `F712` [8:13] | step gains of 10, 20, 20, 10, 10, 20 dB |
+| `F712` [0:7] | third converter gain; `0x70` = 10 dB less |
+| `F712` [14] / [15] | LC instead of crystal filters / linear detector |
+| `F718` [8:12] | cal attenuator, 1 dB steps |
+| `F740` reg 7 [0:1] | narrow-bandwidth card gain, 10 dB steps |
+
+With harmonics 3 and 4 the firmware adds 10 dB of step gain at the same reference
+level. The model takes that as 10 dB more mixer loss.
+
+**Bandwidth.** `F710`, defaults (between them, interpolated on a log scale):
+
+| LC, high byte | 42 | 96 | 165 | 218 | 240 |
+|---|---|---|---|---|---|
+| | 100 kHz | 300 kHz | 1 MHz | 3 MHz | 5 MHz |
+
+| Crystal, low byte | 34 | 91 | 158 | 214 |
+|---|---|---|---|---|
+| | 30 kHz | 10 kHz | 3 kHz | 1 kHz |
+
+**LO counter.** Sub-bus registers 2 and 3 are the write and read sides of an
+**Intel 8254 timer**, addressed by select bits 13–14; the `0xE2`/`0xE4`/`0xE8`
+"strobes" above are its read-back commands. Counter 0 sets the gate time, a write
+to register 4 starts it, and counters 1 and 2 count the difference between the LO
+and a harmonic of the sampling oscillator, 300 MHz − 150 kHz·(3·g1 + g0) from the
+register 0 chain. Register 6 bits 0 and 4 select fine counting, with the low four
+bits in register 7. The firmware corrects its tuning from the count (`0x23E56`).
+Model: [locounter.go](../pkg/emu/device/locounter.go).
 
 ## Still open (ordered by value)
 
-1. **reg-0 chain physical label** — which A7 DACs the 2+3+3 nibble groups load
-   (interpolation pair + fixed 50); the ÷3/÷40 split semantics. Schematic OCR or
-   the component-level binder would settle it. [M]
-2. **DAC→Hz calibration** — the linear `FrequencyModel` mapping is ~10 % off vs
-   the firmware's own centre readout (the 244 MHz cross-check above). Refine
-   against `fcn.23e56`'s float math + the per-band cal. [M]
-3. **RF-atten line-code → dB decode** — `F704[12:14]` is the active-low 3-line
-   control; the inverse of `~step` / `~(step+1)` (+ the A7J5/A7J2 differential
-   maps, service Table 6-3/6-10) is not yet coded. Needed to drive the Detector
-   reference level from the real attenuator. [M]
-4. **Span-DAC → Hz** — where the sweep span is programmed (so the SweepEngine's
-   window WIDTH, not just centre, is DAC-derived). Not on the coil ports. [A]
-5. **Direct-map hypothesis** `F700+2n = ADR n` — consistent with U18/ADR0–4 but
+1. **Flatness losses** — with a real unit's CAL DUMP loaded, the firmware corrects
+   for losses the emulated input path does not have, so levels read high:
+   under 1 dB at 300 MHz, 2 dB at 1 GHz, 3 dB at 4 GHz, 12 dB at 8 GHz. [V]
+2. **Check against a real unit** — the constants and the mixer loss step above. [M]
+3. **Direct-map hypothesis** `F700+2n = ADR n` — consistent with U18/ADR0–4 but
    unproven. [A]
-6. **Softkey ID→handler binding** (service IDs `0x99–0xB1` from menu template ROM
+4. **Softkey ID→handler binding** (service IDs `0x99–0xB1` from menu template ROM
    `0x7cc30`; `0x99`=CAL TIMEBASE … `0xAB`=COARSE TUNE DAC … `0xB1`=−10V REF):
    the `10 NN 00 00` trailer is label-only; the action binding lives in the
    softkey key-event emit layer (same machinery as Gate 2). Bonus decoded en
    route: **`fcn.12288` is the typed-command CLASS dispatcher** — class =
    `(cmdword>>8)−0xd`, 33-case offset table at `0x12754`, class `0x27` → slot
    `0x550` → CONTS `fcn.5f968`; boot fires only class `0x12` (code `0x12D6`).
-7. **Emulator freeze note**: `fcn.223b6`'s tail busy-waits on the tick counter
+5. **Emulator freeze note**: `fcn.223b6`'s tail busy-waits on the tick counter
    `0xbf12` (deadline +3 ticks, poll loop `0x224aa`) — if the emulator's IRQ5
    timer doesn't advance `0xbf12`, every chain load hangs. Relevant to
    [[no-autonomous-irq-generation]].
 
-**RESOLVED since the first cut:** reg-2 field map (it's the measurement/test-point
-MUX, not band-switch — corrected above); the gain/attenuator map (RF-atten `F704`,
+**RESOLVED since the first cut:** reg-0 chain and regs 2–4 (sampling oscillator and LO
+counter); DAC→Hz, attenuator and span decode; the gain/attenuator map (RF-atten `F714`,
 3rd-conv + IF gain `F712`, cal-atten `F718` — all direct packed ports); mixer-bias
 excluded (band-indexed, separate); `SET ATTN ERROR`/`STP GAIN ZERO` paths bound to
 their control fields (handler PCs still Gate-2-gated).

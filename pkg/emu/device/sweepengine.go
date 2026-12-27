@@ -20,10 +20,9 @@ import (
 // trace buffer; SweepEngine.DetectADC supplies that count and advances the
 // sweep position.
 //
-// Frequency mapping: point p of Points maps linearly across [StartHz, StopHz]
-// (band-0 default 0..2.9 GHz). Video-ADC mapping: the display covers an 80 dB
-// window (8 divisions × 10 dB/div) from RefLevelDBm (top, full scale) down to
-// RefLevelDBm-80 (bottom, zero); levels are clamped to that window.
+// Frequency mapping: the points of a sweep, or of one segment of a multi-band
+// sweep, map linearly across the window (see window). The converter's range is
+// the height of the screen, from the reference level down; see analog.Detector.
 type SweepEngine struct {
 	Spectrum analog.SpectrumModel
 	Detector analog.Detector
@@ -31,31 +30,25 @@ type SweepEngine struct {
 	StopHz   float64 // sweep stop frequency
 	Points   int     // samples per sweep (401 on the 8593)
 
-	// NoiseFloorDBm is the centre level of the displayed "grass" noise floor
-	// added per point. It is raised onto the screen (vs the analog model's true
-	// ~-90 dBm thermal floor, which is off-screen at a 0 dBm reference) so the
-	// trace shows the classic noisy SA baseline. NoiseAmpDB is the peak random
-	// variation added on top (per point), giving the grass its texture.
+	// NoiseFloorDBm is the lowest level of the displayed noise, in a 1 MHz
+	// bandwidth with 10 dB of input attenuation. NoiseAmpDB is how far above it
+	// each point can be.
 	NoiseFloorDBm float64
 	NoiseAmpDB    float64
 
-	// Tune, when TuneActive, derives the sweep CENTRE frequency from the
-	// firmware's real YTO coil DACs (via analog.FrequencyModel) instead of the
-	// fixed StartHz/StopHz — so the displayed spectrum tracks wherever the
-	// firmware has actually tuned the YTO (★ 2026-07-12 A7 map; the machine
-	// feeds Tune's DACs from HP8593AMMIO.YTOCoilDACs each sweep). The window is
-	// [centre-SpanHz/2, centre+SpanHz/2], clamped to ≥0.
-	//
-	// SpanHz is the swept width. It stays a CONFIGURED value (band-0 default
-	// 2.9 GHz) — the span→Hz DAC mapping is not yet reverse-engineered (a single
-	// coil-DAC snapshot gives the centre; the analog ramp generates the span),
-	// so only the CENTRE is DAC-derived today. See docs/A7_ANALOG_IO_BUS.md
-	// "Still open" and freqAt.
-	Tune analog.FrequencyModel
-	// PosFunc supplies the firmware-authoritative sweep index (see DetectADC).
-	PosFunc    PosProvider
+	// LossDB is the loss ahead of the IF: input attenuation and extra mixer loss.
+	// It raises the displayed noise.
+	LossDB float64
+
+	// Tune is the first LO as the firmware has set it. While TuneActive is true
+	// it decides the swept window; otherwise StartHz and StopHz do.
+	Tune       analog.FrequencyModel
 	TuneActive bool
-	SpanHz     float64
+	// PosFunc supplies the firmware-authoritative sweep index (see DetectADC).
+	PosFunc PosProvider
+	// Segment returns the first point and the number of points of the sweep
+	// segment in progress. Nil means the segment is the whole trace.
+	Segment func() (first, points int)
 
 	// SweepTime returns the time for one sweep, in seconds.
 	SweepTime func() float64
@@ -86,14 +79,12 @@ const videoADCFull = 0x1FF
 // 1 MHz RBW, 401 points — so a freshly-swept trace shows the CAL peak.
 func NewSweepEngine() *SweepEngine {
 	return &SweepEngine{
-		Spectrum: analog.SpectrumModel{CalSignalOn: true, RBWHz: 1e6},
-		Detector: analog.Detector{RefLevelDBm: 0},
-		StartHz:  0,
-		StopHz:   2.9e9,
-		Points:   401,
-		SpanHz:   2.9e9, // band-0 default swept width (see SpanHz doc)
-		// Visible grass: centre ~10% up the 80 dB window (−72 dBm at 0 dBm ref)
-		// with ±6 dB of per-point random texture. Seeded for reproducibility.
+		Spectrum:      analog.SpectrumModel{CalSignalOn: true, RBWHz: 1e6},
+		Detector:      analog.Detector{RefLevelDBm: 0},
+		StartHz:       0,
+		StopHz:        2.9e9,
+		Points:        401,
+		LossDB:        nominalAttenDB,
 		NoiseFloorDBm: -72,
 		NoiseAmpDB:    6,
 		rng:           rand.New(rand.NewSource(0x8593)),
@@ -106,25 +97,24 @@ func NewSweepEngine() *SweepEngine {
 // the GUI frequency-axis labels.
 func (s *SweepEngine) Window() (start, stop float64) { return s.window() }
 
-// window returns the effective [start, stop] sweep frequencies. When TuneActive
-// (and the firmware has tuned the YTO — non-zero coil DACs), it derives the
-// centre from the live DACs and applies SpanHz around it, clamped to ≥0; else
-// it falls back to the fixed StartHz/StopHz. This is the one place the firmware
-// tuning enters the frequency axis.
+// window returns the start and stop frequencies of the sweep segment in
+// progress. In zero span they are equal.
 func (s *SweepEngine) window() (start, stop float64) {
-	if s.TuneActive && (s.Tune.CoarseDAC != 0 || s.Tune.FineDAC != 0 || s.Tune.FMDAC != 0) {
-		center := s.Tune.TunedHz()
-		span := s.SpanHz
-		if span <= 0 {
-			span = s.StopHz - s.StartHz
-		}
-		start, stop = center-span/2, center+span/2
-		if start < 0 {
-			start = 0
-		}
-		return start, stop
+	if s.TuneActive {
+		center, span := s.Tune.TunedHz(), s.Tune.SpanHz()
+		return center - span/2, center + span/2
 	}
 	return s.StartHz, s.StopHz
+}
+
+// segment returns the points that the window covers.
+func (s *SweepEngine) segment() (first, points int) {
+	if s.Segment != nil {
+		if first, points = s.Segment(); points > 0 {
+			return first, points
+		}
+	}
+	return 0, s.Points
 }
 
 // SetSignals validates and installs the injected CW tones (the signal
@@ -156,10 +146,11 @@ func (s *SweepEngine) SetSignals(sigs []analog.Signal) (dropped int) {
 // freqAt returns the centre input frequency tuned at sweep point p.
 func (s *SweepEngine) freqAt(p int) float64 {
 	start, stop := s.window()
-	if s.Points <= 1 {
+	first, points := s.segment()
+	if points <= 1 {
 		return start
 	}
-	return start + float64(p)/float64(s.Points-1)*(stop-start)
+	return start + float64(p-first)/float64(points-1)*(stop-start)
 }
 
 // bucketPeakDBm peak-detects the input spectrum across point p's frequency
@@ -168,9 +159,9 @@ func (s *SweepEngine) freqAt(p int) float64 {
 // narrower than the point spacing still shows at its true level in the bucket
 // that contains it (rather than being missed between point samples).
 func (s *SweepEngine) bucketPeakDBm(p int) float64 {
-	pts := s.Points
+	_, pts := s.segment()
 	start, stop := s.window()
-	if pts <= 1 {
+	if pts <= 1 || start == stop {
 		return s.inputDBm(start)
 	}
 	bw := (stop - start) / float64(pts-1) // bucket width
@@ -194,18 +185,9 @@ func (s *SweepEngine) bucketPeakDBm(p int) float64 {
 	return best
 }
 
-// levelToADC maps an input level (dBm) to the 0..videoADCFull video-ADC count
-// for the current reference level, clamped to the 80 dB display window.
+// levelToADC maps an input level (dBm) to the 0..videoADCFull video-ADC count.
 func (s *SweepEngine) levelToADC(dBm float64) uint16 {
-	frac := (dBm - (s.Detector.RefLevelDBm - 80)) / 80
-	v := int(frac * videoADCFull)
-	if v < 0 {
-		v = 0
-	}
-	if v > videoADCFull {
-		v = videoADCFull
-	}
-	return uint16(v)
+	return uint16(s.Detector.Height(dBm) * videoADCFull)
 }
 
 // PosFunc, when set, provides the AUTHORITATIVE sweep position for DetectADC —
@@ -223,7 +205,10 @@ type PosProvider func() (index int, ok bool)
 // Position source: PosFunc (the firmware's own store index) when available and
 // in-range; otherwise the legacy free-running counter (unit tests / headless
 // probes without a machine).
-func (s *SweepEngine) DetectADC() uint16 {
+func (s *SweepEngine) DetectADC() uint16 { return s.levelToADC(s.detect()) }
+
+// detect returns the detected level at the current sweep position.
+func (s *SweepEngine) detect() float64 {
 	pts := s.Points
 	if pts <= 0 {
 		pts = 401
@@ -243,10 +228,28 @@ func (s *SweepEngine) DetectADC() uint16 {
 	// Add the displayed grass: a random level around NoiseFloorDBm, power-summed
 	// with the spectrum so a real tone rises cleanly above the noise.
 	if s.rng != nil && s.NoiseAmpDB != 0 {
-		grass := s.NoiseFloorDBm + s.rng.Float64()*s.NoiseAmpDB
-		return s.levelToADC(s.video(p, sig, grass))
+		return s.video(p, sig, s.noiseDBm(s.rng.Float64()))
 	}
-	return s.levelToADC(s.video(p, sig, noSignalDBm))
+	return s.video(p, sig, noSignalDBm)
+}
+
+// noiseRefHz is the bandwidth NoiseFloorDBm applies to.
+const noiseRefHz = 1e6
+
+// noiseDBm returns the displayed noise; texture, 0 to 1, varies it.
+func (s *SweepEngine) noiseDBm(texture float64) float64 {
+	return s.NoiseFloorDBm + texture*s.NoiseAmpDB +
+		10*math.Log10(s.rbw()/noiseRefHz) + s.LossDB - nominalAttenDB
+}
+
+// rbw returns the resolution bandwidth in circuit, in hertz.
+func (s *SweepEngine) rbw() float64 {
+	if s.nbw != nil {
+		if hz, ok := s.nbw.RBW(); ok {
+			return hz
+		}
+	}
+	return s.Spectrum.RBWHz
 }
 
 // powerSumDBm returns 10·log10(10^(a/10) + 10^(b/10)) — the dBm level of two
@@ -282,8 +285,7 @@ func (s *SweepEngine) ADCAt(p int) uint16 {
 	p = p % pts
 	sig := s.bucketPeakDBm(p)
 	if s.NoiseAmpDB != 0 {
-		grass := s.NoiseFloorDBm + pointNoise(p)*s.NoiseAmpDB
-		return s.levelToADC(s.video(p, sig, grass))
+		return s.levelToADC(s.video(p, sig, s.noiseDBm(pointNoise(p))))
 	}
 	return s.levelToADC(s.video(p, sig, noSignalDBm))
 }
@@ -299,10 +301,8 @@ func pointNoise(p int) float64 {
 
 // center returns the frequency the analyzer is tuned to.
 func (s *SweepEngine) center() float64 {
-	if s.TuneActive && s.Tune != (analog.FrequencyModel{}) {
-		return s.Tune.TunedHz()
-	}
-	return (s.StartHz + s.StopHz) / 2
+	start, stop := s.window()
+	return (start + stop) / 2
 }
 
 // noSignalDBm stands for no power at all.
@@ -311,11 +311,6 @@ const noSignalDBm = -300
 // video returns the detected level at sweep point p from the input spectrum
 // level and the displayed noise, after the option cards in the signal path.
 func (s *SweepEngine) video(p int, sig, grass float64) float64 {
-	if s.nbw != nil {
-		if rbw, ok := s.nbw.RBW(); ok {
-			grass += 10 * math.Log10(rbw/s.Spectrum.RBWHz)
-		}
-	}
 	level := powerSumDBm(sig, grass)
 	dwell := s.dwell()
 	if s.gate != nil && !s.gate.OpenDuring(float64(p)*dwell, float64(p+1)*dwell) {
@@ -368,7 +363,7 @@ func (s *SweepEngine) ConvertADC() uint16 {
 	case s.adcInput&adcInputRef != 0:
 		return adcRef
 	}
-	return uint16(adcGround + int(s.DetectADC())*(adcRef-adcGround)/videoADCFull)
+	return uint16(math.Round(adcGround + s.Detector.Height(s.detect())*(adcRef-adcGround)))
 }
 
 const fastVideoFull = 0x3FF
@@ -384,22 +379,18 @@ func (s *SweepEngine) FastVideo(t float64, n int) uint16 {
 	}
 	level := s.inputDBm(s.center())
 	if s.NoiseAmpDB != 0 {
-		level = powerSumDBm(level, s.NoiseFloorDBm+pointNoise(n)*s.NoiseAmpDB)
+		level = powerSumDBm(level, s.noiseDBm(pointNoise(n)))
 	}
 	if s.gate != nil && !s.gate.OpenDuring(t, t) {
 		level = noSignalDBm
 	}
-	return s.levelToADC(level) * 2
+	return uint16(s.Detector.Height(level) * fastVideoFull)
 }
 
 // inputDBm returns the level at the detector when tuned to f.
 func (s *SweepEngine) inputDBm(f float64) float64 {
 	spectrum := s.Spectrum
-	if s.nbw != nil {
-		if rbw, ok := s.nbw.RBW(); ok {
-			spectrum.RBWHz = rbw
-		}
-	}
+	spectrum.RBWHz = s.rbw()
 	level := spectrum.LevelDBm(f)
 	if s.tg != nil && s.tg.Through && s.tg.On() {
 		level = powerSumDBm(level, s.tg.LevelDBm())

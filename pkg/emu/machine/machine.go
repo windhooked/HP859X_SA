@@ -124,6 +124,9 @@ type Machine struct {
 	// test) are unaffected; enabled by BootToOperatingWithSweep. See
 	// driveSweepCycle.
 	SweepDrive bool
+	// Sweep segment being captured: trace point indexes (see trackSegment).
+	segmentStart, segmentEnd, segmentPos int
+
 	sweepAccum int // cycle accumulator that paces sweep points (see driveSweepCycle)
 	// SweepCyclesPerPoint overrides the sweep-point pacing (default
 	// sweepCyclesPerPoint); tunable for erase-cadence sync experiments.
@@ -234,11 +237,6 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// buffer receives the same spectrum the IRQ6 path produces. The counter
 	// also tells driveSweepCycle the polled path owns the sweep (see
 	// polledReads/lastPolledReads) so the IRQ path doesn't double-write.
-	fastVideo := func(t float64, n int) uint16 {
-		m.syncSweepTune()
-		return mmio.Sweep.FastVideo(t, n)
-	}
-	mmio.FastADC.Video = fastVideo
 	mmio.SetVideoSample(func() (uint16, bool) {
 		if !mmio.SweepActive {
 			return 0, false
@@ -257,7 +255,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 		if m.fastSweep() {
 			if ptr := c.Reg(cpu.A3); ptr >= traceBufStart {
 				n := int(ptr-traceBufStart) / 2
-				return fastVideo(float64(n)*mmio.Sweep.SweepTime()/float64(pts), n) / 2, true
+				return mmio.Sweep.FastVideo(float64(n)*mmio.Sweep.SweepTime()/float64(pts), n) / 2, true
 			}
 		}
 		// Prefer the firmware's own store pointer (A5 walks the trace buffer
@@ -278,6 +276,8 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// walk the counter ~3x faster than the store pointer and the spectrum
 	// slides horizontally. See SweepEngine.PosFunc.
 	mmio.Sweep.PosFunc = func() (int, bool) { return m.traceBufIndex() }
+
+	mmio.Sweep.Segment = func() (first, points int) { return m.segmentStart, m.segmentEnd - m.segmentStart }
 
 	mmio.Sweep.SweepTime = func() float64 { return float64(b.Read(0xFFB0A2, bus.Long)) * 1e-6 }
 
@@ -507,7 +507,6 @@ func (m *Machine) driveSweepCycle() {
 		m.sweepAccum = 0
 		return
 	}
-	m.syncSweepTune()
 	// The fast converters fill their own memory, so the end of the ramp stops
 	// their sweeps: IRQ1 (ROM 0x2AB8).
 	if m.fastSweep() {
@@ -530,6 +529,7 @@ func (m *Machine) driveSweepCycle() {
 	// sweepCyclesPerPoint so they finish sooner than on the real instrument.
 	m.sweepAccum += bootChunkCycles
 	bf30 := m.Bus.Read(0xFFBF30, bus.Long)
+	m.trackSegment(bf30)
 	pace := m.SweepCyclesPerPoint
 	if pace <= 0 {
 		pace = int(m.MMIO.Sweep.SweepTime() * cpuClockHz / float64(m.MMIO.Sweep.Points))
@@ -551,6 +551,17 @@ func (m *Machine) driveSweepCycle() {
 			m.CPU.SetIRQ(0)
 		}
 	}
+}
+
+// trackSegment notes which trace points the sweep segment in progress fills. A
+// segment starts where the capture pointer stands when the firmware moves the end
+// of the buffer or goes back to its start.
+func (m *Machine) trackSegment(end uint32) {
+	at := (int(m.CPU.Reg(cpu.A5)) - traceBufStart) / 2
+	if to := (int(end) - traceBufStart) / 2; to != m.segmentEnd || at < m.segmentPos {
+		m.segmentStart, m.segmentEnd = at, to
+	}
+	m.segmentPos = at
 }
 
 // EnterContinuousSpectrum puts the booted firmware into continuous-sweep
@@ -614,28 +625,6 @@ func (m *Machine) EnterContinuousSpectrum() bool {
 	// Re-enter the operating loop cleanly.
 	m.CPU.SetReg(cpu.PC, OperatingTickEntry)
 	return true
-}
-
-// syncSweepTune feeds the firmware's real YTO coil DACs (direct ports
-// 0xFFF700/702/704 = FM/fine/coarse — the ★ 2026-07-12 A7 map) into the
-// SweepEngine's FrequencyModel, so the swept frequency window centres on
-// wherever the firmware has actually tuned the YTO rather than a fixed span.
-// Called each sweep cycle while the capture handler is armed; reading the
-// centre DACs is idempotent (the analog ramp, not the CPU, sweeps around them).
-// The span stays SweepEngine.SpanHz (band-0 default) pending the span-DAC RE.
-func (m *Machine) syncSweepTune() {
-	if m.MMIO.Sweep == nil {
-		return
-	}
-	fm, fine, coarse := m.MMIO.YTOCoilDACs()
-	// F704 packs coarse-DAC[0:11] | RF-atten[12:14] | flag[15] (reg-2 field-map
-	// RE, 2026-07-12) — mask to the low 12 bits for the DAC value. F700/F702 are
-	// pure FM/fine DACs. (At boot atten==0 so the raw word already equals the
-	// DAC, but mask so a non-zero attenuator setting can't corrupt the tune.)
-	m.MMIO.Sweep.Tune.FMDAC = int(fm & 0x0FFF)
-	m.MMIO.Sweep.Tune.FineDAC = int(fine & 0x0FFF)
-	m.MMIO.Sweep.Tune.CoarseDAC = int(coarse & 0x0FFF)
-	m.MMIO.Sweep.TuneActive = true
 }
 
 // OperatingTickEntry is the ROM address of the firmware's main UI tick —

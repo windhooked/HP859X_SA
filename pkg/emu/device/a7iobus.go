@@ -51,22 +51,15 @@ var a7LogOn = os.Getenv("A7_LOG") != ""
 //	reg 0  W  YTO serial DAC chain — fcn.223b6 writes 8 nibbles (sub-index in
 //	          data bits [7:4], nibble in [3:0]): groups 2+3+3 = an 8-bit value
 //	          then two 12-bit values, LS-nibble first. Assembled below.
-//	reg 2  W  multiplexed control-latch port: pointer byte (group<<6)|0x30|
-//	          (sub<<1) then 16-bit data as two byte writes; 0xE2 = settle
-//	          strobe (fcn.227f2, precedes the reg-3 poll); 0xE0|(2<<n) =
-//	          gain/measure-path select (fcn.2287e).
-//	reg 3  R  status + 16-bit readback: settle gate (x&0xC0)==0x80; two
-//	          consecutive reads = hi/lo measurement bytes.
-//	reg 4  W  latch, cleared to 0 at band-config end only.
+//	reg 2  W  8254 timer that counts the first LO; see loCounter.
+//	reg 3  R  the same timer.
+//	reg 4  W  starts a count.
 //	reg 5  W  10 MHz TIMEBASE reference DAC (8-bit; cal NVRAM 0x2FC037).
 //	reg 6  W  analog control/mode latch (band/lock-strobe/span-mode bits).
 //	reg 7  R  status/ID: bit1 = YTO lock-error, bit3 = hardware variant
 //	          (b213.4: ÷3 vs ÷40 chain split). Register-file zero default =
 //	          no lock error, variant B — the values the working boot sees.
 //
-// Reg 3 stays FORCE-SETTLED (conservative — the always-settled gate is what
-// un-froze the post-boot measurement loop; gating it on the 0xE2 strobe is a
-// future fidelity step once the sweep-event IRQ handshake is modelled).
 // NOTE the YTO coil DACs are NOT here: FM/fine/coarse are direct word ports
 // 0xFFF700/702/704 (shadows B1A4/B1A6/B1A8) — see HP8593AMMIO.YTOCoilDACs.
 type a7IOBus struct {
@@ -85,6 +78,11 @@ type a7IOBus struct {
 	// by the variant divisor (÷3 or ÷40) — see fcn.223b6.
 	chain [3]uint16
 
+	// counter is the LO counter behind registers 2 to 4. loHz returns the first
+	// LO's frequency.
+	counter loCounter
+	loHz    func() float64
+
 	// settleStrobes counts reg-2 ← 0xE2 writes (the settle strobe the firmware
 	// issues before polling the reg-3 gate). Diagnostic/test telemetry.
 	settleStrobes int
@@ -92,6 +90,12 @@ type a7IOBus struct {
 
 // reg returns the currently-addressed A7 register index (select bits [11:8]).
 func (a *a7IOBus) reg() int { return int((a.sel >> 8) & 0x0F) }
+
+// a7FineCount are the bits of register 6 that select the counter's fine mode.
+const a7FineCount = 0x11
+
+// timerAddr returns the counter address in the select word.
+func (a *a7IOBus) timerAddr() int { return int(a.sel >> 13 & 3) }
 
 // writeSelect latches the select word written to 0xFFF728.
 func (a *a7IOBus) writeSelect(v uint16) { a.sel = v }
@@ -129,6 +133,12 @@ func (a *a7IOBus) writeData(v uint16) {
 		if v&0xFF == 0xE2 {
 			a.settleStrobes++
 		}
+		a.counter.write(a.timerAddr(), uint8(v))
+	case 4:
+		if a.loHz != nil {
+			fine := a.regs[6]&a7FineCount == a7FineCount
+			a.counter.gate(samplerIFHz(a.loHz(), a.chain[0], a.chain[1]), fine)
+		}
 	}
 	if a7LogOn {
 		r := a.reg()
@@ -147,24 +157,9 @@ func (a *a7IOBus) writeData(v uint16) {
 	}
 }
 
-// a7Reg3SettledHi / a7Reg3SettledLo are the bit 7 / bit 6 status of A7
-// register 3, the analog-settle/lock status the post-boot measurement loop
-// polls. The firmware at ROM 0x22818 reads register 3 and spins until
-// `(readback & 0xC0) == 0x80` — i.e. bit 7 SET, bit 6 CLEAR — then proceeds
-// (writes command 0x203 to the $bffe mailbox). On real hardware bit 7 asserts
-// once the A7 analog chain has settled / the LO has locked after the firmware
-// programs it; bit 6 is a separate flag (a band/gain valid bit tested
-// elsewhere at 0x228c2). We report "settled" so the measurement state machine
-// advances past this poll. See docs/A7_ANALOG_IO_BUS.md.
-const (
-	a7Reg3Settled = 0x80 // bit7 = settled/locked, bit6 = 0
-)
-
-// readData returns the selected register's value. Register 3 is a live status
-// register (the analog-settle/lock status — see a7Reg3Settled); every other
-// register falls through to the register file (last-written value, 0 if
-// untouched). Wide DAC/readback registers thus stay faithful while the one
-// status register the firmware gates on reports ready.
+// readData returns the selected register's value: the counter for register 3, the
+// prescaler's remainder in bits 4-7 of register 7, and otherwise the last word
+// written.
 func (a *a7IOBus) readData() uint16 {
 	if a7LogOn {
 		v := A7ReadHist[a.reg()]
@@ -172,9 +167,9 @@ func (a *a7IOBus) readData() uint16 {
 	}
 	switch a.reg() {
 	case 3:
-		// Force bits 6–7 to the "settled" pattern (bit7=1, bit6=0); preserve any
-		// other bits a caller might have stored so non-status readers see them.
-		return (a.regs[3] &^ 0x00C0) | a7Reg3Settled
+		return uint16(a.counter.read(a.timerAddr()))
+	case 7:
+		return a.regs[7]&^0xF0 | a.counter.residue<<4
 	default:
 		return a.regs[a.reg()]
 	}

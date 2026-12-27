@@ -186,7 +186,7 @@ func TestNarrowBandwidthOption(t *testing.T) {
 func TestQuasiPeakOption(t *testing.T) {
 	b := newBench(t, nil)
 	const after = 100 // points past the calibrator
-	sharp := b.sweep("ST 1SC;DET POS;")
+	sharp := b.sweep("RB 1MZ;ST 1SC;DET POS;")
 	at := 0
 	for i, v := range sharp {
 		if v > sharp[at] {
