@@ -19,13 +19,14 @@ const (
 	regYTFFine   = 0x70E
 	regBandwidth = 0x710 // bits 8-15 LC filter DAC, bits 0-7 crystal filter DAC
 	regIFGain    = 0x712
-	regAtten     = 0x714 // bits 12-14 input attenuator, bit 15 comb generator
+	regAtten     = 0x714 // bits 0-11 mixer bias DAC, 12-14 input attenuator, bit 15 comb generator
 	regSweep     = 0x716
 	regCalAtten  = 0x718 // bits 8-12 calibration attenuator
 )
 
 const (
 	combOff     = 0x8000 // in regAtten
+	mixerBias   = 0x0FFF // in regAtten
 	ifLinear    = 0x8000 // linear detector instead of the log amplifier
 	ifLCFilters = 0x4000 // LC bandwidth filters instead of crystal
 	sweepLowRF  = 0x8000 // 0-2.9 GHz path
@@ -109,6 +110,7 @@ func (m *HP8593AMMIO) updateReceiver() {
 	if s.Tune.Harmonic() >= 3 {
 		s.LossDB += highMixLossDB
 	}
+	s.MixerLossDB = m.mixerLossDB()
 	// The leak is behind the attenuator, so attenuation makes it look stronger.
 	s.Spectrum.Internal = []analog.Signal{{Hz: 0, DBm: feedthroughDBm + s.LossDB}}
 	ref := s.LossDB - nominalAttenDB

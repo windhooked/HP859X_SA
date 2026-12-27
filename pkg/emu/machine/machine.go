@@ -197,6 +197,13 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// HP default (18) so the instrument has a valid address out of the box.
 	calRAM.Write(0, bus.Byte, uint32(DefaultHPIBAddress))
 
+	// The mixer bias of each band is stored there too. The firmware's defaults
+	// leave it alone (ROM 0x43216), so an instrument with blank memory has no bias
+	// and hardly sees signals above 2.9 GHz, until INITMXRDATA sets these.
+	for band, dac := range device.DefaultMixerBias {
+		calRAM.Write(calBandInfoNV+uint32(band)*8+4-CalRAMBase, bus.Word, uint32(dac))
+	}
+
 	c, err := musashi.New(b)
 	if err != nil {
 		return nil, err

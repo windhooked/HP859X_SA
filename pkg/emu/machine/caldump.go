@@ -17,17 +17,18 @@ var calBlocks = []struct{ ram, nv, size uint32 }{
 	{0xFFA096, 0x2FC91A, 0x102},
 	{0xFFA198, 0x2FCA1C, 0x102},
 	{0xFFA29A, 0x2FCB1E, 0x020},
-	{0xFFA01E, 0x2FCB42, 0x078},
+	{calBandInfo, calBandInfoNV, 0x078},
 }
 
 const (
-	calSum1      = 0x2FC1FE // checksum of 0x2FC016-0x2FC17D
-	calSum2      = 0x2FCB3E // checksum of 0x2FC91A-0x2FCB3D
-	calStatus    = 0x2FC010 // saved calibration status word
-	calBandCount = 0x2FCB40 // number of flatness bands
-	calBands     = 0x2FCBBA // flatness tables (models with more than one band)
-	calBandInfo  = 0xFFA01E // eight-byte record per band; word 2 is dumped
-	calBandLimit = 0x2FD508 // trace buffer, which follows the tables
+	calSum1       = 0x2FC1FE // checksum of 0x2FC016-0x2FC17D
+	calSum2       = 0x2FCB3E // checksum of 0x2FC91A-0x2FCB3D
+	calStatus     = 0x2FC010 // saved calibration status word
+	calBandCount  = 0x2FCB40 // number of flatness bands
+	calBands      = 0x2FCBBA // flatness tables (models with more than one band)
+	calBandInfo   = 0xFFA01E // eight-byte record per band; word 2, the mixer bias, is dumped
+	calBandInfoNV = 0x2FCB42 // the same, stored
+	calBandLimit  = 0x2FD508 // trace buffer, which follows the tables
 
 	calFetchStatus = 0xFFB1FA // nonzero when CAL FETCH rejects the stored data
 
@@ -230,6 +231,12 @@ func calUnit(image map[uint32]byte, bands []calBand) device.Unit {
 	for i := range unit.GainDAC {
 		if dac := int(image[calGainDAC+uint32(i)]); dac > device.GainDACLow {
 			unit.GainDAC[i] = dac
+		}
+	}
+
+	for i := 1; i < len(unit.MixerBias); i++ {
+		if dac := int(word(calBandInfo + uint32(i)*8 + 4)); dac >= 0 && dac <= 0xFFF {
+			unit.MixerBias[i] = dac
 		}
 	}
 

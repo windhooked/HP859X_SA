@@ -40,6 +40,10 @@ type SweepEngine struct {
 	// It raises the displayed noise.
 	LossDB float64
 
+	// MixerLossDB is the high band mixer's loss from a bias that is off. It lowers
+	// signals but not the displayed noise.
+	MixerLossDB float64
+
 	// Flatness is the loss that varies with frequency, or nil. It lowers signals
 	// but not the displayed noise, which comes from the IF.
 	Flatness *FlatnessTable
@@ -424,7 +428,7 @@ func (s *SweepEngine) inputDBm(f float64) float64 {
 		}
 		spectrum.Shape = s.nbw.shape()
 	}
-	level := spectrum.LevelDBm(f)
+	level := spectrum.LevelDBm(f) - s.MixerLossDB
 	if s.TuneActive {
 		level -= s.Tune.PreselectorLossDB(f)
 	}

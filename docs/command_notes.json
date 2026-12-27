@@ -250,7 +250,7 @@
     "verified": true
   },
   "CALMXRDATA": {
-    "behavior": "Handler at 0x2E77C calls setup routines ($2bc44/$2ba64), sets $ab7f.w bit7, and gated by $ab77.w mode bits stores the arg byte into a RAM buffer indexed by the $ab82.w / $ab80.w pointers at base offset -0x564e, then clears $ab7f.7 \u2014 writes mixer calibration data bytes into the cal buffer.",
+    "behavior": "CALMXRDATA <bias>,<band> sets the mixer bias DAC value of one band (word 2 of the record at $a01e+8*band). The routine is 0x497C0, not the listed handler address. Needs the passcode, CF -2001HZ; confirmed in the emulator (TestMixerBiasCommands).",
     "category": "cal-mixer",
     "verified": true
   },
@@ -930,7 +930,7 @@
     "verified": true
   },
   "INITMXRDATA": {
-    "behavior": "Init mixer data: checks the mode $b1e4.w>>1 == 0x0c, then via the measurement/menu struct at [$9562.w] reads offsets +0x50/+0x4e and calls $316 and the routine at $b3f4 to (re)initialize the mixer-parameter block.",
+    "behavior": "Sets the mixer bias DAC values of all bands to the firmware's own: 1600, 20, 1300 and 520 (ROM 0x42E32). The routine is 0x49846, not the listed handler address. Needs the passcode, CF -2001HZ; confirmed in the emulator (TestMixerBiasCommands).",
     "category": "init",
     "verified": true
   },

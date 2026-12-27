@@ -131,7 +131,7 @@ control in the top nibble (refined by the reg-2/gain-map RE 2026-07-12, below).
 | `0xF70E` | `B1AA` | **preselector (YTF) DAC, fine** | `fcn.7ac8` `0x7b42` | [V] |
 | `0xF710` | — | **bandwidth DACs**: LC filters [8:15], crystal filters [0:7] | cal table `0xFF9EF8` | [V] |
 | `0xF712` | `B204` | **3rd-conv DAC [0:7] + IF step/lin gain code [8:13] + LC filters [14] + linear detector [15]** | `fcn.080a0` `0x8290–0x82ae`; CAL AMPTD `fcn.48344` `0x48432` | [V] mech / [M] which-gain |
-| `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB; bit 15 clear = comb generator on (`B0A0` bit 6); bits 0–11 mixer bias DAC, a value per band | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
+| `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB; bit 15 clear = comb generator on (`B0A0` bit 6); bits 0–11 mixer bias DAC, see "Mixer bias" below | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
 | `0xF716` | `B1B4` | **span range [0:3]**, ramp range [6] and [9], ramp on [7], monitor line [11:13], 0–2.9 GHz path [15] | `0x23f8c`, `0x93E8`–`0x9444`, `0x229FA`, `0x21E88` | [V] |
 | `0xF718` | `AF34` | **cal-attenuator [8:12] (5-bit, code == dB) + fine DAC drives the FM coil [15]** | `fcn.080a0` `0x8326`; assemble `0x23864`; setter `fcn.4515c` | [V] |
 | `0xF728/F72A` | `AD7C` | A7 serial sub-bus select/data (Level 2) | driver module | [V] |
@@ -405,6 +405,29 @@ within 0.04 dB and the log curve within 0.05 dB from 20 dB up.
 It moves each DAC past the peak and takes the middle between the two points some dB below it. A run takes 4 to 7
 minutes of instrument time. `TestCalYTF` starts with a preselector that loses over 20 dB; afterwards the loss is
 below 0.5 dB across every band.
+
+**Mixer bias.** The high band mixer needs a bias current that suits the unit and the band: `0xFFF714` bits 0–11,
+shadow `B1B2`. The value for band *n* is word 2 of the record at `A01E` + 8*n* (stored at `2FCB42` + 8*n*) and is the
+last line of `CAL DUMP`; the real 8593E has 1448, 195, 1181 and 560. The firmware's own values are 1600, 20, 1300
+and 520 (`0x42E32`), but loading the defaults does not use them: it keeps what is stored (`0x43216`). With blank
+memory the bias is therefore 0, which is why the service guide has its "Mixer Bias DAC Initialization". The emulator's
+memory starts with the firmware's values. The loss from a bias that is off is an estimate: 10 dB at half the range
+that `CAL MXR` searches, and rising with the square. [M]
+
+**`CAL MXR`** (`0x46A3A`) finds the best bias. It needs the cable on COMB OUT, `CAL YTF` first, and the passcode
+`CF -2001HZ;`; without the passcode it does nothing and reports no error. At several comb lines in each band it steps
+the bias by 40 counts through the range below, records the level in trace B and takes the highest point. The result is
+the average for the band.
+
+| Band | Bias tried | Lines at |
+|---|---|---|
+| 1 | 200–2200 | 2.8 GHz and every 0.8 GHz up to 6.0 GHz |
+| 2 | 0–400 | 6.2 GHz and every 0.8 GHz up to 12.4 GHz |
+| 3 | 600–2000 | 12.4 GHz and every 0.7 GHz up to 19.4 GHz |
+| 4 | 200–1100 | 19.1 GHz and every 0.3 GHz up to 22.1 GHz |
+
+A run takes 280 s of instrument time (`TestCalMxr`). Also with the passcode, `CALMXRDATA <bias>,<band>;` (`0x497C0`)
+sets one band and `INITMXRDATA;` (`0x49846`) sets them all to the firmware's values (`TestMixerBiasCommands`).
 
 ## Still open (ordered by value)
 

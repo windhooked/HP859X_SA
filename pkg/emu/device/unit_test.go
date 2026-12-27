@@ -65,6 +65,21 @@ func TestUnitErrors(t *testing.T) {
 	}
 }
 
+// The high band mixer needs the bias that suits the unit and the band.
+func TestMixerBias(t *testing.T) {
+	for _, c := range []struct{ sweep, bias, loss float64 }{
+		{0x0083, 1600, 0},
+		{0x0083, 1100, 2.5},
+		{0x0083, 0, 25.6},
+		{0x8083, 0, 0}, // the 0-2.9 GHz path has another mixer
+	} {
+		s := setReceiver(map[uint32]uint32{regSweep: uint32(c.sweep), regAtten: 0xE000 | uint32(c.bias)}).Sweep
+		if math.Abs(s.MixerLossDB-c.loss) > 1e-9 {
+			t.Errorf("sweep register %#x, bias %.0f: %g dB, want %g", int(c.sweep), c.bias, s.MixerLossDB, c.loss)
+		}
+	}
+}
+
 func TestPeakOffset(t *testing.T) {
 	s := setReceiver(nil).Sweep
 	s.NoiseAmpDB = 0

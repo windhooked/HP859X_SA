@@ -296,6 +296,56 @@ func TestCalYTF(t *testing.T) {
 	}
 }
 
+// mixerBias returns the firmware's bias DAC setting for bands 1 to 4.
+func (b bench) mixerBias() (dacs [4]int) {
+	for i := range dacs {
+		dacs[i] = int(b.Bus.Read(0xFFA02A+8*uint32(i), bus.Word))
+	}
+	return dacs
+}
+
+// CAL MXR finds the mixer bias that gives the highest level in each band, from
+// lines of the comb generator. Like the other service commands it does nothing
+// without the passcode, a centre frequency of -2001 Hz.
+func TestCalMxr(t *testing.T) {
+	b := newBench(t, nil)
+	unit := device.DefaultUnit()
+	unit.MixerBias = [device.Bands]int{0, 1200, 160, 1500, 700}
+	b.MMIO.SetUnit(unit)
+	b.MMIO.ConnectComb(true)
+
+	stored := [4]int{1600, 20, 1300, 520}
+	b.send("IP;SNGLS;")
+	b.calFails("CAL MXR;")
+	if got := b.mixerBias(); got != stored {
+		t.Errorf("without the passcode: %v, want %v", got, stored)
+	}
+	b.send("CF -2001HZ;")
+	if b.calFails("CAL MXR;") {
+		t.Error("CAL MXR reports a failure")
+	}
+	for i, got := range b.mixerBias() {
+		if want := unit.MixerBias[i+1]; got < want-40 || got > want+40 { // it tries every 40th setting
+			t.Errorf("band %d: bias %d, want %d", i+1, got, want)
+		}
+	}
+}
+
+// CALMXRDATA sets the bias of one band and INITMXRDATA those of all to the
+// firmware's own values. Both need the passcode.
+func TestMixerBiasCommands(t *testing.T) {
+	b := newBench(t, nil)
+	b.MMIO.Sweep.Spectrum.Signals = []analog.Signal{{Hz: 5e9, DBm: -30}}
+	b.send("IP;SNGLS;CF -2001HZ;CALMXRDATA 600,1;")
+	b.query("ERR?;") // answered once the command is done
+	if got, want := b.mixerBias(), [4]int{600, 20, 1300, 520}; got != want {
+		t.Errorf("after CALMXRDATA: %v, want %v", got, want)
+	}
+	b.near("bias off by 1000", peak(b.sweep("CF 5GZ;SP 10MZ;")), -40, 0.5)
+	b.send("CF -2001HZ;INITMXRDATA;")
+	b.near("best bias", peak(b.sweep("CF 5GZ;SP 10MZ;")), -30, 0.5)
+}
+
 // PP peaks the preselector at the marker.
 func TestPreselectorPeak(t *testing.T) {
 	b := newBench(t, nil)

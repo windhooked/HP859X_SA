@@ -14,6 +14,10 @@ type Unit struct {
 	// gain, for each band.
 	GainDAC [Bands]int
 
+	// MixerBias is the bias DAC setting that gives the high band mixer its lowest
+	// loss in each band. Band 0 has a mixer of its own, without bias.
+	MixerBias [Bands]int
+
 	// Gain describes how far the gain falls short of nominal.
 	Gain GainErrors
 	// Flatness is the loss ahead of the IF in each band. It may be shorter than
@@ -66,6 +70,18 @@ func (t *FlatnessTable) At(hz float64) float64 {
 	return t.LossDB[i] + (x-float64(i))*(t.LossDB[i+1]-t.LossDB[i])
 }
 
+// DefaultMixerBias is where INITMXRDATA sets the bias of each band (ROM 0x42E32).
+var DefaultMixerBias = [Bands]int{0, 1600, 20, 1300, 520}
+
+// mixerBiasRange is how far from the best bias the mixer loses mixerBiasLossDB
+// more, an estimate: half of what CAL MXR searches (ROM 0x46A96).
+var mixerBiasRange = [Bands]float64{1, 1000, 200, 700, 450}
+
+const (
+	mixerBiasLossDB    = 10
+	mixerBiasMaxLossDB = 30
+)
+
 // DefaultUnit is an instrument that matches the firmware's uncalibrated defaults.
 func DefaultUnit() Unit {
 	const dac = 0x82
@@ -75,6 +91,7 @@ func DefaultUnit() Unit {
 		Bandwidths:  DefaultBandwidths(),
 		NarrowBand:  DefaultNarrowBandTrims(),
 		GainDAC:     [Bands]int{dac, dac, dac, dac, dac},
+		MixerBias:   DefaultMixerBias,
 	}
 }
 
@@ -90,6 +107,16 @@ func (m *HP8593AMMIO) band() int {
 		return min(int(t.Harmonic()), Bands-1)
 	}
 	return 0
+}
+
+// mixerLossDB returns what the high band mixer loses with its present bias.
+func (m *HP8593AMMIO) mixerLossDB() float64 {
+	band := m.band()
+	if band == 0 {
+		return 0
+	}
+	off := float64(m.reg(regAtten)&mixerBias-m.unit.MixerBias[band]) / mixerBiasRange[band]
+	return min(mixerBiasLossDB*off*off, mixerBiasMaxLossDB)
 }
 
 // gainErrorDB returns how far the gain falls short with the present settings.

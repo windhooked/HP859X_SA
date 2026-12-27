@@ -62,6 +62,13 @@ func TestLoadCalDump(t *testing.T) {
 	}
 	check("after loading")
 
+	// The hardware has the best mixer bias of the unit that was dumped.
+	m.HPIBWrite("CF 5GZ;SP 10MZ;", 200_000_000)
+	m.HPIBQuery("CF?;", 200_000_000)
+	if s := m.MMIO.Sweep; !s.Tune.HighBand || s.MixerLossDB != 0 {
+		t.Errorf("at 5 GHz: high band %v, %.2f dB lost to the mixer bias", s.Tune.HighBand, s.MixerLossDB)
+	}
+
 	m.CPU.Reset()
 	m.BootToOperatingWithSweep(100_000_000)
 	check("after a reboot")
