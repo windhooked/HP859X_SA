@@ -95,14 +95,50 @@ const logRangeDB = 80
 type Detector struct {
 	RefLevelDBm float64 // level that reaches the top of the screen
 	Linear      bool    // height follows voltage; otherwise decibels
+
+	// LogErrorDB is how far the log amplifier reads low, for each logErrorStepDB
+	// up the screen from the bottom. Nil means it is exact.
+	LogErrorDB []float64
+}
+
+const logErrorStepDB = 0.64
+
+// logError returns the log amplifier's error where it reads dB above the bottom
+// of the screen. The entries apply to the middle of each step.
+func (d *Detector) logError(dB float64) float64 {
+	last := len(d.LogErrorDB) - 1
+	if last < 0 {
+		return 0
+	}
+	x := min(max(dB/logErrorStepDB-0.5, 0), float64(last))
+	i := int(x)
+	if i == last {
+		return d.LogErrorDB[last]
+	}
+	return d.LogErrorDB[i] + (x-float64(i))*(d.LogErrorDB[i+1]-d.LogErrorDB[i])
+}
+
+// logReading returns what the log amplifier reads for a level, both in dB above
+// the bottom of the screen: the reading plus its error is the level.
+func (d *Detector) logReading(level float64) float64 {
+	reading := level
+	if len(d.LogErrorDB) > 0 {
+		for range 20 { // converges, as the error changes slower than the level
+			reading = level - d.logError(reading)
+		}
+	}
+	return reading
 }
 
 // Height returns how high a level shows: 0 is the bottom of the screen and 1 the
 // reference level. A level above the reference is clipped.
 func (d *Detector) Height(levelDBm float64) float64 {
-	h := (levelDBm-d.RefLevelDBm)/logRangeDB + 1
+	above := levelDBm - d.RefLevelDBm
+	var h float64
 	if d.Linear {
-		h = math.Pow(10, (levelDBm-d.RefLevelDBm)/20)
+		h = math.Pow(10, above/20)
+	} else {
+		h = d.logReading(above+logRangeDB) / logRangeDB
 	}
 	return min(max(h, 0), 1)
 }

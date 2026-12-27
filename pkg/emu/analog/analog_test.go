@@ -51,3 +51,21 @@ func TestDetector_Linear(t *testing.T) {
 		}
 	}
 }
+
+// The reading and the log amplifier's error at that reading add up to the level.
+func TestLogError(t *testing.T) {
+	d := Detector{LogErrorDB: make([]float64, 129)}
+	for i := range d.LogErrorDB {
+		d.LogErrorDB[i] = 2 * math.Sin(float64(i)/8)
+	}
+	for level := -75.0; level <= -5; level += 0.7 {
+		reading := d.Height(level)*80 - 80
+		if got := reading + d.logError(reading+80); math.Abs(got-level) > 0.001 {
+			t.Errorf("%.1f dBm reads %.3f, corrected %.3f", level, reading, got)
+		}
+	}
+	d.Linear = true
+	if got := d.Height(-20); math.Abs(got-0.1) > 1e-9 {
+		t.Errorf("the log error changed the linear scale: %g", got)
+	}
+}

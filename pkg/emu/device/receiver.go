@@ -81,25 +81,6 @@ func bandwidth(points []FilterPoint, dac int) float64 {
 	return a.Hz * math.Pow(b.Hz/a.Hz, t)
 }
 
-// Unit holds what differs between instruments: the constants that calibration
-// measures and the firmware then allows for.
-type Unit struct {
-	Tuning     analog.TuneConstants
-	Bandwidths BandwidthTable
-	GainDAC    int // third converter gain DAC setting that gives the nominal gain
-}
-
-// DefaultUnit is an instrument that matches the firmware's uncalibrated defaults.
-func DefaultUnit() Unit {
-	return Unit{Tuning: analog.DefaultTuneConstants(), Bandwidths: DefaultBandwidths(), GainDAC: 0x82}
-}
-
-// SetUnit makes the analog hardware behave as the given instrument.
-func (m *HP8593AMMIO) SetUnit(u Unit) {
-	m.unit = u
-	m.updateReceiver()
-}
-
 func (m *HP8593AMMIO) reg(offset uint32) int { return int(beRead(m.b[:], offset, bus.Word)) }
 
 // updateReceiver sets up the sweep model from the analog control registers.
@@ -125,9 +106,20 @@ func (m *HP8593AMMIO) updateReceiver() {
 		}
 	}
 	ref -= m.NBW.GainDB()
-	ref -= gainDACLowDB * float64(gain&0xFF-m.unit.GainDAC) / float64(m.unit.GainDAC-GainDACLow)
+	nominal := m.unit.GainDAC[m.band()]
+	ref -= gainDACLowDB * float64(gain&0xFF-nominal) / float64(nominal-GainDACLow)
 	ref += float64(m.reg(regCalAtten)>>8&0x1F) - nominalCalAttenDB
+	ref += m.gainErrorDB()
 	s.Detector = analog.Detector{RefLevelDBm: ref, Linear: gain&ifLinear != 0}
+	if _, ok := m.NBW.RBW(); !ok {
+		s.Detector.LogErrorDB = m.unit.LogDB
+	}
+
+	s.Flatness = nil
+	if band := m.band(); band < len(m.unit.Flatness) {
+		s.Flatness = &m.unit.Flatness[band]
+	}
+	s.PeakOffset = m.unit.PeakOffset
 }
 
 // tuning reads the first LO's settings.

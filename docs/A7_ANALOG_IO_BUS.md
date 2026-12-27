@@ -289,6 +289,30 @@ level. The model takes that as 10 dB more mixer loss.
 |---|---|---|---|---|
 | | 30 kHz | 10 kHz | 3 kHz | 1 kHz |
 
+**Corrections.** With calibration data in use the firmware displays, on the log scale
+(`0xD364`–`0xD3F0`):
+
+    level = reading + log error + gain error + flatness [+ peak offset]
+
+| Term | RAM | Chosen by |
+|---|---|---|
+| log error | `A096`, 129 entries | reading above the bottom of the screen, one per 0.64 dB |
+| gain error (sum, `0x7F18`) | `9F2C` | input attenuator |
+| | `9ED8` | bandwidth |
+| | `9F18` | step gain setting |
+| | `A29A` | each cal attenuator section in use |
+| | `A2A4` | band |
+| flatness | `2FCBBA` | frequency, interpolated |
+| peak offset | `9EBA` | added with the peak detector only |
+
+All are in 0.01 dB. The linear scale uses the same gain error and flatness as factors, and
+no log error. The narrow-bandwidth card has its own log table (`A198`) and gain DAC error
+(`9FE8`) in place of the log and band errors; `CAL DUMP` does not report these two.
+`LoadCalDump` gives the emulated hardware matching errors
+([unit.go](../pkg/emu/device/unit.go)). The firmware writes a new detector choice to
+`0xFFF200` only when a sweep ends, so the first single sweep after `DET` still uses the
+old one.
+
 **LO counter.** Sub-bus registers 2 and 3 are the write and read sides of an
 **Intel 8254 timer**, addressed by select bits 13–14; the `0xE2`/`0xE4`/`0xE8`
 "strobes" above are its read-back commands. Counter 0 sets the gate time, a write
@@ -300,20 +324,17 @@ Model: [locounter.go](../pkg/emu/device/locounter.go).
 
 ## Still open (ordered by value)
 
-1. **Flatness losses** — with a real unit's CAL DUMP loaded, the firmware corrects
-   for losses the emulated input path does not have, so levels read high:
-   under 1 dB at 300 MHz, 2 dB at 1 GHz, 3 dB at 4 GHz, 12 dB at 8 GHz. [V]
-2. **Check against a real unit** — the constants and the mixer loss step above. [M]
-3. **Direct-map hypothesis** `F700+2n = ADR n` — consistent with U18/ADR0–4 but
+1. **Check against a real unit** — the constants and the mixer loss step above. [M]
+2. **Direct-map hypothesis** `F700+2n = ADR n` — consistent with U18/ADR0–4 but
    unproven. [A]
-4. **Softkey ID→handler binding** (service IDs `0x99–0xB1` from menu template ROM
+3. **Softkey ID→handler binding** (service IDs `0x99–0xB1` from menu template ROM
    `0x7cc30`; `0x99`=CAL TIMEBASE … `0xAB`=COARSE TUNE DAC … `0xB1`=−10V REF):
    the `10 NN 00 00` trailer is label-only; the action binding lives in the
    softkey key-event emit layer (same machinery as Gate 2). Bonus decoded en
    route: **`fcn.12288` is the typed-command CLASS dispatcher** — class =
    `(cmdword>>8)−0xd`, 33-case offset table at `0x12754`, class `0x27` → slot
    `0x550` → CONTS `fcn.5f968`; boot fires only class `0x12` (code `0x12D6`).
-5. **Emulator freeze note**: `fcn.223b6`'s tail busy-waits on the tick counter
+4. **Emulator freeze note**: `fcn.223b6`'s tail busy-waits on the tick counter
    `0xbf12` (deadline +3 ticks, poll loop `0x224aa`) — if the emulator's IRQ5
    timer doesn't advance `0xbf12`, every chain load hangs. Relevant to
    [[no-autonomous-irq-generation]].

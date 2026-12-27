@@ -40,6 +40,13 @@ type SweepEngine struct {
 	// It raises the displayed noise.
 	LossDB float64
 
+	// Flatness is the loss that varies with frequency, or nil. It lowers signals
+	// but not the displayed noise, which comes from the IF.
+	Flatness *FlatnessTable
+	// PeakOffset is how much too high the peak detector reads, as a share of the
+	// screen height.
+	PeakOffset float64
+
 	// Tune is the first LO as the firmware has set it. While TuneActive is true
 	// it decides the swept window; otherwise StartHz and StopHz do.
 	Tune       analog.FrequencyModel
@@ -344,6 +351,9 @@ const (
 	adcInputRef    = 0x001 // +2 V reference
 	adcInputGround = 0x100
 	adcInputMid    = 0x300 // halfway between them
+
+	adcDetector = 0x1C00 // detector select
+	adcPeak     = 0x1000 // positive peak
 )
 
 // Main converter readings. The firmware reports a fault unless ground reads
@@ -363,7 +373,11 @@ func (s *SweepEngine) ConvertADC() uint16 {
 	case s.adcInput&adcInputRef != 0:
 		return adcRef
 	}
-	return uint16(math.Round(adcGround + s.Detector.Height(s.detect())*(adcRef-adcGround)))
+	h := s.Detector.Height(s.detect())
+	if s.adcInput&adcDetector == adcPeak {
+		h = min(max(h+s.PeakOffset, 0), 1)
+	}
+	return uint16(math.Round(adcGround + h*(adcRef-adcGround)))
 }
 
 const fastVideoFull = 0x3FF
@@ -394,6 +408,9 @@ func (s *SweepEngine) inputDBm(f float64) float64 {
 	level := spectrum.LevelDBm(f)
 	if s.tg != nil && s.tg.Through && s.tg.On() {
 		level = powerSumDBm(level, s.tg.LevelDBm())
+	}
+	if s.Flatness != nil {
+		level -= s.Flatness.At(f)
 	}
 	return level
 }

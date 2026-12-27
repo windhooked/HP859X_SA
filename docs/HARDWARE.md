@@ -306,8 +306,10 @@ scale the trace, so they must be right for levels to read correctly. Faithful se
   of attenuation. It follows the bandwidth and the input loss.
 - `SetSignals` drops tones outside the present sweep and limits levels to the screen. To inject a tone
   whatever the settings, append to `Spectrum.Signals`.
-- `Machine.LoadCalDump` also gives the hardware the constants in that CAL DUMP (`SetUnit`). Flatness
-  losses are not modelled, so levels then read high (2 dB at 1 GHz, 12 dB at 8 GHz).
+- `Machine.LoadCalDump` also gives the hardware the constants in that CAL DUMP (`SetUnit`,
+  `unit.go`): tuning, bandwidths, and its gain, flatness, log-amplifier and peak-detector errors. The
+  firmware's corrections then cancel them. Flatness lowers signals but not the noise, so the displayed
+  noise rises with frequency.
 
 All **MODELED**. `Machine.BootToOperatingWithSweep` / `driveSweepCycle` raise IRQ6 (capture) while
 the firmware has a sweep running (`0xFFF300` bit 3 set, `bf34` = `0x40B8` or `0x410A`) and the

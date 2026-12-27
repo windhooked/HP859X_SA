@@ -70,7 +70,7 @@ UI, passes POST clean, renders the graticule, runs sweep cycles, and DRAWS THE S
 (the firmware's own polyline, amplitude-correct — `TestNaturalTracePaints`; the "trace paint" line
 above is superseded, see §5 Gate 1). What remains: **front-panel input** (mapped — the front panel
 speaks AT Set-2 on the EF8000 channel, keys drive the firmware; softkey ID→menu-action binding is
-the residual) and **HP-IB query responses**; plus calibration-fidelity gaps (flatness losses). These are control-flow / calibration gaps, not data gaps.
+the residual) and **HP-IB query responses**. These are control-flow gaps, not data gaps.
 
 ---
 
@@ -87,7 +87,7 @@ the residual) and **HP-IB query responses**; plus calibration-fidelity gaps (fla
 | **Analog physics model** | (behavioral) | — | FAITHFUL | High | `[VERIFIED]` analog_test; YTO 3.0–6.8214 GHz, IF 3.9214 GHz, MU 0..8000, 300 MHz CAL | Behavioral, not circuit-level |
 | **Indirect ADC bus** | U47 12-bit ADC + mux | `0xFFF75C/E` | FAITHFUL (ch0/1/3-7) / FUNCTIONAL-APPROX (ch2) | High/Med | `[VERIFIED]` analogbus_test; 0x9A conversion state machine | ch2 (+2VREF) returns a constant — true transfer function unknown |
 | **A7 analog I/O bus** | A16→A7 iface | `0xFFF700–73E` | FUNCTIONAL-APPROX (map KNOWN) | High | `[VERIFIED]` 2026-07-12 disasm RE + a7iobus_test; sweep window rides real YTO DACs | **map RESOLVED** (see refresh note): direct packed DAC ports + named sub-bus regs; tuning, span and level decoded 2026-12-27 |
-| **SweepEngine** | sweep+detector | `0xFFF200` | FAITHFUL | High | `[VERIFIED]` sweepengine_test; feeds the firmware's own trace draw (paints — §5 Gate 1 resolved) | follows the firmware's settings since 2026-12-27; no flatness losses |
+| **SweepEngine** | sweep+detector | `0xFFF200` | FAITHFUL | High | `[VERIFIED]` sweepengine_test; feeds the firmware's own trace draw (paints — §5 Gate 1 resolved) | follows the firmware's settings since 2026-12-27, with a loaded unit's own errors |
 | **Sweep-status `0xFFF300`** | sweep clock | `0xFFF300` | STUB-TUNED (bit12) / GAP (bit11) | High | `[VERIFIED]` sweepgate_test (region classifier) | bit12 always-ready; **bit11 sweep-complete not auto-asserted** → DRIVETICK root |
 | **Front-panel µC** | sep. µC (LRTC) | `0xEF4000` | UNKNOWN-CONTRACT | High | `[VERIFIED]` disasm (§5 Gate 2); frontpanel_test (RTC/IRQ3 only) | bus-master RAM write-set unknown; **key dispatch impossible from passive model** |
 | **AT keyboard** | AT Set-2 / MC68230 | `0xEF8000` | FAITHFUL | High | `[VERIFIED]` atkeyboard_test | byte-inject FIFO; parser-side ASCII translation is separate |

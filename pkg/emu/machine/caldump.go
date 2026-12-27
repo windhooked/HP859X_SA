@@ -152,7 +152,7 @@ func (m *Machine) LoadCalDump(text string) error {
 	m.Bus.Write(calSum1, bus.Word, m.wordSum(0x2FC016, 0x2FC17E))
 	m.Bus.Write(calSum2, bus.Word, m.wordSum(0x2FC91A, 0x2FCB3E))
 
-	m.MMIO.SetUnit(calUnit(image))
+	m.MMIO.SetUnit(calUnit(image, d.bands))
 
 	const budget = 60_000_000
 	if !m.HPIBWrite("CAL FETCH;", budget) {
@@ -181,20 +181,34 @@ const (
 	calFMSpanHi = 0xFF9F3C
 	calFMSpanLo = 0xFF9F50
 
-	calGainDAC = 0xFF9ECD // calByte, third converter gain
+	calGainDAC = 0xFF9ECD // calByte per band, third converter gain
+
+	calPeakOffset = 0xFF9EBA // calWord, in 1/8000 of the screen height
+
+	// Gain errors, all calCenti.
+	calFilterErrors   = 0xFF9ED8 // per bandwidth
+	calStepGainErrors = 0xFF9F18
+	calAttenErrors    = 0xFF9F2C // input attenuator
+	calCalAttenErrors = 0xFFA29A
+	calBandErrors     = 0xFFA2A4
+	calLogErrors      = 0xFFA096
+	calLogErrorCount  = 129
 
 	// Bandwidth DAC settings, two bytes per bandwidth: LC filter, then crystal.
 	calBandwidths   = 0xFF9EF8
 	calFirstCrystal = 6 // 1, 3, 10 and 30 kHz
 	calFirstLC      = 10
+	calNumFilters   = 16 // 0 is the 9 kHz EMI filter (crystal), 15 the 120 kHz one (LC)
 )
 
 // calUnit returns the instrument that calibration data describes. Values that no
 // instrument could have leave the default in place.
-func calUnit(image map[uint32]byte) device.Unit {
+func calUnit(image map[uint32]byte, bands []calBand) device.Unit {
 	long := func(a uint32) uint32 {
 		return uint32(image[a])<<24 | uint32(image[a+1])<<16 | uint32(image[a+2])<<8 | uint32(image[a+3])
 	}
+	word := func(a uint32) float64 { return float64(int16(uint16(image[a])<<8 | uint16(image[a+1]))) }
+	centi := func(table uint32, i int) float64 { return word(table+2*uint32(i)) / 100 }
 	unit := device.DefaultUnit()
 	set := func(v *float64, got float64) {
 		if got > *v/2 && got < *v*2 {
@@ -209,8 +223,10 @@ func calUnit(image map[uint32]byte) device.Unit {
 	set(&t.MainSpanPerHz, calFloatValue(long(calMainSpan)))
 	set(&t.FMSpanPerHz[0], calFloatValue(long(calFMSpanLo)))
 	set(&t.FMSpanPerHz[1], calFloatValue(long(calFMSpanHi)))
-	if dac := int(image[calGainDAC]); dac > device.GainDACLow {
-		unit.GainDAC = dac
+	for i := range unit.GainDAC {
+		if dac := int(image[calGainDAC+uint32(i)]); dac > device.GainDACLow {
+			unit.GainDAC[i] = dac
+		}
 	}
 
 	b := &unit.Bandwidths
@@ -235,6 +251,39 @@ func calUnit(image map[uint32]byte) device.Unit {
 	}
 	if !rising(b.LC) {
 		b.LC = defaults.LC
+	}
+
+	g := &unit.Gain
+	fill := func(errors []float64, table uint32) {
+		for i := range errors {
+			errors[i] = centi(table, i)
+		}
+	}
+	fill(g.Attenuator[:], calAttenErrors)
+	fill(g.StepGain[:], calStepGainErrors)
+	fill(g.CalAtten[:], calCalAttenErrors)
+	fill(g.Band[:], calBandErrors)
+	unit.LogDB = make([]float64, calLogErrorCount)
+	fill(unit.LogDB, calLogErrors)
+	g.LC, g.Crystal = map[int]float64{}, map[int]float64{}
+	for i := range calNumFilters {
+		lc, crystal := int(image[calBandwidths+2*uint32(i)]), int(image[calBandwidths+2*uint32(i)+1])
+		switch {
+		case i >= calFirstLC:
+			g.LC[lc] = centi(calFilterErrors, i)
+		case i == 0 || i >= calFirstCrystal:
+			g.Crystal[crystal] = centi(calFilterErrors, i)
+		}
+	}
+	g.NarrowBand = centi(calFilterErrors, calFirstCrystal)
+
+	unit.PeakOffset = -word(calPeakOffset) / 8000
+	for _, band := range bands {
+		t := device.FlatnessTable{StartHz: float64(band.start), StepHz: float64(band.step)}
+		for _, p := range band.points {
+			t.LossDB = append(t.LossDB, float64(p)/100)
+		}
+		unit.Flatness = append(unit.Flatness, t)
 	}
 	return unit
 }
