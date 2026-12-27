@@ -80,3 +80,59 @@ func TestFastVideoSweeps(t *testing.T) {
 		t.Errorf("%.1f dBm far from the tone", off)
 	}
 }
+
+// TestDigitalDemodulatorCalibration sends what CAL AMP sends: a measurement at each
+// of 20 reference levels, then the request for the table.
+func TestDigitalDemodulatorCalibration(t *testing.T) {
+	m := NewHP8593AMMIO()
+	level := uint16(0)
+	m.abus.demod.Video = func(FastSample) uint16 { return level }
+	send := func(words ...uint32) {
+		for _, w := range words {
+			for i, sel := range []uint32{abSelDACHi, abSelDACMid, abSelDACLo} {
+				m.Write(0x75C, bus.Word, sel)
+				m.Write(0x75E, bus.Word, w>>(16-8*i)&0xFF)
+			}
+		}
+	}
+	read := func(sel uint32) uint32 {
+		m.Write(0x75C, bus.Word, sel)
+		return m.Read(0x75E, bus.Word)
+	}
+	const rows = 20
+	ref := func(i int) uint32 { return uint32(-2600+100*i) & 0xFFFFFF }
+	for i := range rows {
+		level = uint16(0x100 + i)
+		send(3, ref(i), 0x4081, uint32(i), demodDSPCalStep)
+		for range 3 {
+			if read(abSelADC) == 3 {
+				t.Fatalf("step %d has to be repeated", i)
+			}
+		}
+	}
+	level = 0x1F0
+	send(demodDSPLevel)
+	if got := int16(read(abSelADC)); got != -0x10 {
+		t.Errorf("level %d, want -16", got)
+	}
+
+	if read(abSelStatus)&dspTableWaiting != 0 {
+		t.Error("the table flag is set too early")
+	}
+	send(demodDSPCalResult)
+	if read(abSelStatus)&dspTableWaiting == 0 {
+		t.Error("the table flag is not set")
+	}
+	var table [demodDSPTableLen]uint32
+	for i := range table {
+		table[i] = read(abSelADCHi)<<16 | read(abSelADC)
+	}
+	for i := range rows {
+		if table[rows+i] != ref(i) || table[4*rows+i] != uint32(0x100+i) || table[5*rows+i] != 0x80 {
+			t.Errorf("row %d: reference %#x, level %#x, code %#x", i, table[rows+i], table[4*rows+i], table[5*rows+i])
+		}
+	}
+	if read(abSelStatus)&dspTableWaiting != 0 {
+		t.Error("the table flag stays set")
+	}
+}

@@ -45,7 +45,7 @@ func TestDetector_MU(t *testing.T) {
 
 func TestDetector_Linear(t *testing.T) {
 	d := Detector{RefLevelDBm: -10, Linear: true}
-	for dBm, want := range map[float64]float64{-10: 1, -16.0206: 0.5, -30: 0.1, 0: 1} {
+	for dBm, want := range map[float64]float64{-10: 1, -16.0206: 0.5, -30: 0.1, -8: 1.2589} {
 		if got := d.Height(dBm); !approx(got, want, 1e-4) {
 			t.Errorf("%g dBm shows at %.4f of the screen, want %.4f", dBm, got, want)
 		}

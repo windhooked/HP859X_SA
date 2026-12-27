@@ -377,7 +377,7 @@ func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
 func NewHP8593AMMIO() *HP8593AMMIO {
 	m := &HP8593AMMIO{Display: NewSCIDisplay(), HPIB: NewTMS9914A(), HPIBChip: NewHPIB9914(), GPIB: NewGPIBController(), Sweep: NewSweepEngine(),
 		Card: &CardReader{}, FastADC: &FastADC{}, Gate: newGateCard(), TV: &TVTriggerCard{},
-		QP: &QuasiPeakCard{}, NBW: &NarrowBandCard{}, TG: &TrackingGenerator{},
+		QP: &QuasiPeakCard{}, NBW: newNarrowBandCard(), TG: &TrackingGenerator{},
 		SystemID: [4]uint16{SystemIDWord73C, SystemIDWord73E, SystemIDWord77C, SystemIDWord77E}}
 	m.Sweep.gate, m.Sweep.qp, m.Sweep.nbw, m.Sweep.tg = m.Gate, m.QP, m.NBW, m.TG
 	m.FastADC.Video = m.Sweep.FastVideo

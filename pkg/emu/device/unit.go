@@ -7,6 +7,7 @@ import "github.com/windhooked/HP859X_SA/pkg/emu/analog"
 type Unit struct {
 	Tuning     analog.TuneConstants
 	Bandwidths BandwidthTable
+	NarrowBand NarrowBandTrims
 
 	// GainDAC is the third converter gain DAC setting that gives the nominal
 	// gain, for each band.
@@ -35,8 +36,8 @@ type GainErrors struct {
 	StepGain   [10]float64     // positions in stepGainCodes
 	CalAtten   [5]float64      // calibration attenuator sections of 1, 2, 4, 8 and 16 dB
 	Band       [Bands]float64  // frequency band
-	LC         map[int]float64 // LC bandwidth filters, by DAC setting
-	Crystal    map[int]float64 // crystal bandwidth filters, by DAC setting
+	LC         map[int]float64 // LC bandwidth filters, by DAC setting; the nearest applies
+	Crystal    map[int]float64 // crystal bandwidth filters, likewise
 	NarrowBand float64         // narrow bandwidth card, in place of Band and the filters
 }
 
@@ -70,13 +71,14 @@ func DefaultUnit() Unit {
 	return Unit{
 		Tuning:     analog.DefaultTuneConstants(),
 		Bandwidths: DefaultBandwidths(),
+		NarrowBand: DefaultNarrowBandTrims(),
 		GainDAC:    [Bands]int{dac, dac, dac, dac, dac},
 	}
 }
 
 // SetUnit makes the analog hardware behave as the given instrument.
 func (m *HP8593AMMIO) SetUnit(u Unit) {
-	m.unit = u
+	m.unit, m.NBW.trims = u, u.NarrowBand
 	m.updateReceiver()
 }
 
@@ -107,7 +109,19 @@ func (m *HP8593AMMIO) gainErrorDB() float64 {
 	}
 	sum += e.Band[m.band()]
 	if gain&ifLCFilters != 0 {
-		return sum + e.LC[m.reg(regBandwidth)>>8]
+		return sum + nearest(e.LC, m.reg(regBandwidth)>>8)
 	}
-	return sum + e.Crystal[m.reg(regBandwidth)&0xFF]
+	return sum + nearest(e.Crystal, m.reg(regBandwidth)&0xFF)
+}
+
+// nearest returns the entry whose key is closest to dac, or 0 if there is none.
+func nearest(errors map[int]float64, dac int) float64 {
+	best := -1
+	for key := range errors {
+		off, bestOff := max(key-dac, dac-key), max(best-dac, dac-best)
+		if best < 0 || off < bestOff || off == bestOff && key < best {
+			best = key
+		}
+	}
+	return errors[best]
 }

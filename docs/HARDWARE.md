@@ -275,7 +275,7 @@ Writing `0x90` + *n* to `0x75C` selects host register *n* for writing, `0x98` + 
 | `0x91` | command vector (`0x12` at power-up) | stored |
 | `0x93` | interrupt vector (`0x0F`) | stored |
 | `0x95`, `0x96`, `0x97` | word to the processor, bits 23–16, 15–8, 7–0; the last one sends it | MODELED |
-| `0x9A` | status (`0x06`): bit 0 = a word is waiting, bits 1–2 = ready for the next one, bits 3–4 = flags set by the processor. Bit 0 sets 8 status reads after a word was sent | MODELED, flags always 0 |
+| `0x9A` | status (`0x06`): bit 0 = a word is waiting, bits 1–2 = ready for the next one, bits 3–4 = flags set by the processor. Bit 0 sets 8 status reads after a word was sent. Bit 4 is set while the calibration table waits to be read; the meaning of bit 3 is not known | MODELED, bit 3 always 0 |
 | `0x9D`, `0x9F` | word from the processor, bits 23–16 and the low 16 bits; the second one takes it | MODELED; replies other than samples are a constant |
 | `0x20` | written before the start-up handshake (ROM `0x5E33A`), probably a reset | stored |
 
@@ -290,7 +290,11 @@ A message is the number of parameters, the parameters, and a function code. Seen
 | `0x90` | – | arm |
 | `0x94`, `0x95` | 2: number of samples, first sample (0 = at the trigger) | read them, 10 bits signed, one per read of `0x9F` |
 | `0x20` | 4, the first is a count | that many words follow |
-| `0xAF` | – | 120 words follow |
+| `0xA7` | – | the level now, as a signed word, follows |
+| `0xAC` | reference level (0.01 dB), gain setting, step number | one step of the calibration at the end of `CAL AMP`; three words follow, and 3 as the last one means "repeat" |
+| `0xAD` | – | end of those steps |
+| `0xAE` | – | 120 words of 24 bits follow, with status bit 4 set: the correction table |
+| `0xAF` | – | the firmware sends that table back: 120 words follow |
 | `0x8B`, `0x8D`, `0x8F`, `0x92`, `0x93`, `0x97`, `0x9E` | 0 to 4 | not decoded |
 
 ### 6.2 a7IOBus — A16→A7 analog I/O bus (`a7iobus.go`, embedded in MMIO)
@@ -343,8 +347,10 @@ scale the trace, so they must be right for levels to read correctly. Faithful se
 - In zero span all 401 points are at one frequency. A span that crosses bands is mapped segment by
   segment (`Segment`), from the firmware's table of first points at `0xFFAE88` and the segment number
   `b0c8`.
-- The converter's range is the height of the screen: 80 dB below the reference level on the log
-  scale, 0 to the reference level on the linear one (`Detector.Height`).
+- The bottom of the screen reads 0, 80 dB below the reference level on the log scale and no signal on the
+  linear one (`Detector.Height`). The top reads `0xDC0`, and the converter goes on to `0xFFF`, so a signal
+  above the reference level shows a little above the graticule. `CAL AMP` needs those readings to set the
+  gain (ROM `0x484C2`). The exact value is an estimate: the middle of what the firmware accepts.
 - Each point takes the highest level across its share of the span, so a narrow tone is not missed.
 - Displayed noise: `NoiseFloorDBm` (−72) plus up to `NoiseAmpDB` (6), for a 1 MHz bandwidth and 10 dB
   of attenuation. It follows the bandwidth and the input loss.
@@ -400,7 +406,23 @@ firmware writes for each command; the hardware itself has not been measured.
 | Quasi-peak (103) | `0x762` *low* / `0x760` | `QP`, `quasipeak.go` | Bit 0 = control (`0x0D` in the low byte puts it in circuit), bit 2 = CISPR band and ×10 gain. |
 | Time gate (105) | `0x76E` *low* / `0x76C` | `Gate`, `gatecard.go` | Bit 0 = control (bypass, level/edge, polarity), bit 1 = delay in µs, bit 2 = length in µs. Set the trigger input with `Gate.Input`. |
 | Digital demodulator (151) | `0x75C` / `0x75E` | `abus`, `digitaldemod.go` | Fast converter for zero span below 20 ms and for `DET NEG`, see §6.1. |
-| Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. |
+| Narrow bandwidth (130) | `0x740` | `NBW`, `narrowband.go` | Bits 14–15 both set, or bit 13 set = bypassed. Register 7 bits 3–6 select 10, 30, 100, 200 or 300 Hz. The other registers are alignment DACs, below. |
+
+**Narrow bandwidth card: alignment DACs** (register numbers of `0xFFF740`, names at ROM `0x212D4`)
+
+| Register | Name | Sets | Set by |
+|---|---|---|---|
+| 0, 8, 1, 2 | `POLE0`–`POLE3` | tuning of the four filter poles (`0xFF9F68`–`6B`) | `CAL FREQ` |
+| 2 | `POLE3`, 200 Hz filter | place of the notch that flattens the top (`0xFF9F65`) | `CAL AMP` |
+| 9, 0xA | `POLE2Q`, `POLE3Q` | width; in the 200 Hz filter `POLE3Q` is the depth of the notch | `CAL AMP` |
+| 0xB | `GAIN` | gain, about 0.2 dB per step | `CAL AMP` |
+| 4, 0xC | `DET`, `DCLOG` | detector and log amplifier offsets | `CAL AMP` |
+| 3 | `VCXO` | the card's oscillator (`0xFF9F64`) | `CAL FREQ`; not modelled |
+
+To tune the poles, the firmware clears bit 7 of register 7, which connects the card's own oscillator, and
+sweeps each DAC during a zero-span sweep (ROM `0x218B2`). It keeps the setting with the highest reading.
+What each DAC does follows from the firmware. How far it reaches per step is an estimate that the firmware's
+searches settle with (`narrowband.go`).
 
 Limits:
 
@@ -475,7 +497,8 @@ effect on the picture). Any un-allowlisted control register **panics**.
 | Area | Status | Note |
 |---|---|---|
 | Digital demodulator (151) | partial | Fast sweeps only; no demodulation (§6.1). |
-| `CAL AMP` | fails | Ends in `CAL: GAIN FAIL`; not yet looked into. `CAL FREQ` passes. |
+| Digital demodulator's calibration table | contents not decoded | The model returns one that passes the firmware's check (`0x5E3E2`) and corrects nothing. |
+| EMI filters (9 and 120 kHz) after `CAL AMP` | approximate | The firmware sets these 6 dB down. The model's filters are Gaussian and the real ones have wider skirts, so their DACs settle 13 to 16 counts from the real unit's. The other filters agree. |
 | 100 MHz comb generator, preselector response | GAP | `CAL YTF` needs both (`COMB SIGNAL NOT FOUND`). |
 | `DET NEG` with `MKFC ON` | GAP | A single sweep (`TS`) does not end: the firmware counts at the marker again and again, because a fast converter sweep of no points does not move its pointer. Whether a real unit does this is not known. |
 | Spans of 50 kHz and less without calibration data | as the firmware does | It starts with an FM coil span constant of 0 (`9F50`), so they show as zero span until `CAL FREQ` has run or data is loaded. |

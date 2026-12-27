@@ -2,6 +2,7 @@ package device
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
@@ -295,6 +296,101 @@ func TestNarrowBandCard(t *testing.T) {
 	}
 }
 
+// The card's trims move its filters, gain and detector from where they belong.
+func TestNarrowBandTrims(t *testing.T) {
+	m := NewHP8593AMMIO()
+	unit := DefaultUnit()
+	unit.NarrowBand.Filters[4] = NarrowBandFilter{Gain: 110, Pole2Q: 120, Pole3Q: 140} // 300 Hz
+	unit.NarrowBand.DET, unit.NarrowBand.DCLog = 100, 90
+	m.SetUnit(unit)
+	dac := func(reg, v uint32) { m.Write(0x740, bus.Word, 0x8000|reg<<8|v) }
+	dac(nbwControl, 0xF0)
+	for reg, v := range map[uint32]uint32{nbwGain: 110, nbwPole2Q: 120, nbwPole3Q: 140, nbwDet: 100, nbwDCLog: 90} {
+		dac(reg, v)
+	}
+	width := func() float64 { hz, _ := m.NBW.RBW(); return hz }
+	near(t, "width", width(), 300, 1e-9)
+	near(t, "gain", m.NBW.GainDB(), 0, 1e-9)
+	level := func(dB float64) float64 { return m.Sweep.Detector.Height(m.Sweep.Detector.RefLevelDBm+dB)*80 - 80 }
+	near(t, "level at the bottom", level(-75), -75, 1e-9)
+
+	dac(nbwPole2Q, 130)
+	dac(nbwPole3Q, 150)
+	near(t, "wider", width(), 300*1.0202, 0.01)
+	dac(nbwGain, 120)
+	near(t, "more gain", m.NBW.GainDB(), 2, 1e-9)
+	dac(nbwDCLog, 100)
+	near(t, "log amplifier moved up", level(-75), -74, 1e-9)
+	dac(nbwDCLog, 90)
+	dac(nbwDet, 0)
+	if low, high := level(-75), level(-20); low < -73.5 || high > -19.99 {
+		t.Errorf("detector offset: -75 dB reads %.2f and -20 dB %.2f", low, high)
+	}
+}
+
+// The 200 Hz filter is flat-topped. A deeper notch splits the top in two, and POLE3
+// moves the notch down in frequency.
+func TestNotchedFilter(t *testing.T) {
+	m := NewHP8593AMMIO()
+	dac := func(reg, v uint32) { m.Write(0x740, bus.Word, 0x8000|reg<<8|v) }
+	dac(nbwControl, 0xE8)
+	response := func(hz float64) float64 { return m.NBW.shape()(hz, 200) }
+	near(t, "top", response(30), 0, 0.02)
+	near(t, "centre", response(0), -0.4, 0.02)
+	near(t, "6 dB width", response(100), -6, 0.2)
+	near(t, "20 dB width", response(210), -20, 0.1)
+
+	dac(nbwPole3Q, 0xFF)
+	if dip := response(38) - response(0); dip < 1 {
+		t.Errorf("the full notch is %.2f dB deep", dip)
+	}
+	dac(nbwPole3, 0x90)
+	if response(-38) >= response(38) {
+		t.Error("the notch did not move down in frequency")
+	}
+	dac(nbwControl, 0xF0)
+	if m.NBW.shape() != nil {
+		t.Error("the 300 Hz filter has a notch")
+	}
+}
+
+// The card's own oscillator reads highest with every pole in its path tuned to it.
+func TestNarrowBandPoles(t *testing.T) {
+	m := NewHP8593AMMIO()
+	unit := DefaultUnit()
+	unit.NarrowBand.Poles = [4]int{110, 140, 120, 135}
+	m.SetUnit(unit)
+	m.Sweep.NoiseAmpDB = 0
+	dac := func(reg, v uint32) { m.Write(0x740, bus.Word, 0x8000|reg<<8|v) }
+	level := func() float64 { return m.Sweep.LevelAt(200) - m.Sweep.Detector.RefLevelDBm }
+	for i, reg := range nbwPoles {
+		dac(uint32(reg), uint32(unit.NarrowBand.Poles[i]))
+	}
+	for _, path := range []struct {
+		name  string
+		code  uint32
+		poles []int
+	}{{"CALA", 0x40, []int{0, 1}}, {"CALB", 0x20, []int{2, 3}}, {"CALBOTH", 0, []int{0, 1, 2, 3}}} {
+		dac(nbwControl, path.code)
+		near(t, path.name, level(), -3, 0.01)
+		for i, reg := range nbwPoles {
+			want := -3.0
+			if slices.Contains(path.poles, i) {
+				want -= 3 // half the width of a pole is 11.5 Hz
+			}
+			dac(uint32(reg), uint32(unit.NarrowBand.Poles[i]+23))
+			near(t, path.name+" with a pole off tune", level(), want, 0.05)
+			dac(uint32(reg), uint32(unit.NarrowBand.Poles[i]))
+		}
+	}
+
+	// A pole off tune costs level in the narrowest filter too.
+	dac(nbwControl, 0x80)
+	aligned := m.NBW.GainDB()
+	dac(uint32(nbwPoles[1]), 140+23)
+	near(t, "gain of the 10 Hz filter", m.NBW.GainDB()-aligned, -3, 0.05)
+}
+
 func TestTrackingGenerator(t *testing.T) {
 	m := NewHP8593AMMIO()
 	write, read := port(m, 0x766, 0x764)
@@ -395,8 +491,8 @@ func TestConverterReferences(t *testing.T) {
 	}
 	m.Write(0x200, bus.Word, 0xD082)
 	s.PosFunc = func() (int, bool) { return 200, true }
-	if got := uint16(m.Read(0x200, bus.Word)); got != adcRef {
-		t.Errorf("full-scale video reads %#x, want %#x", got, adcRef)
+	if got := uint16(m.Read(0x200, bus.Word)); got <= adcRef || got >= adcMax {
+		t.Errorf("a signal above the screen reads %#x", got)
 	}
 	if got := s.FastVideo(FastSample{}); got < 0x3FC {
 		t.Errorf("full-scale fast video reads %#x", got)

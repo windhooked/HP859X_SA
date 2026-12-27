@@ -198,7 +198,7 @@ func (s *SweepEngine) bucketPeakDBm(p int) float64 {
 
 // levelToADC maps an input level (dBm) to the 0..videoADCFull video-ADC count.
 func (s *SweepEngine) levelToADC(dBm float64) uint16 {
-	return uint16(s.Detector.Height(dBm) * videoADCFull)
+	return uint16(min(s.Detector.Height(dBm), 1) * videoADCFull)
 }
 
 // PosFunc, when set, provides the AUTHORITATIVE sweep position for DetectADC —
@@ -337,10 +337,12 @@ const (
 )
 
 // Main converter readings. The firmware reports a fault unless ground reads
-// 0x005-0x08C and the reference 0xBA4-0xFDF.
+// 0x005-0x08C and the reference 0xBA4-0xFDF. The room above the reference lets
+// CAL AMP see that a signal is off the top of the screen (ROM 0x484C2).
 const (
 	adcGround = 0x010
-	adcRef    = 0xFC0
+	adcRef    = 0xDC0
+	adcMax    = 0xFFF
 )
 
 // ConvertADC returns the main converter's 12-bit reading.
@@ -358,9 +360,9 @@ func (s *SweepEngine) ConvertADC() uint16 {
 	}
 	h := s.Detector.Height(s.detect())
 	if s.adcInput&adcDetector == adcPeak {
-		h = min(max(h+s.PeakOffset, 0), 1)
+		h = max(h+s.PeakOffset, 0)
 	}
-	return uint16(math.Round(adcGround + h*(adcRef-adcGround)))
+	return uint16(min(math.Round(adcGround+h*(adcRef-adcGround)), adcMax))
 }
 
 const fastVideoFull = 0x3FF
@@ -387,7 +389,7 @@ func (s *SweepEngine) FastVideo(at FastSample) uint16 {
 			}
 		}
 	}
-	return uint16(s.Detector.Height(level) * fastVideoFull)
+	return uint16(min(s.Detector.Height(level), 1) * fastVideoFull)
 }
 
 // fastLevel returns the level at one of the steps within a sample.
@@ -414,6 +416,14 @@ func (s *SweepEngine) fastLevel(at FastSample, step int) float64 {
 func (s *SweepEngine) inputDBm(f float64) float64 {
 	spectrum := s.Spectrum
 	spectrum.RBWHz = s.rbw()
+	if s.nbw != nil {
+		if s.nbw.calibrating() {
+			// Its level is not known, only that the firmware's settings put it on the screen.
+			const belowTopDB = 3
+			return s.Detector.RefLevelDBm - belowTopDB - s.nbw.calLossDB()
+		}
+		spectrum.Shape = s.nbw.shape()
+	}
 	level := spectrum.LevelDBm(f)
 	if s.tg != nil && s.tg.Through && s.tg.On() {
 		level = powerSumDBm(level, s.tg.LevelDBm())

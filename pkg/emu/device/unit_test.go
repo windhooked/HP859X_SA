@@ -48,7 +48,7 @@ func TestUnitErrors(t *testing.T) {
 		"no attenuation": {map[uint32]uint32{regAtten: 0xF000}, usual - 10 - 0.1, 7, true},
 		"crystal filter": {map[uint32]uint32{regIFGain: 0x0082, regBandwidth: 0x2AD6}, usual + 10, 7, true},
 		"high band":      {map[uint32]uint32{regSweep: 0x0083}, usual + 0.1, 8, true},
-		"narrow band":    {map[uint32]uint32{0x740: 0x4700}, usual - 0.5 - 10 + 30, 7, false},
+		"narrow band":    {map[uint32]uint32{0x740: 0x4780}, usual - 0.5 - 10 + 30 + 0.2*(152-0x80), 7, false},
 	} {
 		m := setReceiver(c.changes)
 		m.SetUnit(unit)
@@ -73,7 +73,7 @@ func TestPeakOffset(t *testing.T) {
 	s.adcInput = 0xC088 // sample
 	sample := s.ConvertADC()
 	s.adcInput = 0xD088 // peak
-	if got := int(s.ConvertADC()) - int(sample); got < 39 || got > 41 {
-		t.Errorf("the peak detector reads %d counts higher, want 40", got)
+	if got := int(s.ConvertADC()) - int(sample); math.Abs(float64(got)-0.01*(adcRef-adcGround)) > 1 {
+		t.Errorf("the peak detector reads %d counts higher, want 35", got)
 	}
 }

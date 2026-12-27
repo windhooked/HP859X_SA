@@ -150,6 +150,7 @@ const (
 const (
 	adcStatusEOC     = 0x01                              // conversion complete / data ready
 	adcStatusReady   = 0x02                              // hybrid powered/ready
+	dspTableWaiting  = 0x10                              // flag set by the signal processor
 	adcStatusSettled = 0x04                              // settled / not mid-conversion
 	adcStatusIdle    = adcStatusReady | adcStatusSettled // 0x06 — ready, no pending data
 )
@@ -280,16 +281,18 @@ func (a *analogBus) readData() uint16 {
 				a.convReadCount = 0
 			}
 		}
+		if a.demod.tableWaiting() {
+			s |= dspTableWaiting
+		}
 		return s
 	case abSelADC, abSelADCHi:
 		// Reading a result register returns the latched sample and consumes
 		// the conversion (clears EOC → idle). 0x9D is the coarse/sign byte
-		// that fcn.5E6BC sign-extends into the high word of a 32-bit reading;
-		// returning 0 keeps the combined value equal to the 0x9F word.
+		// that fcn.5E6BC sign-extends into the high word of a 32-bit reading.
 		a.convState = convIdle
 		a.convReadCount = 0
 		if a.sel&0xFF == abSelADCHi {
-			return 0x0000
+			return a.demod.high()
 		}
 		if v, ok := a.demod.read(); ok {
 			return v

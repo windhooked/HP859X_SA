@@ -120,6 +120,7 @@ func (m *HP8593AMMIO) updateReceiver() {
 	ref += float64(m.reg(regCalAtten)>>8&0x1F) - nominalCalAttenDB
 	ref += m.gainErrorDB()
 	s.Detector = analog.Detector{RefLevelDBm: ref, Linear: gain&ifLinear != 0}
+	s.Detector.Offset, s.Detector.ShiftDB = m.NBW.detector()
 	if _, ok := m.NBW.RBW(); !ok {
 		s.Detector.LogErrorDB = m.unit.LogDB
 	}

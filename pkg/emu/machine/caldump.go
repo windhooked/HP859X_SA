@@ -198,6 +198,10 @@ const (
 	calBandwidths   = 0xFF9EF8
 	calFirstCrystal = 6 // 1, 3, 10 and 30 kHz
 	calFirstLC      = 10
+	calPoles        = 0xFF9F68 // POLE0 to POLE3
+	calNotch        = 0xFF9F65 // of the 200 Hz filter
+	calDCLog        = 0xFF9FD6
+	calDET          = 0xFF9FD7
 	calNumFilters   = 16 // 0 is the 9 kHz EMI filter (crystal), 15 the 120 kHz one (LC)
 )
 
@@ -237,6 +241,21 @@ func calUnit(image map[uint32]byte, bands []calBand) device.Unit {
 	for i := range b.LC {
 		b.LC[i].DAC = int(image[calBandwidths+2*uint32(calFirstLC+i)])
 	}
+	low := func(a uint32) int { return int(image[a+1]) } // of a word
+	nb := &unit.NarrowBand
+	for i := range nb.Filters {
+		n := uint32(1 + i)
+		nb.Filters[i] = device.NarrowBandFilter{
+			Gain:   low(calFilterErrors + 2*n),
+			Pole2Q: int(image[calBandwidths+2*n]),
+			Pole3Q: low(calBandwidths + 2*n),
+		}
+	}
+	for i := range nb.Poles {
+		nb.Poles[i] = int(image[calPoles+uint32(i)])
+	}
+	nb.Notch, nb.DCLog, nb.DET = int(image[calNotch]), int(image[calDCLog]), int(image[calDET])
+
 	defaults := device.DefaultBandwidths()
 	rising := func(points []device.FilterPoint) bool {
 		for i := 1; i < len(points); i++ {

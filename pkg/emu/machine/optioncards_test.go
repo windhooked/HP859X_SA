@@ -9,6 +9,7 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
 	"github.com/windhooked/HP859X_SA/pkg/emu/device"
 	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
+	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
 // bench drives a booted instrument over HP-IB.
@@ -22,7 +23,19 @@ func newBench(t *testing.T, setup func(*machine.Machine)) bench {
 	if testing.Short() {
 		t.Skip("boots to the operating loop")
 	}
-	m := newMachine(t)
+	rom, err := romloader.LoadDir(eepromDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bootBench(t, rom, setup)
+}
+
+func bootBench(t *testing.T, rom []byte, setup func(*machine.Machine)) bench {
+	t.Helper()
+	m, err := machine.New8593A(rom)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if setup != nil {
 		setup(m)
 	}

@@ -66,6 +66,8 @@ type SpectrumModel struct {
 	// RBWHz is the resolution bandwidth — sets the noise floor (narrower → lower)
 	// and the displayed peak width.
 	RBWHz float64
+	// Shape is the resolution filter's response in dB, or nil for the usual one.
+	Shape func(offsetHz, rbw float64) float64
 }
 
 // Tones returns the frequencies of every signal present.
@@ -110,9 +112,13 @@ func (s *SpectrumModel) LevelDBm(f float64) float64 {
 		rbw = 1e6
 	}
 	// noise floor lowers ~10 dB per decade of RBW reduction from 1 MHz.
+	response := s.Shape
+	if response == nil {
+		response = filterDB
+	}
 	powmW := dbmToMW(noiseFloorDBm + 10*math.Log10(rbw/1e6))
 	for sig := range s.all() {
-		if atten := filterDB(f-sig.Hz, rbw); atten >= -120 {
+		if atten := response(f-sig.Hz, rbw); atten >= -120 {
 			powmW += dbmToMW(sig.DBm + atten)
 		}
 	}
@@ -145,6 +151,9 @@ const logRangeDB = 80
 type Detector struct {
 	RefLevelDBm float64 // level that reaches the top of the screen
 	Linear      bool    // height follows voltage; otherwise decibels
+
+	Offset  float64 // voltage added ahead of the log amplifier, 1 being the top of the screen
+	ShiftDB float64 // how far the log amplifier's reading is moved up
 
 	// LogErrorDB is how far the log amplifier reads low, for each logErrorStepDB
 	// up the screen from the bottom. Nil means it is exact.
@@ -181,20 +190,20 @@ func (d *Detector) logReading(level float64) float64 {
 }
 
 // Height returns how high a level shows: 0 is the bottom of the screen and 1 the
-// reference level. A level above the reference is clipped.
+// reference level, above which it goes on.
 func (d *Detector) Height(levelDBm float64) float64 {
-	above := levelDBm - d.RefLevelDBm
-	var h float64
+	volts := math.Pow(10, (levelDBm-d.RefLevelDBm)/20) + d.Offset
 	if d.Linear {
-		h = math.Pow(10, above/20)
-	} else {
-		h = d.logReading(above+logRangeDB) / logRangeDB
+		return max(volts, 0)
 	}
-	return min(max(h, 0), 1)
+	above := 20*math.Log10(max(volts, 1e-9)) + d.ShiftDB
+	return max(d.logReading(above+logRangeDB)/logRangeDB, 0)
 }
 
 // MU returns the height in the firmware's measurement units, 0 to 8000.
-func (d *Detector) MU(levelDBm float64) int { return int(math.Round(d.Height(levelDBm) * 8000)) }
+func (d *Detector) MU(levelDBm float64) int {
+	return int(math.Round(min(d.Height(levelDBm), 1) * 8000))
+}
 
 // dbmToMW / mwToDBm power conversions.
 func dbmToMW(dbm float64) float64 { return math.Pow(10, dbm/10) }

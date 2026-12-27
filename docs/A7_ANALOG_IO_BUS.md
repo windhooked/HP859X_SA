@@ -354,6 +354,29 @@ the CAL OUT signal and its harmonics:
 
 `TestCalFreq` gives the emulated hardware other constants than the firmware assumes, and `CAL FREQ` finds them.
 
+**`CAL AMP`** measures gains and bandwidths. Run `CAL FREQ` first: until then the FM coil span constant is 0,
+narrow spans stand still, and `CAL AMP` ends in `CAL: GAIN FAIL`. A real unit without calibration data does the
+same, because this is in the firmware. The main results:
+
+| Address | Contents |
+|---|---|
+| `0xFF9ECD` | third converter gain DAC, a byte per band (search at `0x4843x`) |
+| `0xFF9ED8` | filter errors, 16 words of 0.01 dB; words 1–5 are the narrow card's `GAIN` DACs |
+| `0xFF9EF8` | bandwidth DACs, 16 pairs of LC and crystal bytes; pairs 1–5 are `POLE2Q` and `POLE3Q` |
+| `0xFF9F18`, `0xFF9F2C` | step gain and input attenuator errors |
+| `0xFFA096`, `0xFFA198` | log amplifier curve, and that of the narrow bandwidth card |
+| `0xFF9FE2`, `0xFF9FE8` | gain DAC for 10 dB less, and its error |
+
+The errors of the calibration attenuator (`0xFFA29A`) are not measured; they are factory data. The last step
+calibrates the digital demodulator card ([HARDWARE.md](HARDWARE.md) §6.1).
+
+A failure shows on the screen (`CAL: ...`) but not in `ERR?`. Send `RQS 8;` first and read `STB?;` afterwards:
+bit 3 is set after a failure. A full run takes over 7 minutes of instrument time.
+
+`TestCalAmp` and `TestCalAmpNarrowBand` change the emulated hardware, and `CAL AMP` finds the changes. With a real
+8593E's `CAL DUMP` loaded, `CAL AMP` arrives at that unit's own values: the main filter DACs exactly, filter errors
+within 0.04 dB and the log curve within 0.05 dB from 20 dB up.
+
 ## Still open (ordered by value)
 
 1. **Check against a real unit** — the constants and the mixer loss step above. [M]
