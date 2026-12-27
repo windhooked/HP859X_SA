@@ -42,9 +42,10 @@ func (m *HP8593AMMIO) ReadingPeriod() float64 {
 	return float64(n) / readingClockHz
 }
 
-// sweepStatus returns the word at 0xFFF300. The converter always has a reading.
+// sweepStatus returns the word at 0xFFF300, which also carries the front-panel
+// knob. The converter always has a reading.
 func (m *HP8593AMMIO) sweepStatus() uint32 {
-	v := uint32(m.sweepControl) | sweepReading
+	v := uint32(m.sweepControl)&^(knobMoved|knobUp) | sweepReading | m.Panel.knobStatus()
 	if m.SweepTriggered() {
 		v |= sweepTriggered
 	}

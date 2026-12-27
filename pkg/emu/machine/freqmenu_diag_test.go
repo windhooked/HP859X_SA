@@ -10,8 +10,8 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
-// TestFrontPanelMenuKeys locks the end-to-end front-panel menu interactivity
-// (2026-07-22): the faithful AT key path drives the firmware's own menu system.
+// TestFrontPanelMenuKeys locks the menu keys of the external keyboard (for the
+// front panel's own keys see TestFrontPanel): the faithful AT key path drives the firmware's own menu system.
 //
 //	F9 (FREQUENCY) -> key FIFO 0xBB58 code 0x2D -> key# 8045 -> ROM record
 //	  `IF(MSBIT(8,0));FA;ELSE CF;ENDIF;MN25;` -> CF (letter 'V' -> b1e4=7,
@@ -21,8 +21,7 @@ import (
 //	  bit0 SET (softkey labels shown; the FREQUENCY menu paints, annotation
 //	  switches to START/STOP)
 //
-// b1ee (0xFFB1EE) is the hardkey-menu register (boot menu = 30, the config
-// menu); 0x956A/0x9566 belong to the separate DLP user-menu machinery. Full
+// b1ee (0xFFB1EE) is the hardkey-menu register (boot menu = 2); 0x956A/0x9566 belong to the separate DLP user-menu machinery. Full
 // pipeline: docs/KEYBOARD_MAP.md. Renders screens/freq_menu.png.
 func TestFrontPanelMenuKeys(t *testing.T) {
 	if testing.Short() {
@@ -47,8 +46,8 @@ func TestFrontPanelMenuKeys(t *testing.T) {
 	}
 	rd := func(a uint32, sz bus.Size) uint32 { return m.Bus.Read(a, sz) }
 
-	if got := rd(0xFFB1EE, bus.Word); got != 30 {
-		t.Errorf("boot menu b1ee = %d, want 30 (config menu)", got)
+	if got := rd(0xFFB1EE, bus.Word); got != 2 {
+		t.Errorf("boot menu b1ee = %d, want 2 (SPECTRUM ANALYZER)", got)
 	}
 
 	typeKey(device.ATKeyF9) // FREQUENCY

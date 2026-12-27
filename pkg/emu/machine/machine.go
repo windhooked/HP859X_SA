@@ -6,7 +6,7 @@
 //	0x000000–0x0FFFFF  ROM (1 MB, read-only — Rev L firmware on 4×27C020)
 //	0x200000–0x20FFFF  CalNVRAM (64 KB; A16A1 battery-backed cal SRAM via
 //	                    U114 PAL's LCAL select — blank by default = "no cal")
-//	0xEF4000–0xEF401F  FrontPanel (front-panel μP; PAL LRTC select)
+//	0xEF4000–0xEF401F  Clock (PAL LRTC select)
 //	0xEF8000–0xEF80FF  PITStub (256 B; MC68230 PIT — PAL LKBD select; IRQ4
 //	                    handler accesses 0xEF8000/0xEF8002)
 //	0xFC0000–0xFEBFFF  DLPRAM (176 KB; DLP / working-memory heap — $bb4e/$bb54)
@@ -113,7 +113,7 @@ type Machine struct {
 	// m.ATKeyboard.Enqueue(ATMake(k)) / Enqueue(ATBreak(k)), then fire IRQ4 while
 	// m.ATKeyboard.Pending() is true. See device.ATKeyboard and device.ATKey.
 	ATKeyboard *device.ATKeyboard
-	FrontPanel *device.FrontPanel
+	Clock      *device.Clock // at 0xEF4000
 	TestRAM    *bus.RAM
 	RAM        *bus.RAM
 	MMIO       *device.HP8593AMMIO
@@ -171,7 +171,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 	calNVRAM.Synthesize() // embed valid checksum so the startup check passes
 	calRAM := bus.NewRAM(CalRAMSize)
 	atKbd := device.NewATKeyboard()
-	fp := device.NewFrontPanel()
+	clock := device.NewClock()
 	testRAM := bus.NewRAM(TestRAMSize)
 	ram := bus.NewRAM(RAMSize)
 	mmio := device.NewHP8593AMMIO()
@@ -180,7 +180,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 	b.Map(device.CalNVRAMBase, device.CalNVRAMSize, "CalNVRAM", calNVRAM)
 	b.Map(CalRAMBase, CalRAMSize, "CalRAM", calRAM)
 	b.Map(PITBase, PITSize, "PIT", atKbd)
-	b.Map(device.FrontPanelBase, device.FrontPanelSize, "FrontPanel", fp)
+	b.Map(device.ClockBase, device.ClockSize, "Clock", clock)
 	b.Map(DLPRAMBase, DLPRAMSize, "DLPRAM", bus.NewRAM(DLPRAMSize))
 	b.Map(TestRAMBase, TestRAMSize, "TestRAM", testRAM)
 	b.Map(RAMBase, RAMSize, "RAM", ram)
@@ -206,7 +206,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 
 	m := &Machine{
 		Bus: b, CPU: c, ROM: rom, CalNVRAM: calNVRAM, CalRAM: calRAM,
-		ATKeyboard: atKbd, FrontPanel: fp,
+		ATKeyboard: atKbd, Clock: clock,
 		TestRAM: testRAM, RAM: ram, MMIO: mmio,
 		Timer: Timer{Period: cpuClockHz / timerTickHz, ServiceCost: bootIRQServiceCost, Enabled: true},
 	}
@@ -779,9 +779,7 @@ func (m *Machine) DriveOperatingTickUntil(pred func() bool, maxCycles int) (pc u
 // next handler.
 //
 // This API is the programmatic primitive a future "tick the instrument
-// for one UI frame" caller can use — equivalent to one front-panel
-// refresh cycle on real hardware. Pair with PressKeyMatrix to drive
-// the firmware through a key-press end-to-end.
+// for one UI frame" caller can use.
 func (m *Machine) ForceOperatingTick(maxCycles int) uint32 {
 	m.CPU.SetReg(cpu.PC, OperatingTickEntry)
 	for done := 0; done < maxCycles; done += bootChunkCycles {
@@ -791,74 +789,22 @@ func (m *Machine) ForceOperatingTick(maxCycles int) uint32 {
 	return m.CPU.Reg(cpu.PC)
 }
 
-// PressKeyMatrix injects a raw front-panel key-matrix bitmap and runs the
-// machine until the firmware reads it (or maxCycles elapses). It delivers IRQ3
-// once (the front-panel "key available" interrupt — handler ROM 0x1582 latches
-// flag bd77.0), then runs the main loop with the usual IRQ5 timer ticks until
-// the key-read routine (ROM 0x3AB52) consumes the matrix into RAM 0x8F1E.
-//
-// The 6-byte bitmap uses the packing documented on device.FrontPanel. Returns
-// true if the firmware read the key. Call after the machine has booted (e.g.
-// after BootToOperating).
-//
-// KNOWN LIMITATION: IRQ3 delivery and the read protocol are verified, but in
-// the operating state the emulator currently reaches the firmware does not
-// consume the key (its key consumer at 0x01089A is never reached), so this
-// returns false. Real front-panel keys arrive on the keyboard serial channel
-// instead (docs/KEYBOARD_MAP.md, TestFrontPanelMenuKeys). To exercise this
-// path anyway, use ForceOperatingTick after PressKeyMatrix — the
-// operating tick runs synchronously and consumes the key flag.
-func (m *Machine) PressKeyMatrix(matrix [6]byte, maxCycles int) bool {
-	m.FrontPanel.InjectMatrix(matrix)
+// keyHold is how long PressKey holds a key, and waits after it, in CPU cycles:
+// 50 ms. The firmware needs about 30.
+const keyHold = cpuClockHz / 20
 
-	// Deliver the front-panel interrupt once; the handler latches bd77.0.
-	m.CPU.SetIRQ(3)
-	m.CPU.Run(bootIRQServiceCost)
-	m.CPU.SetIRQ(0)
-
-	lb := emutest.NewLoopBreaker(bootBreakThresh)
-	for done := 0; done < maxCycles; done += bootChunkCycles {
-		m.CPU.Run(bootChunkCycles)
-		lb.Check(m.CPU.Reg(cpu.PC), m.CPU.SetReg)
-		m.pumpTimer()
-		if m.FrontPanel.Consumed() {
-			return true
-		}
-	}
-	return m.FrontPanel.Consumed()
+// PressKey presses and releases a front-panel key. The firmware has then queued
+// it, but not necessarily acted on it.
+func (m *Machine) PressKey(k device.PanelKey) {
+	m.MMIO.Panel.Press(k)
+	m.RunHPIB(keyHold, nil)
+	m.MMIO.Panel.Release(k)
+	m.RunHPIB(keyHold, nil)
 }
 
-// PressKey injects a single matrix-bit press AND sets the two RAM gate
-// bits the operating tick checks before dispatching the key:
-//
-//	0xFFBC67 bit 0  ← IRQ3 sets this naturally ("key flag")
-//	0xFFBC67 bit 1  ← gate at PC 0x18F5E (`btst.b 0x1, 0xbc67.w`)
-//	0xFFB072 bit 14 ← gate at PC 0x18F66 (`btst.b 0xe, 0xb072.w`)
-//
-// The two gate bits are NEVER set anywhere in the Rev L firmware (zero
-// `bset` references). In real hardware they must be set by the front-
-// panel μC writing to RAM as a bus master after debouncing/validating
-// a key — our μC model is a passive MMIO target, so we model the
-// effect here.
-//
-// Empirically, with both gate bits forced + any
-// matrix bit + IRQ3, the operating tick enters the matrix-dispatch
-// path at 0x18F66 and touches 2 of the 15 fcn.520-clear cells
-// (0xFFB20E + 0xFFBF01). Per-key differentiation isn't yet observed —
-// more downstream state is gated. PressKey is the canonical
-// experiment harness for finding that state.
-func (m *Machine) PressKey(byteIdx, bit int) {
-	m.FrontPanel.SetBit(byteIdx, bit)
-
-	// μC RAM-master side effects: set the gate bits the operating tick
-	// downstream tests.
-	v67 := byte(m.Bus.Read(0xFFBC67, bus.Byte)) | 0x02
-	m.Bus.Write(0xFFBC67, bus.Byte, uint32(v67))
-	v72 := uint32(m.Bus.Read(0xFFB072, bus.Word)) | 0x4000
-	m.Bus.Write(0xFFB072, bus.Word, v72)
-
-	// Fire IRQ3 so the handler sets bc67.0.
-	m.CPU.SetIRQ(3)
-	m.CPU.Run(bootIRQServiceCost)
-	m.CPU.SetIRQ(0)
+// TurnKnob turns the front-panel knob, clockwise if steps is positive, and runs
+// until the firmware has counted the steps.
+func (m *Machine) TurnKnob(steps int) {
+	m.MMIO.Panel.Turn(steps)
+	m.RunHPIB(keyHold*(1+max(steps, -steps)/10), func() bool { return m.MMIO.Panel.Turning() == 0 })
 }

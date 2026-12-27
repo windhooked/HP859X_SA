@@ -27,10 +27,11 @@ This starts the emulator with test signals on its input.
 
 To see the instrument's own screen in a window and press its keys, run `make gui`
 (no Bun needed). On Linux, first install the
-[libraries for Ebitengine](https://ebitengine.org/en/documents/install.html). The keys
-are in [docs/KEYBOARD_MAP.md](docs/KEYBOARD_MAP.md).
+[libraries for Ebitengine](https://ebitengine.org/en/documents/install.html). Click the
+keys beside the screen, and turn the mouse wheel for the knob. Your keyboard works as the
+instrument's external keyboard: [docs/KEYBOARD_MAP.md](docs/KEYBOARD_MAP.md).
 
-![The instrument's own screen, drawn by the original firmware](screens/freq_menu.png)
+![The instrument's screen, drawn by the original firmware, and its front panel](screens/gui_panel.png)
 
 ## Use it with a real analyzer
 

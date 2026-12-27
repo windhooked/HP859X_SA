@@ -25,18 +25,17 @@ func TestBootToOperatingWithSweep(t *testing.T) {
 	m.MMIO.Sweep.Spectrum.Signals = []analog.Signal{{Hz: 1.45e9, DBm: -30}}
 	m.BootToOperatingWithSweep(220_000_000)
 
-	// The firmware's own end-of-sweep IRQ handler must raise the sweep-done flag
-	// (befa bit13) — i.e. a sweep completes without us forcing the flag. The
-	// flag is TRANSIENT (the operating loop clears it at 0x121CA when it
-	// processes the sweep), so sample across a short window rather than at one
-	// arbitrary instant.
+	// The firmware's own end-of-sweep handler must raise the sweep-done flag (befa
+	// bit 13). The operating loop often clears it within a few hundred cycles, so
+	// watch for the write.
 	seen := false
-	for i := 0; i < 200 && !seen; i++ {
-		m.BootToOperatingWithSweep(100_000)
-		if uint16(m.Bus.Read(0xFFBEFA, bus.Word))&0x2000 != 0 {
+	m.Bus.OnWrite = func(addr uint32, sz bus.Size, val uint32) {
+		if addr == 0xFFBEFA && (sz == bus.Byte && val&0x20 != 0 || sz == bus.Word && val&0x2000 != 0) {
 			seen = true
 		}
 	}
+	m.BootToOperatingWithSweep(5_000_000)
+	m.Bus.OnWrite = nil
 	if !seen {
 		t.Errorf("befa bit13 (sweep-done) never observed across the window — sweep did not complete")
 	}

@@ -2,8 +2,9 @@
 
 > **★ CORRECTED 2026-12-27: the front panel has its own key matrix.** The keys are at `0xFFF400` and the
 > knob is in `0xFFF300` bits 14–15, both scanned by the timer interrupt: [HARDWARE.md](HARDWARE.md) §5.1a.
-> `0xEF8000` is only the **external** keyboard. The scan codes below are right, and the emulator still
-> sends its keys this way; "front panel" below means the functions that keyboard can reach.
+> `0xEF8000` is only the **external** keyboard. The scan codes below are right; "front panel" below means
+> the functions that keyboard can reach. In `make gui` the computer's keyboard is the external keyboard,
+> and the panel beside the screen has the real front-panel keys and the knob.
 
 The front panel — softkeys, menu keys, and the RPG knob — is driven over the
 **AT Set-2 keyboard serial channel** at `0xEF8000/0xEF8002` (IRQ4), the SAME line

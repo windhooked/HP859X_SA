@@ -167,6 +167,9 @@ type HP8593AMMIO struct {
 	// See gpib.go + docs/HPIB_E2E_FLOW.md.
 	GPIB *GPIBController
 
+	// Panel is the front panel's keys and knob, at 0xFFF400 and 0xFFF300.
+	Panel FrontPanel
+
 	// HPIBTx, if non-nil, is called whenever the firmware writes a data byte
 	// to the secondary HP-IB output register at 0xFFF122 (separate from the
 	// TMS9914A CDOR at 0x60E — the real firmware TX path is through the parallel
@@ -339,6 +342,8 @@ func (m *HP8593AMMIO) writeAnalogControl(addr uint32, v uint16) {
 		m.Sweep.adcInput = v
 	case sweepStatusOffset:
 		m.sweepControl = v
+	case frontPanelOffset:
+		m.Panel.write(v)
 	case 0x740:
 		m.NBW.write(v)
 	case 0x750:
@@ -503,6 +508,9 @@ func (m *HP8593AMMIO) Read(addr uint32, sz bus.Size) uint32 {
 		}
 		if addr == sweepStatusOffset {
 			return m.sweepStatus()
+		}
+		if addr == frontPanelOffset {
+			return uint32(m.Panel.columns())
 		}
 		// Display data port (0x5FE): the read FIFO, filled by RD (the POST
 		// display-RAM test at ROM 0xD6B2) and RPR (the trace pattern pointer).

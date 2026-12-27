@@ -11,7 +11,7 @@ To check something new, prefer a Go test or a watchpoint in the GDB server
 
 | Tool | What it does |
 |---|---|
-| [gui](gui/main.go) | The live instrument in a window (`make gui`). Keys: [docs/KEYBOARD_MAP.md](../docs/KEYBOARD_MAP.md). |
+| [gui](gui/main.go) | The live instrument in a window with its front panel (`make gui`). Keyboard: [docs/KEYBOARD_MAP.md](../docs/KEYBOARD_MAP.md). |
 | [saweb](saweb/main.go) | A browser interface for the real instrument or the emulator (`make web`): [docs/WEB_UI.md](../docs/WEB_UI.md). |
 | [gdbserver](gdbserver/main.go) | The running firmware as a GDB target, with watchpoints (`make gdb`). |
 | [gpibserver](gpibserver/main.go) | The emulator without a window, with its HP-IB connector on a network port. `-demo` adds test signals. [trace859x.py](../pkg/859x/trace859x.py) uses it. |

@@ -107,7 +107,7 @@ func main() {
 	img, _ := romloader.LoadDir("hp8593a_eeproms")
 	rf := newLogDev(0x200000, &rfifMock{a3c: a3c})
 	pit := newLogDev(0xEF8000, bus.NewRAM(0x100))
-	fp := newLogDev(0xEF4000, device.NewFrontPanel())
+	clock := newLogDev(0xEF4000, device.NewClock())
 	mm := newLogDev(0xFFF000, device.NewHP8593AMMIO()) // real SCI/sweep overrides
 
 	faults := map[uint32]int{}
@@ -115,7 +115,7 @@ func main() {
 	b.OnFault = func(addr uint32, sz bus.Size, w bool) uint32 { faults[addr]++; return 0 }
 	b.Map(0x000000, uint32(len(img)), "ROM", bus.NewROM(img))
 	b.Map(0x200000, 0x10000, "RFIF", rf)
-	b.Map(0xEF4000, 0x20, "FrontPanel", fp)
+	b.Map(0xEF4000, 0x20, "Clock", clock)
 	b.Map(0xEF8000, 0x100, "PIT", pit)
 	b.Map(0xFEC000, 0x4000, "TestRAM", bus.NewRAM(0x4000))
 	b.Map(0xFF0000, 0xF000, "RAM", bus.NewRAM(0xF000))
@@ -135,7 +135,7 @@ func main() {
 	}
 
 	fmt.Printf("a3c=%X cycles=%d finalPC=%06X\n", a3c, cycles, c.Reg(cpu.PC))
-	for _, d := range []*logDev{rf, fp, pit, mm} {
+	for _, d := range []*logDev{rf, clock, pit, mm} {
 		report(d)
 	}
 	fmt.Println("=== unmapped (OnFault) reads/writes ===")

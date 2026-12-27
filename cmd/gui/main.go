@@ -1,7 +1,9 @@
 // Command gui is a live Ebiten window for the virtual HP 8593A: it boots the
 // real Rev L firmware from reset, renders the HD63484 frame buffer like the
-// instrument's CRT, and mirrors the real keyboard path:
+// instrument's CRT, and gives it the real instrument's two sets of keys:
 //
+//   - Front panel, right of the screen: click a key, and turn the mouse wheel for
+//     the knob (or click its right and left half).
 //   - AT keyboard (external keyboard, rear-panel EXT KEYBOARD connector):
 //     alphanumeric and function keys are translated to AT Set-2 scan codes and
 //     injected into the MC68230 PIT receiver (0xEF8002/0xEF8000), triggering
@@ -42,6 +44,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"github.com/windhooked/HP859X_SA/cmd/gui/keypad"
 	"github.com/windhooked/HP859X_SA/internal/emutest"
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 	"github.com/windhooked/HP859X_SA/pkg/emu/device"
@@ -197,6 +200,7 @@ type game struct {
 	fb      *ebiten.Image
 	lastKey string
 	lastMsg string // status message shown in title bar (e.g. save result)
+	panel   panel
 
 	// byCmd selects the by-command coloured diagnostic view (legend strip) vs
 	// the realistic monochrome amber CRT view (default). Toolbar / Ctrl+V.
@@ -373,6 +377,8 @@ func (g *game) Update() error {
 		}
 	}
 
+	g.panel.update(g)
+
 	// ── Host shortcuts (Ctrl held) ──────────────────────────────────────────
 	if ebiten.IsKeyPressed(ebiten.KeyControlLeft) || ebiten.IsKeyPressed(ebiten.KeyControlRight) {
 		if inpututil.IsKeyJustPressed(ebiten.KeyS) {
@@ -451,6 +457,8 @@ func (g *game) Draw(screen *ebiten.Image) {
 	op.GeoM.Translate(0, toolbarH)
 	screen.DrawImage(g.fb, op)
 
+	g.panel.draw(screen, b.Dx())
+
 	msg := ""
 	if g.lastMsg != "" {
 		msg = "  |  " + g.lastMsg
@@ -463,9 +471,9 @@ func (g *game) Draw(screen *ebiten.Image) {
 func (g *game) Layout(int, int) (int, int) {
 	if g.fb != nil {
 		b := g.fb.Bounds()
-		return b.Dx(), b.Dy() + toolbarH
+		return b.Dx() + keypad.Width, max(b.Dy(), keypad.Height) + toolbarH
 	}
-	return device.DisplayWidth, device.DisplayHeight + toolbarH
+	return device.DisplayWidth + keypad.Width, device.DisplayHeight + toolbarH
 }
 
 func main() {
@@ -515,9 +523,9 @@ func main() {
 		log.Printf("HP-IB on %s (Prologix commands), address %d", g.gpib.Addr(), machine.DefaultHPIBAddress)
 	}
 
-	// The scanout is 1024 px wide × 256 lines (+ toolbar). Show it at 1× width;
-	// the window is resizable and Layout adapts to the actual render size.
-	ebiten.SetWindowSize(1024, 256+toolbarH+138)
+	// Show the 512 × 256 scanout, the panel and the toolbar at 1.5 times their
+	// size. The window is resizable.
+	ebiten.SetWindowSize((512+keypad.Width)*3/2, (keypad.Height+toolbarH)*3/2)
 	ebiten.SetWindowTitle("HP 8593A — booting…")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	if err := ebiten.RunGame(g); err != nil {

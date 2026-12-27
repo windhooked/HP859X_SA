@@ -5,19 +5,16 @@
 // gate cells), this probe runs the operating loop the way real hardware would:
 //
 //   - boot naturally to the operating loop,
-//   - inject a real front-panel key event via the FrontPanel device,
-//   - then pump a NATURAL run loop — periodic IRQ5 timer ticks, IRQ3 delivered
-//     whenever the device has a key pending, and the boot LoopBreaker — with NO
-//     forced PC and NO forced bc67.1 / b072.14 gate bits.
+//   - hold down the front panel's FREQUENCY key,
+//   - then pump a NATURAL run loop — periodic IRQ5 timer ticks, which
+//     scan the keys, and the boot LoopBreaker — with NO forced PC.
 //
-// It answers the central Path B question empirically: does the natural
-// operating loop iterate through fcn.18568 at all (and thus call the
-// matrix-read routine 0x3AB52 → FrontPanel.Consumed()), or is the post-boot
-// CPU parked in the analog-bus poll loop at 0x5E5FA forever?
+// It answers whether the natural operating loop iterates through fcn.18568 at
+// all, or whether the CPU is parked in a poll loop such as 0x5E5FA.
 //
 // Output: a PC-region histogram over the whole post-boot run, landmark
-// visit counts, a bc67 (key flag) timeline, and whether the firmware ever
-// consumed the injected key.
+// visit counts, a bc67 (clock tick flag) timeline, and whether the firmware
+// took the key.
 package main
 
 import (
@@ -28,6 +25,7 @@ import (
 	"github.com/windhooked/HP859X_SA/internal/emutest"
 	"github.com/windhooked/HP859X_SA/pkg/emu/bus"
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
+	"github.com/windhooked/HP859X_SA/pkg/emu/device"
 	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
@@ -487,11 +485,9 @@ func main() {
 	fmt.Printf("post-boot $bb54 (DLP symtab) = %#x  $bb4e (heap ptr) = %#x  $bff1 = %#x\n",
 		m.Bus.Read(0xFFBB54, bus.Long), m.Bus.Read(0xFFBB4E, bus.Long), m.Bus.Read(0xFFBFF1, bus.Byte))
 
-	// Inject a real key matrix. Bit (byte 0, bit 0) — any single key; we only
-	// care whether the firmware's natural chain reads + dispatches it.
 	if !*noKey {
-		m.FrontPanel.SetBit(0, 0)
-		fmt.Printf("injected key matrix (byte0 bit0); FrontPanel.Pending()=%v\n\n", m.FrontPanel.Pending())
+		m.MMIO.Panel.Press(device.KeyFrequency)
+		fmt.Printf("holding FREQUENCY\n\n")
 	} else {
 		fmt.Printf("(-nokey) isolating boot stall; no key injected\n\n")
 	}
@@ -509,21 +505,11 @@ func main() {
 	var bc67Set, bc67Clear int
 	prevBC67 := byte(m.Bus.Read(0xFFBC67, bus.Byte))
 	var bc67Transitions []string
-	consumedAt := -1
-	irq3Deliveries := 0
+	takenAt := -1
 
 	lb := emutest.NewLoopBreaker(50)
 	samples := 0
 	for done := 0; done < *runCycles; done += chunkCycles {
-		// Deliver IRQ3 while the device has a key pending (the device cannot
-		// assert it itself). This is the natural front-panel interrupt.
-		if m.FrontPanel.Pending() {
-			m.CPU.SetIRQ(3)
-			m.CPU.Run(irqServiceCost)
-			m.CPU.SetIRQ(0)
-			irq3Deliveries++
-		}
-
 		m.CPU.Run(chunkCycles)
 		pc := m.CPU.Reg(cpu.PC)
 		lb.Check(pc, m.CPU.SetReg)
@@ -556,8 +542,8 @@ func main() {
 			prevBC67 = bc
 		}
 
-		if consumedAt < 0 && m.FrontPanel.Consumed() {
-			consumedAt = done
+		if takenAt < 0 && m.Bus.Read(0xFFBB5E, bus.Word) != 0 {
+			takenAt = done
 		}
 
 		if (done/chunkCycles)%irq5EveryNChunks == 0 {
@@ -569,12 +555,10 @@ func main() {
 
 	fmt.Printf("=== run summary (%d samples over %dM cycles) ===\n", samples, *runCycles/1_000_000)
 	fmt.Printf("final PC          = %#06x\n", m.CPU.Reg(cpu.PC))
-	fmt.Printf("IRQ3 deliveries   = %d\n", irq3Deliveries)
-	fmt.Printf("FrontPanel.Consumed = %v", m.FrontPanel.Consumed())
-	if consumedAt >= 0 {
-		fmt.Printf("  (first at %dM cycles)\n", consumedAt/1_000_000)
+	if takenAt >= 0 {
+		fmt.Printf("key taken at %dM cycles\n", takenAt/1_000_000)
 	} else {
-		fmt.Printf("  (NEVER — firmware never read the matrix)\n")
+		fmt.Printf("key not taken\n")
 	}
 	fmt.Printf("bc67 bit0 set %d times, cleared %d times\n", bc67Set, bc67Clear)
 	fmt.Printf("$bf12 timer: start=%d min=%d max=%d (advance=%d)\n\n",

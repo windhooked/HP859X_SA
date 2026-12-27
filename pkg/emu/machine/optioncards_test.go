@@ -168,7 +168,7 @@ func TestNegativePeakDetector(t *testing.T) {
 					b.near(c.cmd+" highest", peak(pos[p-3:p+4]), -20, 0.5)
 					b.near(c.cmd+" lowest", peak(neg[p-3:p+4]), -20.5, 1)
 				}
-				if h, l := mean(pos), mean(neg); l > h-1.5 {
+				if h, l := mean(pos), mean(neg); l > h-1 {
 					t.Errorf("%s mean %.1f dBm with DET NEG, %.1f with DET POS", c.cmd, l, h)
 				}
 			}

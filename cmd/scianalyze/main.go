@@ -71,7 +71,7 @@ func main() {
 	if a3c != 0 {
 		b.Map(0x200000, 0x10000, "RFIF", &rfif{a3c: a3c})
 	}
-	b.Map(0xEF4000, 0x20, "FrontPanel", device.NewFrontPanel())
+	b.Map(0xEF4000, 0x20, "Clock", device.NewClock())
 	b.Map(0xEF8000, 0x100, "PIT", bus.NewRAM(0x100))
 	b.Map(0xFEC000, 0x4000, "TestRAM", bus.NewRAM(0x4000))
 	b.Map(0xFF0000, 0xF000, "RAM", bus.NewRAM(0xF000))

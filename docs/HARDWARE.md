@@ -46,7 +46,7 @@ HP-IB in [HPIB_9914.md](HPIB_9914.md), and the external keyboard in [KEYBOARD_MA
 | `0x200000–0x20FFFF` | 64 KB | **CalNVRAM** (A16A1 battery-backed cal SRAM; U114 PAL `LCAL`) | `device.CalNVRAM` | MODELED (blank, or real data with `LoadCalDump`) |
 | `0x2FC000–0x2FFFFF` | 16 KB | **CalRAM** (cal-data working buffer / scratch) | `bus.RAM` | MODELED (RAM) |
 | `0x320000–0x32000F` | 16 B | **A16 write-address latch** (POST address-decoder readback) | `mmio.AddrLatch()` | MODELED |
-| `0xEF4000–0xEF401F` | 32 B | **Clock chip** (battery-backed, BCD; PAL `LRTC`; IRQ3). No keys here. | `device.FrontPanel` | MODELED (§6.4) |
+| `0xEF4000–0xEF401F` | 32 B | **Clock chip** (battery-backed, BCD; PAL `LRTC`; IRQ3). No keys here. | `device.Clock` | MODELED (§6.4) |
 | `0xEF8000–0xEF80FF` | 256 B | **External keyboard** receiver in the MC68230 (AT scan codes; PAL `LKBD`; IRQ4) | `device.ATKeyboard` | MODELED (§6.4b) |
 | `0xFC0000–0xFEBFFF` | 176 KB | **DLPRAM** (DLP heap + symbol table; `$bb4e`/`$bb54`) | `bus.RAM` | MODELED (RAM) |
 | `0xFEC000–0xFEFFFF` | 16 KB | **TestRAM** (lower half of the march-test range) | `bus.RAM` | MODELED (RAM) |
@@ -135,11 +135,10 @@ registers.
 
 ### 5.1a Front-panel keys and knob `0x400`, `0x300`
 
-**Found 2026-12-27.** `0x400` is not a sweep DAC: it is the front-panel key matrix, and `0x300` also
-carries the knob. The timer interrupt scans both (ROM `0x3EFC`–`0x4086`). Checked by giving a copy of
-the emulator these inputs. The digits, units GHz and MHz, step keys, softkeys 1 and 6 and every menu
-key did what the table says, and 20 knob steps one way and back moved the centre frequency from 300 to
-299 MHz and back. The other entries come from the firmware's key records.
+**MODELED** (`device.FrontPanel`, `frontpanel.go`; corrected 2026-12-27, this was taken for a sweep DAC).
+`0x400` is the front-panel key matrix, and `0x300` also carries the knob. The timer interrupt scans both
+(ROM `0x3EFC`–`0x4086`). Press keys with `Machine.PressKey` and turn the knob with `Machine.TurnKnob`, or
+use `MMIO.Panel` directly. Test: `TestFrontPanel`.
 
 | Register | Read | Write |
 |---|---|---|
@@ -154,17 +153,17 @@ equal scans, and queues the key number, row × 8 + column. Key *n* runs the firm
 | 0 | CONFIG | SAVE | RECALL | GHz | MHz | kHz | Hz | PRESET |
 | 1 | MODE | TRIG | DISPLAY | 9 | 6 | 3 | − | step up |
 | 2 | PEAK SEARCH | BW | TRACE | 8 | 5 | 2 | . | step down |
-| 3 | MKR FCTN | AUTO COUPLE | MKR → | 7 | 4 | 1 | 0 | next window |
+| 3 | MKR FCTN | AUTO COUPLE | MKR → | 7 | 4 | 1 | 0 | window NEXT |
 | 4 | SWEEP | softkey 1 | softkey 2 | softkey 3 | softkey 4 | softkey 5 | softkey 6 | MKR |
 | 5 | AUX CTRL | MEAS/USER | CAL | COPY | SGL SWP | FREQUENCY | SPAN | AMPLITUDE |
-| 6 | window on | window key, not identified | HOLD | next window | – | – | – | – |
+| 6 | window ON | window ZOOM | – | – | – | – | – | – |
 
-From the records alone: SGL SWP (`S2`), HOLD (`HD`) and the window keys (`__WN_ON`, `WINNEXT`). kHz and Hz
-are inferred from the order of the unit keys, and softkeys 2–5 from the firmware's number range (33–38).
+Numbers 0–49 are exactly the 50 keys on the front of the 8593E. `+dBm`, `-dBm`, `mV` and `µV` share the
+unit keys in that order, Hz is also ENTER, − is also BK SP, and CONFIG is also LOCAL. Window ZOOM has no
+fixed record; the firmware defines it when it opens windows (`KEYDEF 8049`, ROM `0x604D7`). Records exist
+for 50 (HOLD) and 51 (next window) too, but this front panel has no such keys.
 
-**GAP:** the emulator does not model this. `0x400` returns what was last written, which the firmware
-takes for CONFIG held down (`bb5e` = `0xFFFF`); this does not change the boot screen. The GUI
-sends its keys through the external keyboard port instead (§6.4b).
+The knob gives one step at a time. The step stays in `0x300` until the firmware writes bit 8 of `0x400`.
 
 ### 5.2 HD63484 ACRTC display (offsets `0x5FC–0x5FF`) — see §7
 
@@ -309,18 +308,15 @@ The chip of §5.3 together with a bus controller: `Write` and `StartRead` queue 
 is a device clear, `GoToLocal` returns the instrument to local, `Received` gives the reply. A device clear
 also presets the instrument; the firmware does that.
 
-### 6.4 FrontPanel — the clock chip (`frontpanel.go`, `NewFrontPanel()`)
-The name is historic: this window holds only the clock (OKI MSM6242 class). Registers are at odd
-offsets, one BCD digit each: seconds `0x01/03`, minutes `0x05/07`, hours `0x09/0B`, day `0x0D/0F`, month
-`0x11/13`, year `0x15/17` (units first), and control at `0x1B`, `0x1D`, `0x1F` (`0x1B` bit 1 = busy, always
-clear). `SetRTC(time.Time)` sets it; the default is 1998-06-15 12:00. **MODELED.**
-
-`InjectMatrix`, `SetBit`, `Release` and `Pending` date from when keys were thought to be here. They put
-values in the clock's registers and cannot press a key; the real keys are in §5.1a.
+### 6.4 Clock — the clock chip (`clock.go`, `NewClock()`)
+An OKI MSM6242-class chip. Registers are at odd offsets, one BCD digit each: seconds `0x01/03`, minutes
+`0x05/07`, hours `0x09/0B`, day `0x0D/0F`, month `0x11/13`, year `0x15/17` (units first), and control at
+`0x1B`, `0x1D`, `0x1F` (`0x1B` bit 1 = busy, always clear). `SetTime` sets it; the default is 1998-06-15
+12:00, and it does not advance. **MODELED.**
 
 ### 6.4b ATKeyboard — external AT keyboard receiver (`atkeyboard.go`, `NewATKeyboard()`)
-Backs `0xEF8000–0xEF80FF`. The GUI and the tests press keys here, because the firmware gives most
-front-panel functions a key on the external keyboard ([KEYBOARD_MAP.md](KEYBOARD_MAP.md)). Byte-inject
+Backs `0xEF8000–0xEF80FF`. The GUI sends the computer's keyboard here; the firmware gives many
+front-panel functions a key on it ([KEYBOARD_MAP.md](KEYBOARD_MAP.md)). Byte-inject
 AT Set-2 scan codes: `0xEF8002` bit 1 = data-ready (status); `0xEF8000` = scan-code byte (consumed
 on read). `Enqueue(ATMake(k)...)`/`ATBreak(k)` push make/break sequences; `Pending()` gates IRQ4.
 Full Set-2 table (`atSet2`) + `ATKey` enum (A-Z, 0-9, punctuation, F1-F12, arrows, numpad). MODELED.
@@ -462,7 +458,6 @@ effect on the picture). Any un-allowlisted control register **panics**.
 
 | Area | Status | Note |
 |---|---|---|
-| Front-panel key matrix and knob | GAP | `0x400` and `0x300` bits 14–15, §5.1a. Keys go through the external keyboard port instead. |
 | Digital demodulator (151) | partial | Fast sweeps only; no demodulation (§6.1). |
 | `DRTS` card (`0x768`/`0x76A`) | not fitted | The only option marked absent; see [HPIB_9914.md](HPIB_9914.md). |
 | HP-IB serial and parallel poll | GAP | §5.3. |
@@ -485,7 +480,7 @@ here before, are modelled. The ADC limits at preset: ground must read `0x005`–
   **`BootToOperatingWithSweep(maxCycles)`** also runs the sweep hardware, so the firmware sweeps and
   **draws the trace**. Use this for a live instrument.
 - **`Machine.HPIBWrite` / `HPIBQuery`** send commands and read replies; **`Machine.LoadCalDump`** loads a
-  real unit's calibration.
+  real unit's calibration. **`PressKey` / `TurnKnob`** work the front panel.
 - Phase gates (in `internal/emutest` + `pkg/emu/machine`): DiffCores (Musashi==Unicorn prologue),
   boot milestones, `TestMachineBootScreen` (pixel-compares the 512×384 golden),
   `TestPOSTSelfTestPasses` (asserts POST `0x0000`).
