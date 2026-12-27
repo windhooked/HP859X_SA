@@ -4,15 +4,21 @@
 	import { lab } from '#lib/lab.svelte';
 	import ReceiverPlot from '#lib/plot/ReceiverPlot.svelte';
 	import Waterfall from '#lib/plot/Waterfall.svelte';
+	import { inUse, type Use } from '#lib/sa/reception';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import DecodedView from './DecodedView.svelte';
 	import DigitalPlots from './DigitalPlots.svelte';
 	import ReceiverControls from './ReceiverControls.svelte';
+	import ReceiverData from './ReceiverData.svelte';
 	import ReceiverDigital from './ReceiverDigital.svelte';
 	import ReceiverSound from './ReceiverSound.svelte';
 
 	const r = $derived(lab.server?.receiver);
 	const radio = lab.radio;
-	let tab = $state('Sound');
+	let tab = $state<Use>('Sound');
+	/** what the plots show */
+	const use = $derived(tab === 'Digital' && !r?.analyse ? 'Sound' : tab);
+	const USES = { Sound: 'What you hear', Digital: 'What is measured', Data: 'What is decoded' };
 
 	/** What keeps the analyzer from feeding the receiver, if anything does. */
 	const disturbed = $derived.by(() => {
@@ -53,20 +59,22 @@
 		</div>
 	{/if}
 	<div class="flex min-h-0 flex-1">
-		<aside class="w-[19rem] shrink-0 overflow-y-auto border-r bg-card" aria-label="Receiver settings"><ReceiverControls receiver={r} /></aside>
+		<aside class="w-[19rem] shrink-0 overflow-y-auto border-r bg-card" aria-label="Receiver settings"><ReceiverControls receiver={r} {use} /></aside>
 		<main class="flex min-w-0 flex-1 flex-col bg-card">
 			{#if r.on && radio.history.length > 0}
 				<div class="flex min-h-9 shrink-0 items-center gap-x-4 px-3 py-1.5 text-xs">
-					<span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-white/20"></span>{r.analyse ? 'What is measured' : 'What you hear'}</span>
-					{#if r.analyse && radio.digital.at(-1)?.locked === false}
+					{#if inUse(r, use)}<span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-white/20"></span>{USES[use]}</span>{/if}
+					{#if use === 'Digital' && radio.digital.at(-1)?.locked === false}
 						<span class="flex items-center gap-1.5" role="status"><TriangleAlert class="size-3.5 text-warning" />The settings do not match the signal</span>
 					{/if}
 					<span class="flex-1 text-right text-muted-foreground">{r.link}, tuner {r.tuner}</span>
 				</div>
-				<div class="flex min-h-0 flex-1"><ReceiverPlot receiver={r} /></div>
+				<div class="flex min-h-0 flex-1"><ReceiverPlot receiver={r} {use} /></div>
 				<div class="flex min-h-0 flex-1 border-t">
-					{#if r.analyse}
+					{#if use === 'Digital'}
 						<DigitalPlots result={radio.digital.at(-1)} />
+					{:else if use === 'Data'}
+						<DecodedView receiver={r} />
 					{:else}
 						<Waterfall history={radio.history} bind:hover={radio.hover} unit="dB" />
 					{/if}
@@ -77,14 +85,15 @@
 				</div>
 			{/if}
 		</main>
-		<aside class="flex w-80 shrink-0 flex-col border-l bg-card" aria-label="Sound, recording and digital signals">
+		<aside class="flex w-80 shrink-0 flex-col border-l bg-card" aria-label="Sound, recording, digital signals and data">
 			<Tabs.Root bind:value={tab} class="min-h-0 flex-1 gap-0">
 				<Tabs.List variant="line" class="w-full shrink-0 border-b px-1">
-					{#each ['Sound', 'Digital'] as t (t)}<Tabs.Trigger value={t} class="px-1 text-xs">{t}</Tabs.Trigger>{/each}
+					{#each Object.keys(USES) as t (t)}<Tabs.Trigger value={t} class="px-1 text-xs">{t}</Tabs.Trigger>{/each}
 				</Tabs.List>
 				<div class="min-h-0 flex-1 overflow-y-auto">
 					<Tabs.Content value="Sound"><ReceiverSound receiver={r} /></Tabs.Content>
 					<Tabs.Content value="Digital"><ReceiverDigital receiver={r} /></Tabs.Content>
+					<Tabs.Content value="Data"><ReceiverData receiver={r} /></Tabs.Content>
 				</div>
 			</Tabs.Root>
 		</aside>

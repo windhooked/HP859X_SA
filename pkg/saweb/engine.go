@@ -88,6 +88,7 @@ type Engine struct {
 	recorder  *recorder
 	scan      *Scan
 	subs      map[*subscriber]bool
+	decoded   []Decoded // the last ones
 	seq       int
 }
 
@@ -384,13 +385,19 @@ func (e *Engine) sendState() {
 // subscriber is one open browser page. A page that is too slow misses traces, but
 // always gets the latest one and the latest state.
 type subscriber struct {
-	mu    sync.Mutex
+	wake chan struct{}
+	mu   sync.Mutex
+	news
+}
+
+// news is what a subscriber has not seen yet.
+type news struct {
 	state *State
 	trace *Trace
 	parts []*ScanPart
 	heard *Reception
 	found *DigitalResult
-	wake  chan struct{}
+	said  []Decoded
 }
 
 func (e *Engine) subscribe() *subscriber {
@@ -399,6 +406,7 @@ func (e *Engine) subscribe() *subscriber {
 	s := &subscriber{wake: make(chan struct{}, 1)}
 	e.subs[s] = true
 	s.putState(e.state)
+	s.putDecoded(e.decoded)
 	return s
 }
 
@@ -423,12 +431,12 @@ func (s *subscriber) putTrace(t *Trace)   { s.put(func() { s.trace = t }) }
 func (s *subscriber) putPart(p *ScanPart) { s.put(func() { s.parts = append(s.parts, p) }) }
 
 // take returns what is new, and forgets it.
-func (s *subscriber) take() (*State, *Trace, []*ScanPart, *Reception, *DigitalResult) {
+func (s *subscriber) take() news {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state, trace, parts, heard, found := s.state, s.trace, s.parts, s.heard, s.found
-	s.state, s.trace, s.parts, s.heard, s.found = nil, nil, nil, nil, nil
-	return state, trace, parts, heard, found
+	n := s.news
+	s.news = news{}
+	return n
 }
 
 // measured passes a measurement of a digital signal on.

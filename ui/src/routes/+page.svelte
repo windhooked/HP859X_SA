@@ -19,6 +19,7 @@
 	import Waterfall from '#lib/plot/Waterfall.svelte';
 	import { INK, TRACE_COLOURS } from '#lib/sa/colours';
 	import { fileName, toCSV } from '#lib/sa/export';
+	import { download } from '#lib/utils';
 	import { formatHz, formatSeconds } from '#lib/sa/units';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -48,13 +49,6 @@
 		return `${range}reference ${s.refLevel} dBm, ${s.dbPerDiv ? `${s.dbPerDiv} dB/div` : 'linear'}, attenuator ${s.attenDb} dB, RBW ${formatHz(s.rbwHz)}, VBW ${formatHz(s.vbwHz)}, sweep ${formatSeconds(s.sweepS)}`.replaceAll('-', '−');
 	});
 
-	function download(blob: Blob, name: string) {
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = name;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-	}
 
 	function saveCSV() {
 		const s = lab.current;

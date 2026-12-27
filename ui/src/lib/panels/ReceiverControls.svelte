@@ -3,18 +3,18 @@
 	import { Switch } from '#lib/components/ui/switch';
 	import { Label } from '#lib/components/ui/label';
 	import { lab } from '#lib/lab.svelte';
-	import { tuningStep } from '#lib/sa/reception';
+	import { tuningStep, type Use } from '#lib/sa/reception';
 	import type { ReceiverState } from '#lib/sa/types';
 	import { formatHz, parseDB, parseHz } from '#lib/sa/units';
 	import Field from './Field.svelte';
 	import Pick from './Pick.svelte';
 	import Section from './Section.svelte';
 
-	let { receiver: r }: { receiver: ReceiverState } = $props();
+	let { receiver: r, use }: { receiver: ReceiverState; use: Use } = $props();
 
 	const viaIF = $derived(r.path === 'if');
 	const s = $derived(lab.server?.settings);
-	const step = $derived(tuningStep(r));
+	const step = $derived(tuningStep(r, use));
 	const dB = (v: number) => `${v} dB`.replace('-', '−');
 	const dBm = (v: number) => `${Number(v.toFixed(2))} dBm`.replace('-', '−');
 	const parsePPM = (text: string) => {

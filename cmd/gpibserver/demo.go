@@ -25,12 +25,37 @@ var demoDigital = []struct {
 	{137.1, -45, linear(sdr.QPSK, 72e3, 0.6)},
 	{392.5, -45, linear(sdr.Pi4PSK, 18e3, 0.35)},
 	{401.5, -45, linear(sdr.BPSK, 9600, 0.5)},
-	{433.9, -45, levels(sdr.OOK, 2000, 0)},
+	{315, -45, levels(sdr.OOK, 2000, 0)},
 	{446.1, -45, levels(sdr.FSK4, 4800, 1944)},
 	{855, -40, linear(sdr.QAM64, 200e3, 0.2)},
 	{860, -42, linear(sdr.QAM16, 100e3, 0.25)},
-	{868.3, -45, levels(sdr.FSK2, 38400, 20e3)},
+	{915, -45, levels(sdr.FSK2, 38400, 20e3)},
 	{1545, -45, linear(sdr.PSK8, 50e3, 0.35)},
+}
+
+// demoBursts are transmitters that send messages, which the page can decode. The names
+// and numbers are made up. The aircraft fly near Windhoek
+// and start again after 10 minutes. No two may have the same frequency, see
+// radio.Transmission.
+var demoBursts = []struct {
+	mhz, dBm float64
+	burst    *radio.Burst
+}{
+	{433.92, -45, radio.OutdoorSensor(0x1A2B, 5)},
+	{433.95, -50, radio.OutdoorSensor(0x0C3D, 7)},
+	{868.3, -45, radio.IndoorSensor(17, 4)},
+	{439.9875, -45, radio.Pager(1200, 6,
+		radio.Page{Address: 1234567, Text: "TEST 1: PUMP 3 PRESSURE LOW"},
+		radio.Page{Address: 200008, Text: "Test 2: meeting moved to 14:30"},
+		radio.Page{Address: 1999997, Text: "Test 3: all clear"})},
+	{1090, -45, aircraft(0x201001, "DEMO101", -22.10, 17.20, 34000, 450, 160, 0)},
+	{1090.03, -52, aircraft(0x201002, "DEMO22", -22.90, 16.60, 12000, 280, 45, -900)},
+	{1089.96, -54, aircraft(0x201003, "TEST7", -22.45, 17.60, 6500, 140, 270, 300)},
+}
+
+func aircraft(address uint32, flight string, lat, lon, feet, knots, track, climb float64) *radio.Burst {
+	return radio.ADSB(radio.Aircraft{Address: address, Flight: flight, Lat: lat, Lon: lon, AltitudeFeet: feet,
+		Knots: knots, TrackDegrees: track, ClimbFeetMin: climb}, 600)
 }
 
 func linear(m sdr.Modulation, symbolRate, rollOff float64) radio.Digital {
@@ -76,6 +101,10 @@ func demoTransmissions(t time.Duration) []radio.Transmission {
 	for _, x := range demoDigital {
 		add(x.mhz*1e6, x.dBm, "")
 		out[len(out)-1].Digital = &x.digital
+	}
+	for _, x := range demoBursts {
+		add(x.mhz*1e6, x.dBm, "")
+		out[len(out)-1].Burst = x.burst
 	}
 	hop := math.Mod(math.Floor(s*4)*37, 79) // a new channel 4 times a second
 	add((2402+hop)*1e6, -40, "")

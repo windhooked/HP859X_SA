@@ -7,7 +7,7 @@ import { findPeaks, highest } from './sa/peaks';
 import { readRecording, type Recording } from './sa/recording';
 import { fromScan, fromTrace, indexAt, lastX, resample, xAt, type Spectrum } from './sa/spectrum';
 import { Radio } from './radio.svelte';
-import type { Change, ReceiverChange, DigitalResult, Reception, Scan, ScanPart, ScanRequest, ServerState, Trace } from './sa/types';
+import type { Change, ReceiverChange, Decoded, DigitalResult, Reception, Scan, ScanPart, ScanRequest, ServerState, Trace } from './sa/types';
 
 export type Source = 'live' | 'scan' | 'recording';
 export type TraceName = 'live' | 'max' | 'min' | 'average' | 'reference';
@@ -192,6 +192,9 @@ class Lab {
 		});
 		on<Reception>('receiver', (r) => this.radio.feed(r));
 		on<DigitalResult>('digital', (d) => this.radio.measured(d));
+		on<Decoded[]>('decoded', (list) => this.radio.addDecoded(list));
+		// The server begins with the messages so far, also after a lost connection.
+		events.onopen = () => (this.radio.decoded = []);
 		on<ScanPart>('scan', (p) => this.#scanPart(p));
 		events.onerror = () => (this.online = false);
 		return () => events.close();

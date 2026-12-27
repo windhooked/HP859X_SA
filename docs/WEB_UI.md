@@ -16,11 +16,12 @@ preparation. The page connects by itself once the emulator has started, after ab
 10 seconds. Ctrl+C stops both programs.
 
 The emulator gets test signals on its input: radio stations that play a tune, a
-transmitter that keys on and off, digital transmitters, and a hopping signal. A simulated
-radio receiver is connected to its IF output, so everything under
+transmitter that keys on and off, digital transmitters, sensors, aircraft and a pager
+transmitter with made-up messages, and a hopping signal. A simulated radio receiver is
+connected to its IF output, so everything under
 [Listen to a signal](#listen-to-a-signal) works too.
 
-| Digital transmitter | At |
+| Transmitter | At |
 |---|---|
 | BPSK, 9600 symbols per second | 401.5 MHz |
 | QPSK, 72,000 | 137.1 MHz |
@@ -28,9 +29,13 @@ radio receiver is connected to its IF output, so everything under
 | 8PSK, 50,000 | 1545 MHz |
 | 16QAM, 100,000 | 860 MHz |
 | 64QAM, 200,000 | 855 MHz |
-| 2FSK, 38,400 | 868.3 MHz |
+| 2FSK, 38,400 | 915 MHz |
 | 4FSK, 4800 | 446.1 MHz |
-| OOK, 2000 | 433.9 MHz |
+| OOK, 2000 | 315 MHz |
+| Two outdoor sensors | 433.92 and 433.95 MHz |
+| An indoor sensor | 868.3 MHz |
+| Three aircraft | 1090 MHz |
+| Pagers | 439.9875 MHz |
 
 | Option | What it does |
 |---|---|
@@ -149,9 +154,45 @@ analyzer does.
   the error reads a little too high.
 - The signal must be sending all the time. Short bursts, spread spectrum and signals with
   many carriers, such as OFDM (Wi-Fi, LTE, digital television), are not recognised.
-- The data itself is not shown. This measures the signal and does not decode it.
+- This measures the signal and does not show its data. For that, see
+  [Decode data](#decode-data).
 - The analyzer and the receiver add errors of their own, so a small error says that all
   three are good. How large theirs is with real hardware is not known yet.
+
+### Decode data
+
+The "Data" tab on the right turns known kinds of transmissions into messages.
+
+![Aircraft at 1090 MHz](../screens/web_data.png)
+
+Choose what to decode and press one of the frequencies there, or tune yourself and press
+"Start decoding". The messages appear below the spectrum. "Save as CSV" keeps them; the
+server forgets them when it ends.
+
+| Kind | What it decodes | Needs |
+|---|---|---|
+| Sensors | weather stations, thermometers, tyre pressure sensors, remote controls and other small devices, anywhere in the band on display | [rtl_433](https://github.com/merbanan/rtl_433) |
+| Aircraft | flight, place, height and speed that aircraft report at 1090 MHz (ADS-B) | [dump1090-fa](https://github.com/flightaware/dump1090) |
+| Pagers | POCSAG messages at 512, 1200 and 2400 bit/s, at the frequency listened to | nothing |
+
+The programs must be on the computer that runs `saweb`, where it finds them by name:
+
+- **Raspberry Pi:** `sudo apt install rtl-433`. For `dump1090-fa`, first add
+  [FlightAware's package source](https://www.flightaware.com/adsb/piaware/install), then
+  `sudo apt install dump1090-fa`. That package also starts its own service, which would
+  take the RTL-SDR for itself: `sudo systemctl disable --now dump1090-fa`.
+- **Mac:** `brew install rtl_433 dump1090-fa`.
+
+Good to know:
+
+- The antenna input receives sensors and aircraft better than the analyzer does. Use the
+  IF output for signals on the bench.
+- With the IF output, set "Reference" just above the signal. `rtl_433` needs signals that
+  are not more than about 25 dB below full scale.
+- `rtl_433` can report one sensor under two names, because it cannot tell some models
+  apart. It can also miss the first messages while it adapts to the level.
+- Pager messages can be private, and in many countries you may not listen to, keep or
+  pass on messages for others. The laws about aircraft and sensors differ too.
 
 ### Connect it
 
@@ -177,7 +218,7 @@ it when you switch it off. For a receiver on another computer, start `rtl_tcp` t
 give its address, such as `-receiver 192.168.1.51:1234`.
 
 **What has been tried:** the simulated receiver only, on both inputs, in all modes and with
-all digital modulations. No
+all digital modulations, and with simulated sensors, aircraft and pagers. No
 RTL-SDR has been connected yet, and `saweb` has not run on a Raspberry Pi. That the IF of
 a real analyzer is mirrored follows from its frequency plan and still needs a check. On
 an Apple M3 Pro `saweb` takes 5 to 8% of one processor core for the receiver at the full
@@ -230,6 +271,7 @@ file. The page downloads both as one `.sigmf` archive.
 | [pkg/analyzer](../pkg/analyzer/analyzer.go) | Settings and sweeps; the list of allowed commands |
 | [pkg/rtltcp](../pkg/rtltcp/rtltcp.go) | Starts and controls the RTL-SDR; also a simulated one |
 | [pkg/sdr](../pkg/sdr/sdr.go) | Turns the receiver's samples into spectra and sound; [measures](../pkg/sdr/digital.go) and [identifies](../pkg/sdr/identify.go) digital signals |
+| [pkg/decode](../pkg/decode/decode.go) | Decodes pagers, and runs `rtl_433` and `dump1090` for sensors and aircraft |
 | [pkg/saweb](../pkg/saweb/engine.go) | Sweeps continuously, sends each trace to the page, records, scans |
 | [ui](../ui/src/routes/+page.svelte) | The page. All calculations are in [ui/src/lib/sa](../ui/src/lib/sa/) and have tests |
 

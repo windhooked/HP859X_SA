@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/windhooked/HP859X_SA/pkg/analyzer"
+	"github.com/windhooked/HP859X_SA/pkg/decode"
 	"github.com/windhooked/HP859X_SA/pkg/rtltcp"
 	"github.com/windhooked/HP859X_SA/pkg/sdr"
 )
@@ -47,6 +48,10 @@ type ReceiverState struct {
 	Tuner     string `json:"tuner,omitempty"`
 	ReceiverSettings
 	Recording *IQInProcess `json:"recording,omitempty"`
+	// Decoders lists what can be decoded; DecodeError says why that stopped, or what
+	// is wrong with it.
+	Decoders    []decode.Program `json:"decoders"`
+	DecodeError string           `json:"decodeError,omitempty"`
 }
 
 // ReceiverSettings are the user's choices.
@@ -68,6 +73,8 @@ type ReceiverSettings struct {
 	Mirrored bool `json:"mirrored"`
 	PPM      int  `json:"ppm"`
 	DigitalSettings
+	// Decode is what is decoded, empty for nothing.
+	Decode decode.Kind `json:"decode"`
 }
 
 // ReceiverChange holds settings to change; a nil field stays as it is.
@@ -85,6 +92,7 @@ type ReceiverChange struct {
 	Mirrored    *bool     `json:"mirrored"`
 	PPM         *int      `json:"ppm"`
 	DigitalChange
+	Decode *decode.Kind `json:"decode"`
 }
 
 // Reception is a short piece of what the receiver gets.
@@ -136,7 +144,7 @@ func newReceiver(e *Engine) *Receiver {
 		DigitalSettings: DigitalSettings{Modulation: sdr.QPSK, SymbolRate: 18e3, RollOff: 0.35, WidthHz: 40e3},
 	}
 	r := &Receiver{engine: e, dial: e.cfg.Receiver, listeners: map[*listener]bool{},
-		state: ReceiverState{Link: e.cfg.ReceiverLink, ReceiverSettings: usual}}
+		state: ReceiverState{Link: e.cfg.ReceiverLink, ReceiverSettings: usual, Decoders: decode.Programs()}}
 	r.publish()
 	return r
 }
@@ -205,7 +213,12 @@ func (s ReceiverSettings) apply(c ReceiverChange) (ReceiverSettings, error) {
 		return s, err
 	}
 	var err error
-	s.DigitalSettings, err = s.DigitalSettings.apply(c.DigitalChange, s.RateHz)
+	if s.DigitalSettings, err = s.DigitalSettings.apply(c.DigitalChange, s.RateHz); err != nil {
+		return s, err
+	}
+	if set(&s.Decode, c.Decode); s.Decode != "" {
+		err = s.decoding().Check()
+	}
 	return s, err
 }
 
@@ -255,6 +268,9 @@ func (r *Receiver) Change(ctx context.Context, c ReceiverChange) error {
 
 	r.mu.Lock()
 	r.state.ReceiverSettings, r.state.On = now, on
+	if c.Decode != nil {
+		r.state.Decoders, r.state.DecodeError = decode.Programs(), ""
+	}
 	r.publish()
 	r.mu.Unlock()
 	switch {
@@ -418,6 +434,15 @@ func (r *Receiver) session(ctx context.Context) error {
 	pieces := make(chan piece, 2)
 	defer close(pieces)
 	go r.measure(pieces)
+	undecoded, decoded := make(chan piece, blocksPerS), make(chan struct{})
+	go func() {
+		defer close(decoded)
+		r.decode(undecoded)
+	}()
+	defer func() {
+		close(undecoded)
+		<-decoded // no message comes after the receiver is off
+	}()
 	for {
 		want := r.follow()
 		hz := uint32(ifHz)
@@ -456,11 +481,21 @@ func (r *Receiver) session(ctx context.Context) error {
 		if want.Path == viaIF && want.Mirrored {
 			sdr.Mirror(iq)
 		}
-		if block++; want.Analyse {
+		block++
+		p := piece{number: block, set: want}
+		if want.Analyse || want.Decode != "" {
+			p.iq = slices.Clone(iq)
+		}
+		if want.Analyse {
 			select {
-			case pieces <- piece{block, want, slices.Clone(iq)}:
+			case pieces <- p:
 			default: // the computer is too slow for all of them
 			}
+		}
+		select {
+		case undecoded <- p: // also if there is nothing to decode, to stop it
+		default:
+			r.decodeProblem("this computer is too slow to decode all of the signal")
 		}
 		r.deliver(want, iq, rx.Process(iq))
 	}

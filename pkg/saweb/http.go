@@ -52,6 +52,10 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 
 	mux.HandleFunc("POST /api/receiver", action(e.receiver.Change))
 	mux.HandleFunc("POST /api/receiver/identify", action(e.receiver.Identify))
+	mux.HandleFunc("DELETE /api/receiver/decoded", action(func(context.Context, struct{}) error {
+		e.forgetDecoded()
+		return nil
+	}))
 	mux.HandleFunc("GET /api/receiver/audio", e.receiver.audio)
 	mux.HandleFunc("POST /api/receiver/recording", action(func(_ context.Context, label string) error {
 		return e.receiver.StartRecording(label)
@@ -196,22 +200,25 @@ func (e *Engine) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-s.wake:
-			state, trace, parts, heard, found := s.take()
-			for _, p := range parts {
+			n := s.take()
+			for _, p := range n.parts {
 				if send("scan", p) != nil {
 					return
 				}
 			}
-			if state != nil && send("state", state) != nil {
+			if n.state != nil && send("state", n.state) != nil {
 				return
 			}
-			if trace != nil && send("trace", trace) != nil {
+			if n.trace != nil && send("trace", n.trace) != nil {
 				return
 			}
-			if heard != nil && send("receiver", heard) != nil {
+			if n.heard != nil && send("receiver", n.heard) != nil {
 				return
 			}
-			if found != nil && send("digital", found) != nil {
+			if n.found != nil && send("digital", n.found) != nil {
+				return
+			}
+			if n.said != nil && send("decoded", n.said) != nil {
 				return
 			}
 		}

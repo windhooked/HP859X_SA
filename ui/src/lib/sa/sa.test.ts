@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_BANDS, formatBands, parseBands } from './bands';
+import { decodedCSV, readings, stations } from './decoded';
 import { average, formatRate, idealLevels, MODULATIONS, parseRate } from './digital';
 import { toCSV } from './export';
 import { parseFormula } from './formula';
@@ -7,10 +8,10 @@ import { Hold } from './hold';
 import { checkLimits, formatLimitPoints, limitAt, limitFrom, parseLimitPoints } from './limits';
 import { bandwidthAt, channelPower, distortion, harmonics, noiseDensity, occupiedBand } from './measure';
 import { findPeaks } from './peaks';
-import { channel, fromReception, roundTo, SampleReader } from './reception';
+import { channel, fromReception, inUse, roundTo, SampleReader } from './reception';
 import { readRecording } from './recording';
 import { fromTrace, resample, toDBm, toMilliwatts, type Spectrum } from './spectrum';
-import type { Settings } from './types';
+import type { Decoded, Settings } from './types';
 import { formatHz, formatLevel, formatSeconds, parseHz, parseSeconds, step125, step13, ticks } from './units';
 
 const settings = (startHz: number, stopHz: number, rbwHz = 1e6): Settings => ({
@@ -236,5 +237,28 @@ describe('digital', () => {
 		expect([got.errorPct, got.peakPct, got.offsetHz]).toEqual([Math.sqrt(12.5), 9, 15]);
 		expect(average([one, { ...one, locked: false }])).toBeNull();
 		expect(average([])).toBeNull();
+	});
+});
+
+describe('decoded messages', () => {
+	const message = (t: number, source: string, data = {}, kind: Decoded['kind'] = 'sensors'): Decoded => ({ t, kind, source, data });
+	test('stations', () => {
+		const got = stations([message(1, 'a'), message(2, 'b'), message(3, 'p', {}, 'pagers'), message(4, 'a', { x: 1 })], 'sensors');
+		expect(got.map((s) => [s.source, s.t, s.count, s.data])).toEqual([['a', 4, 2, { x: 1 }], ['b', 2, 1, {}]]);
+	});
+	test('readings', () => {
+		expect(readings({ model: 'X', id: 3, temperature_C: -1.25, humidity: 55, wind_avg_km_h: 10, battery_ok: 0, rssi: -1, flags: [1], state: 'open' }))
+			.toBe('temperature −1.25 °C, humidity 55 %, wind avg 10 km/h, state open, battery low');
+	});
+	test('CSV', () => {
+		expect(decodedCSV([message(0, '=1+1', { n: -5, text: 'a "b", c' }), message(1000, 's', { other: [1, 2] })]))
+			.toBe(`time,kind,source,n,text,other\n1970-01-01T00:00:00.000Z,sensors,'=1+1,-5,"a ""b"", c",\n1970-01-01T00:00:01.000Z,sensors,s,,,"[1,2]"\n`);
+	});
+	test('channel in use', () => {
+		const set = { mode: 'AM', listenHz: 1e6, bandwidthHz: 8e3, modulation: 'QPSK', symbolRate: 1e4, rollOff: 0.5, decode: 'pagers' } as never;
+		expect(inUse(set, 'Sound')).toEqual([996e3, 1004e3]);
+		expect(inUse(set, 'Digital')).toEqual([992500, 1007500]);
+		expect(inUse(set, 'Data')).toEqual([992e3, 1008e3]);
+		expect(inUse({ ...(set as object), decode: 'sensors' } as never, 'Data')).toBeNull();
 	});
 });

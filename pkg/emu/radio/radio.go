@@ -15,13 +15,15 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/sdr"
 )
 
-// Transmission is a signal on the air.
+// Transmission is a signal on the air. Through the analyzer's IF output its frequency
+// tells it apart from the others.
 type Transmission struct {
 	Name string
 	analog.Signal
 	Mode    sdr.Mode  // empty for a carrier alone, or data
 	Notes   []float64 // the tune it plays, in Hz
 	Digital *Digital  // the data it carries, if any
+	Burst   *Burst    // or the messages it sends
 }
 
 const (
@@ -155,6 +157,10 @@ func (r *Receiver) makeNoise(level, width float64) {
 
 // add adds a signal to sum.
 func (r *Receiver) add(x received, level, rate float64) {
+	if x.Burst != nil {
+		r.addBurst(x, level, rate)
+		return
+	}
 	phase, ok := r.phases[x.Name]
 	if !ok {
 		phase = 1

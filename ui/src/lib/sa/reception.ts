@@ -8,6 +8,7 @@ export const AUDIO_RATE = 48_000;
 export const SQUELCH_OFF = -200;
 /** where the sound of a sideband begins; see pkg/sdr */
 const SIDEBAND_LOW_HZ = 200;
+const PAGER_WIDTH_HZ = 16e3;
 
 /** What each mode's bandwidth can be, and the steps to tune in. See pkg/sdr. */
 export const MODES: Record<Mode, { name: string; min: number; max: number; stepHz: number }> = {
@@ -32,14 +33,19 @@ export function channel(mode: Mode, listenHz: number, bandwidthHz: number): [num
 	return [listenHz - bandwidthHz / 2, listenHz + bandwidthHz / 2];
 }
 
-/** Returns what is measured, or else what is heard. */
-export function inUse(s: ReceiverSettings): [number, number] {
-	if (!s.analyse) return channel(s.mode, s.listenHz, s.bandwidthHz);
-	return [s.listenHz - digitalWidth(s) / 2, s.listenHz + digitalWidth(s) / 2];
+/** What the receiver is used for at the moment. */
+export type Use = 'Sound' | 'Digital' | 'Data';
+
+/** Returns the frequencies that are used, or null for all. */
+export function inUse(s: ReceiverSettings, use: Use): [number, number] | null {
+	if (use === 'Sound') return channel(s.mode, s.listenHz, s.bandwidthHz);
+	if (use === 'Data' && s.decode !== 'pagers') return null;
+	const width = use === 'Data' ? PAGER_WIDTH_HZ : digitalWidth(s);
+	return [s.listenHz - width / 2, s.listenHz + width / 2];
 }
 
 /** Returns the steps to tune in. */
-export const tuningStep = (s: ReceiverSettings) => (s.analyse ? 100 : MODES[s.mode].stepHz);
+export const tuningStep = (s: ReceiverSettings, use: Use) => (use === 'Digital' ? 100 : use === 'Data' ? 2500 : MODES[s.mode].stepHz);
 
 export const roundTo = (hz: number, step: number) => Math.round(hz / step) * step;
 

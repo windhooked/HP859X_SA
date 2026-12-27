@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { lab } from '#lib/lab.svelte';
 	import { INK, TRACE_COLOURS } from '#lib/sa/colours';
-	import { inUse, roundTo, tuningStep } from '#lib/sa/reception';
+	import { inUse, roundTo, tuningStep, type Use } from '#lib/sa/reception';
 	import { indexAt, xAt } from '#lib/sa/spectrum';
 	import type { ReceiverState } from '#lib/sa/types';
 	import { formatHz, formatLevel } from '#lib/sa/units';
 	import Canvas from './Canvas.svelte';
 	import { clipped, drawCrosshair, drawTrace, drawXAxis, drawYAxis, fromX, LEFT, RIGHT, toX, visible, type Frame } from './plot';
 
-	let { receiver }: { receiver: ReceiverState } = $props();
+	let { receiver, use }: { receiver: ReceiverState; use: Use } = $props();
 
 	const [BOTTOM_DB, TOP_DB, STEP] = [-110, 0, 10];
 	let width = $state(0);
 	let height = $state(0);
 	const radio = lab.radio;
 	const newest = $derived(radio.history.at(-1));
-	const step = $derived(tuningStep(receiver));
+	const step = $derived(tuningStep(receiver, use));
 
 	const frame = $derived.by((): Frame | null => {
 		if (!newest || width === 0) return null;
@@ -32,11 +32,14 @@
 		c.fillStyle = INK.secondary;
 		c.fillText('dB, 0 is full scale', 6, 10);
 		clipped(c, f, () => {
-			const [a, b] = inUse(receiver).map((hz) => toX(f, hz));
-			c.fillStyle = 'rgb(255 255 255 / 0.12)';
-			c.fillRect(a, f.top, Math.max(b - a, 1), f.bottom - f.top);
-			c.fillStyle = INK.text;
-			c.fillRect(Math.round(toX(f, receiver.listenHz)), f.top, 1, f.bottom - f.top);
+			const used = inUse(receiver, use);
+			if (used) {
+				const [a, b] = used.map((hz) => toX(f, hz));
+				c.fillStyle = 'rgb(255 255 255 / 0.12)';
+				c.fillRect(a, f.top, Math.max(b - a, 1), f.bottom - f.top);
+				c.fillStyle = INK.text;
+				c.fillRect(Math.round(toX(f, receiver.listenHz)), f.top, 1, f.bottom - f.top);
+			}
 			drawTrace(c, f, newest, newest.levels, TRACE_COLOURS.live);
 		});
 		drawCrosshair(c, f, radio.hover);

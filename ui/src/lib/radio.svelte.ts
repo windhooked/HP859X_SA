@@ -1,10 +1,12 @@
 import { AUDIO_RATE, fromReception, SampleReader } from './sa/reception';
 import type { Points } from './sa/spectrum';
-import type { DigitalResult, Reception } from './sa/types';
+import type { Decoded, DecodeKind, DigitalResult, Reception } from './sa/types';
 
 const HISTORY = 400;
 /** measurements to average, about a second */
 const RESULTS = 5;
+/** decoded messages to keep */
+const DECODED = 2000;
 /** seconds of sound kept ready, against gaps */
 const LEAD = 0.25;
 /** beyond this the sound would lag behind, so some is left out */
@@ -18,6 +20,10 @@ export class Radio {
 	hover = $state<number | null>(null);
 	/** the last measurements of one digital signal, newest last; replaced each time */
 	digital = $state.raw<DigitalResult[]>([]);
+	/** decoded messages, newest last; replaced each time */
+	decoded = $state.raw<Decoded[]>([]);
+	/** what the page shows of them */
+	kind = $state<DecodeKind>('sensors');
 
 	playing = $state(false);
 	volume = $state(0.7);
@@ -35,6 +41,10 @@ export class Radio {
 	measured(d: DigitalResult) {
 		const same = this.digital.filter((o) => o.listenHz === d.listenHz && o.modulation === d.modulation);
 		this.digital = [...same.slice(1 - RESULTS), d];
+	}
+
+	addDecoded(list: Decoded[]) {
+		this.decoded = [...this.decoded, ...list].slice(-DECODED);
 	}
 
 	clear() {

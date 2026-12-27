@@ -71,6 +71,8 @@ export interface ReceiverSettings {
 	symbolRate: number;
 	rollOff: number;
 	widthHz: number;
+	/** what is decoded; empty for nothing */
+	decode: DecodeKind | '';
 }
 
 export type ReceiverChange = Partial<ReceiverSettings> & { on?: boolean };
@@ -82,6 +84,20 @@ export interface ReceiverState extends ReceiverSettings {
 	error?: string;
 	tuner?: string;
 	recording?: { name: string; seconds: number; bytes: number };
+	/** what each kind needs, and whether it is there */
+	decoders: { kind: DecodeKind; name?: string; found: boolean }[];
+	decodeError?: string;
+}
+
+export type DecodeKind = 'sensors' | 'aircraft' | 'pagers';
+
+/** A decoded message. The data is as the decoder gives it: names and values. */
+export interface Decoded {
+	t: number;
+	kind: DecodeKind;
+	/** tells the transmitters apart */
+	source: string;
+	data: Record<string, unknown>;
 }
 
 /** A short piece of what the receiver gets; levels are in dB below full scale. */
