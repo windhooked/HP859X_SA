@@ -123,6 +123,16 @@ func (h *HPIB9914) GoToLocal() {
 	h.advance()
 }
 
+// Address is the instrument's bus address, once the firmware has set it.
+func (h *HPIB9914) Address() byte { return h.addr }
+
+// Abort gives up on a message or a read and releases the bus.
+func (h *HPIB9914) Abort() {
+	h.queue = nil
+	h.command(busUNT, busUNL)
+	h.advance()
+}
+
 // Received returns the bytes read since StartRead and whether EOI ended them.
 func (h *HPIB9914) Received() ([]byte, bool) { return h.rx, h.rxDone }
 

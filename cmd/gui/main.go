@@ -46,6 +46,7 @@ import (
 	"github.com/windhooked/HP859X_SA/pkg/emu/cpu"
 	"github.com/windhooked/HP859X_SA/pkg/emu/device"
 	"github.com/windhooked/HP859X_SA/pkg/emu/machine"
+	"github.com/windhooked/HP859X_SA/pkg/emu/prologix"
 	"github.com/windhooked/HP859X_SA/pkg/emu/romloader"
 )
 
@@ -194,6 +195,7 @@ var atBindings = map[ebiten.Key]device.ATKey{
 type game struct {
 	m       *machine.Machine
 	lb      *emutest.LoopBreaker
+	gpib    *prologix.Server // nil unless -gpib is given
 	fb      *ebiten.Image
 	chunks  int
 	cycles  uint64
@@ -361,6 +363,10 @@ func (g *game) Update() error {
 			g.cycles += irqServiceCost
 		}
 		g.m.DriveOneSweepChunk()
+		if g.gpib != nil {
+			g.gpib.Poll()
+			g.m.ServiceHPIB()
+		}
 		if done >= nextSample {
 			g.sampleBeam()
 			nextSample += sampleStride
@@ -475,6 +481,7 @@ func (g *game) Layout(int, int) (int, int) {
 }
 
 func main() {
+	gpibAddr := flag.String("gpib", "", "serve the HP-IB connector here as a Prologix adapter, e.g. 127.0.0.1:1234")
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
 	flag.Parse()
 
@@ -512,6 +519,12 @@ func main() {
 		lb:       emutest.NewLoopBreaker(50),
 		fb:       ebiten.NewImage(device.DisplayWidth, device.DisplayHeight),
 		phosphor: true, // realistic CRT look by default
+	}
+	if *gpibAddr != "" {
+		if g.gpib, err = prologix.Listen(*gpibAddr, m.MMIO.HPIBChip); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("HP-IB on %s (Prologix commands), address %d", g.gpib.Addr(), machine.DefaultHPIBAddress)
 	}
 
 	// The scanout is 1024 px wide × 256 lines (+ toolbar). Show it at 1× width;
