@@ -413,7 +413,7 @@ unknown opcodes **panic**.
 
 **Control registers (AR≠0)** decoded by `writeControlReg` (`strict.go`): display-address set
 (`0xC8` RAR1, `0xCA` MWR1, `0xCC/0xCE` SAR1) drive display-start/page-flip; all other control
-registers (`0x02` CCR, `0x04` OMR, `0x06` DCR, `0x82–0x8a` raster timing, `0x92–0x9c` window/cursor,
+registers (`0x02` CCR, whose bit 15 drops a half-sent command, `0x04` OMR, `0x06` DCR, `0x82–0x8a` raster timing, `0x92–0x9c` window/cursor,
 `0xe0–0xea` cursor/zoom) are **store-only latches**, each allowlisted with a reason (no observable
 effect on the picture). Any un-allowlisted control register **panics**.
 

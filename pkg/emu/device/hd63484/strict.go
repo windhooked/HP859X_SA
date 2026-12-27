@@ -87,6 +87,9 @@ func (c *Chip) gate(key, format string, args ...interface{}) bool {
 	return false
 }
 
+// ccrAbort (ABT) drops the command in progress and empties the FIFOs.
+const ccrAbort = 0x8000
+
 // writeControlReg decodes an AR-addressed control-register write (AR≠0). The
 // registers whose effect we model (the display-address set, AR 0xC8..0xCE) have
 // explicit handlers; every other control register is store-only and must be on
@@ -109,6 +112,11 @@ func (c *Chip) writeControlReg(ar, value uint16) {
 		// colour 10 [trace plane], 0xFFFF = colour 11). Feeding it to the core
 		// switches all pixel addressing (calcOffset/setDot) to 2bpp.
 		c.core.ccr = value
+		if value&ccrAbort != 0 {
+			// The firmware does this when a device clear stops it in mid-command.
+			c.dec = decoder{}
+			c.readQ = nil
+		}
 	case 0x04: // Operation Mode Register
 		c.omr = value
 	case 0x06: // Display Control Register
