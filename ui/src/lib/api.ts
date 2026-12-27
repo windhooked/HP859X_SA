@@ -1,0 +1,52 @@
+import type { Scan, StoredFile } from './sa/types';
+
+async function call(method: string, path: string, body?: string): Promise<Response> {
+	let r: Response;
+	try {
+		r = await fetch(`/api/${path}`, { method, body });
+	} catch {
+		throw new Error('The saweb program does not answer');
+	}
+	if (r.ok) return r;
+	const text = await r.text();
+	let why = text;
+	try {
+		why = JSON.parse(text).error ?? text;
+	} catch {
+		/* not from the API */
+	}
+	throw new Error(why ? why[0].toUpperCase() + why.slice(1) : `Error ${r.status}`);
+}
+
+const file = (kind: string, name: string) => `files/${kind}/${encodeURIComponent(name)}`;
+
+export type SavedKind = 'limits' | 'references' | 'scans' | 'labels';
+
+export const api = {
+	post: async (path: string, body?: unknown) => {
+		await call('POST', path, body === undefined ? undefined : JSON.stringify(body));
+	},
+	delete: async (path: string) => {
+		await call('DELETE', path);
+	},
+	lastScan: async (): Promise<Scan | null> => (await call('GET', 'scan')).json(),
+	list: async (kind: SavedKind | 'recordings'): Promise<StoredFile[]> => (await call('GET', `files/${kind}`)).json(),
+	load: async <T>(kind: SavedKind, name: string): Promise<T> => (await call('GET', file(kind, name))).json(),
+	save: async (kind: SavedKind, name: string, item: unknown) => {
+		await call('PUT', file(kind, name), JSON.stringify(item));
+	},
+	remove: async (kind: SavedKind | 'recordings', name: string) => {
+		await call('DELETE', file(kind, name));
+	},
+	recordingURL: (name: string) => `/api/${file('recordings', name)}`,
+	/** Reads a recording piece by piece, as it can be large. */
+	async *recording(name: string): AsyncGenerator<string> {
+		const r = await call('GET', file('recordings', name));
+		const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) return;
+			yield value;
+		}
+	}
+};

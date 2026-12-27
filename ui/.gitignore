@@ -1,0 +1,4 @@
+# See also the repository's .gitignore.
+.DS_Store
+.env*
+vite.config.*.timestamp-*

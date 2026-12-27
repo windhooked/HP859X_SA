@@ -4,6 +4,9 @@
 settings, and writes three files: CSV, JSON and a PNG plot. It works on the real
 8593E and on the emulator.
 
+To watch the trace live, change settings and measure, use the browser interface
+instead: [docs/WEB_UI.md](../../docs/WEB_UI.md).
+
 ## Real instrument
 
 | Connection | Install | Command |

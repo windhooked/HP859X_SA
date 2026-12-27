@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* The interface is dark only, for use in a laboratory. */
+:root {
+	color-scheme: dark;
+	--radius: 0.5rem;
+	--background: #111111;
+	--foreground: #efefef;
+	--card: #191919;
+	--card-foreground: #efefef;
+	--popover: #222222;
+	--popover-foreground: #efefef;
+	--primary: #efefef;
+	--primary-foreground: #191919;
+	--secondary: #2a2a2a;
+	--secondary-foreground: #efefef;
+	--muted: #2a2a2a;
+	--muted-foreground: #9c9c9c;
+	--accent: #2f2f2f;
+	--accent-foreground: #efefef;
+	--destructive: #ee6a6b;
+	--border: #2c2c2c;
+	--input: #444444;
+	--ring: #338ced;
+	--good: #0aac23;
+	--warning: #fbb315;
+	--critical: #dc3c3d;
+}
+
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-good: var(--good);
+	--color-warning: var(--warning);
+	--color-critical: var(--critical);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-background text-foreground text-sm antialiased;
+		font-variant-numeric: tabular-nums;
+	}
+	button:not(:disabled),
+	[role='tab'] {
+		cursor: pointer;
+	}
+}

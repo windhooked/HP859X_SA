@@ -22,3 +22,12 @@ __pycache__/
 
 # Captures from pkg/859x/trace859x.py
 /traces/
+
+# The browser interface: packages and build output (`make ui-build`)
+/ui/node_modules/
+/ui/.svelte-kit/
+/ui/build/*
+!/ui/build/.gitkeep
+
+# Recordings and saved items of cmd/saweb
+/sadata/

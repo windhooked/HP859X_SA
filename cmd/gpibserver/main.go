@@ -29,6 +29,7 @@ const (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:1234", "listen address")
 	calPath := flag.String("cal", "", "load calibration data from this CAL DUMP capture")
+	demo := flag.Bool("demo", false, "put changing test signals on the input")
 	romDir := flag.String("rom", "hp8593a_eeproms", "ROM directory")
 	flag.Parse()
 
@@ -58,8 +59,12 @@ func main() {
 	log.Printf("listening on %s (Prologix commands), address %d", srv.Addr(), machine.DefaultHPIBAddress)
 
 	// Keep real time while idle, and run flat out while the bus is busy.
+	began := time.Now()
 	for {
 		start := time.Now()
+		if *demo {
+			m.MMIO.Sweep.Spectrum.Signals = demoSignals(start.Sub(began))
+		}
 		busy := false
 		m.RunHPIB(int(cpuHz*slice/time.Second), func() bool {
 			busy = srv.Poll() || busy
