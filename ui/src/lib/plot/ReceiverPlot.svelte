@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { lab } from '#lib/lab.svelte';
 	import { INK, TRACE_COLOURS } from '#lib/sa/colours';
-	import { channel, MODES, roundTo } from '#lib/sa/reception';
+	import { inUse, roundTo, tuningStep } from '#lib/sa/reception';
 	import { indexAt, xAt } from '#lib/sa/spectrum';
 	import type { ReceiverState } from '#lib/sa/types';
 	import { formatHz, formatLevel } from '#lib/sa/units';
@@ -15,7 +15,7 @@
 	let height = $state(0);
 	const radio = lab.radio;
 	const newest = $derived(radio.history.at(-1));
-	const step = $derived(MODES[receiver.mode].stepHz);
+	const step = $derived(tuningStep(receiver));
 
 	const frame = $derived.by((): Frame | null => {
 		if (!newest || width === 0) return null;
@@ -32,7 +32,7 @@
 		c.fillStyle = INK.secondary;
 		c.fillText('dB, 0 is full scale', 6, 10);
 		clipped(c, f, () => {
-			const [a, b] = channel(receiver.mode, receiver.listenHz, receiver.bandwidthHz).map((hz) => toX(f, hz));
+			const [a, b] = inUse(receiver).map((hz) => toX(f, hz));
 			c.fillStyle = 'rgb(255 255 255 / 0.12)';
 			c.fillRect(a, f.top, Math.max(b - a, 1), f.bottom - f.top);
 			c.fillStyle = INK.text;
@@ -79,7 +79,7 @@
 		>
 			<div class="font-medium">{readout.hz}</div>
 			<div>{readout.level}</div>
-			<div class="text-muted-foreground">Click to listen here</div>
+			<div class="text-muted-foreground">Click to tune here</div>
 		</div>
 	{/if}
 </div>

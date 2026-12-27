@@ -1,5 +1,6 @@
 import type { Points } from './spectrum';
-import type { Mode, Reception } from './types';
+import { digitalWidth } from './digital';
+import type { Mode, Reception, ReceiverSettings } from './types';
 
 export const LOWEST_DB = -127.5;
 export const STEP_DB = 0.5;
@@ -30,6 +31,15 @@ export function channel(mode: Mode, listenHz: number, bandwidthHz: number): [num
 	if (mode === 'LSB') return [listenHz - SIDEBAND_LOW_HZ - bandwidthHz, listenHz - SIDEBAND_LOW_HZ];
 	return [listenHz - bandwidthHz / 2, listenHz + bandwidthHz / 2];
 }
+
+/** Returns what is measured, or else what is heard. */
+export function inUse(s: ReceiverSettings): [number, number] {
+	if (!s.analyse) return channel(s.mode, s.listenHz, s.bandwidthHz);
+	return [s.listenHz - digitalWidth(s) / 2, s.listenHz + digitalWidth(s) / 2];
+}
+
+/** Returns the steps to tune in. */
+export const tuningStep = (s: ReceiverSettings) => (s.analyse ? 100 : MODES[s.mode].stepHz);
 
 export const roundTo = (hz: number, step: number) => Math.round(hz / step) * step;
 

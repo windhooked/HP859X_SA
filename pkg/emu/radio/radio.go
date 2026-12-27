@@ -19,8 +19,9 @@ import (
 type Transmission struct {
 	Name string
 	analog.Signal
-	Mode  sdr.Mode  // empty for a carrier alone
-	Notes []float64 // the tune it plays, in Hz
+	Mode    sdr.Mode  // empty for a carrier alone, or data
+	Notes   []float64 // the tune it plays, in Hz
+	Digital *Digital  // the data it carries, if any
 }
 
 const (
@@ -52,13 +53,14 @@ type Receiver struct {
 	// Used by Samples only.
 	t      float64
 	phases map[string]complex128
-	hum    complex128 // filtered noise
+	pulses map[float64][]float64 // by roll-off
+	hum    complex128            // filtered noise
 	sum    []complex128
 }
 
 // New returns a receiver that receives nothing yet.
 func New() *Receiver {
-	r := &Receiver{noise: make([]complex64, 1<<18), phases: map[string]complex128{}}
+	r := &Receiver{noise: make([]complex64, 1<<18), phases: map[string]complex128{}, pulses: map[float64][]float64{}}
 	random := rand.New(rand.NewPCG(8593, 0))
 	for i := range r.noise {
 		r.noise[i] = complex64(complex(random.NormFloat64(), random.NormFloat64()) * complex(math.Sqrt2/2, 0))
@@ -78,6 +80,12 @@ type received struct {
 	Transmission
 	offsetHz, dBm float64
 	mirrored      bool
+
+	// Of digital signals, for speed.
+	pulse, levels []float64
+	points        []complex128
+	near          []complex128 // the symbols around the last time, from number first
+	first         int64
 }
 
 // input returns what reaches the receiver, with the noise density and its bandwidth.
@@ -86,7 +94,7 @@ func (r *Receiver) input(hz float64) (list []received, noiseDBmHz, noiseHz float
 	defer r.mu.Unlock()
 	if math.Abs(hz-ifHz) > ifReachHz {
 		for _, x := range r.onAir {
-			list = append(list, received{x, x.Hz - hz, x.DBm, false})
+			list = append(list, received{Transmission: x, offsetHz: x.Hz - hz, dBm: x.DBm})
 		}
 		return list, receiverDBmHz, 0
 	}
@@ -152,6 +160,11 @@ func (r *Receiver) add(x received, level, rate float64) {
 		phase = 1
 	}
 	knot := max(int(rate)/modulationRate, 1)
+	if x.Digital != nil {
+		x.pulse = r.pulse(*x.Digital)
+		x.levels, x.points = x.Digital.Modulation.Levels(), x.Digital.Modulation.Points()
+		knot = min(knot, max(int(rate/x.Digital.SymbolRate)/knotsPerSymbol, 1))
+	}
 	from, _ := x.modulation(r.t)
 	for start := 0; start < len(r.sum); start += knot {
 		part := r.sum[start:min(start+knot, len(r.sum))]
@@ -170,10 +183,14 @@ func (r *Receiver) add(x received, level, rate float64) {
 
 // modulation returns the signal at time t next to its carrier, and how far its
 // frequency is moved.
-func (x received) modulation(t float64) (v complex128, deviation float64) {
+func (x *received) modulation(t float64) (v complex128, deviation float64) {
 	sound := x.sound(t)
 	v = 1
 	switch x.Mode {
+	case "":
+		if x.Digital != nil {
+			v, deviation = x.data(t)
+		}
 	case sdr.AM:
 		v = complex(1+0.7*real(sound), 0)
 	case sdr.NFM:
@@ -193,7 +210,7 @@ func (x received) modulation(t float64) (v complex128, deviation float64) {
 
 // sound returns the tune at time t. The real part is the sound; both parts together
 // have positive frequencies only.
-func (x received) sound(t float64) complex128 {
+func (x *received) sound(t float64) complex128 {
 	if len(x.Notes) == 0 {
 		return 0
 	}

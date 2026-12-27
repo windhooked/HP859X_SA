@@ -16,9 +16,21 @@ preparation. The page connects by itself once the emulator has started, after ab
 10 seconds. Ctrl+C stops both programs.
 
 The emulator gets test signals on its input: radio stations that play a tune, a
-transmitter that keys on and off, and a hopping signal. A simulated radio receiver is
-connected to its IF output, so everything under
+transmitter that keys on and off, digital transmitters, and a hopping signal. A simulated
+radio receiver is connected to its IF output, so everything under
 [Listen to a signal](#listen-to-a-signal) works too.
+
+| Digital transmitter | At |
+|---|---|
+| BPSK, 9600 symbols per second | 401.5 MHz |
+| QPSK, 72,000 | 137.1 MHz |
+| π/4-DQPSK, 18,000 | 392.5 MHz |
+| 8PSK, 50,000 | 1545 MHz |
+| 16QAM, 100,000 | 860 MHz |
+| 64QAM, 200,000 | 855 MHz |
+| 2FSK, 38,400 | 868.3 MHz |
+| 4FSK, 4800 | 446.1 MHz |
+| OOK, 2000 | 433.9 MHz |
 
 | Option | What it does |
 |---|---|
@@ -109,6 +121,38 @@ receiver for weak signals below 1766 MHz.
   The download is one file in the [SigMF](https://sigmf.org) format, with the
   frequencies the right way around.
 
+### Measure a digital signal
+
+The "Digital" tab on the right shows how good a digital signal is, as a vector signal
+analyzer does.
+
+![A 16QAM signal](../screens/web_digital.png)
+
+1. Click on the signal in the spectrum, or enter its frequency.
+2. Press "Identify". It needs half a second of the signal, sets the modulation, symbol
+   rate, filter and frequency, and starts to measure. If you know these already, enter
+   them and switch on "Measure the signal".
+3. For the IF output, set "Reference" just above the signal, as for listening.
+
+| Modulation | What is shown |
+|---|---|
+| BPSK, QPSK, π/4-DQPSK, 8PSK, 16QAM, 64QAM | constellation, with crosses where the symbols should be; eye diagrams of I and Q; error vector; symbol rate; frequency offset |
+| 2FSK, 4FSK | eye diagram of the frequency; error; symbol rate; frequency offset; deviation |
+| On-off keying (OOK) | eye diagram of the level; error; symbol rate; how far "off" is below "on" |
+
+- The error is in percent: for the PSK and QAM kinds of the average symbol, for the
+  others of the outer symbols' distance from the middle.
+- Symbol rates go from 300 per second up to 960,000 for PSK and QAM and 300,000 for the
+  others, at the full width of the band.
+- "Roll-off" is a property of the transmitter's filter. "Identify" tries 0.2, 0.25, 0.35
+  and 0.5 and takes the nearest. With another value, such as 0.6, enter it yourself, or
+  the error reads a little too high.
+- The signal must be sending all the time. Short bursts, spread spectrum and signals with
+  many carriers, such as OFDM (Wi-Fi, LTE, digital television), are not recognised.
+- The data itself is not shown. This measures the signal and does not decode it.
+- The analyzer and the receiver add errors of their own, so a small error says that all
+  three are good. How large theirs is with real hardware is not known yet.
+
 ### Connect it
 
 You need an RTL-SDR; this was made for the RTL-SDR Blog V4. For the IF output also:
@@ -132,10 +176,12 @@ saweb -prologix /dev/ttyUSB0 -receiver usb
 it when you switch it off. For a receiver on another computer, start `rtl_tcp` there and
 give its address, such as `-receiver 192.168.1.51:1234`.
 
-**What has been tried:** the simulated receiver only, on both inputs and in all modes. No
+**What has been tried:** the simulated receiver only, on both inputs, in all modes and with
+all digital modulations. No
 RTL-SDR has been connected yet, and `saweb` has not run on a Raspberry Pi. That the IF of
 a real analyzer is mirrored follows from its frequency plan and still needs a check. On
-an Apple M3 Pro the receiver takes about 5% of one processor core at the full width; a
+an Apple M3 Pro `saweb` takes 5 to 8% of one processor core for the receiver at the full
+width, and about 12% while it measures a digital signal; a
 Raspberry Pi 4 or 5 should keep up. If the sound breaks up, choose a smaller width.
 
 ## Is it safe for the instrument?
@@ -183,7 +229,7 @@ file. The page downloads both as one `.sigmf` archive.
 | [pkg/gpib](../pkg/gpib/gpib.go) | Sends and receives messages: Prologix and AR488, or VISA on Windows |
 | [pkg/analyzer](../pkg/analyzer/analyzer.go) | Settings and sweeps; the list of allowed commands |
 | [pkg/rtltcp](../pkg/rtltcp/rtltcp.go) | Starts and controls the RTL-SDR; also a simulated one |
-| [pkg/sdr](../pkg/sdr/sdr.go) | Turns the receiver's samples into spectra and sound |
+| [pkg/sdr](../pkg/sdr/sdr.go) | Turns the receiver's samples into spectra and sound; [measures](../pkg/sdr/digital.go) and [identifies](../pkg/sdr/identify.go) digital signals |
 | [pkg/saweb](../pkg/saweb/engine.go) | Sweeps continuously, sends each trace to the page, records, scans |
 | [ui](../ui/src/routes/+page.svelte) | The page. All calculations are in [ui/src/lib/sa](../ui/src/lib/sa/) and have tests |
 

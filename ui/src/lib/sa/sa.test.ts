@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_BANDS, formatBands, parseBands } from './bands';
+import { average, formatRate, idealLevels, MODULATIONS, parseRate } from './digital';
 import { toCSV } from './export';
 import { parseFormula } from './formula';
 import { Hold } from './hold';
@@ -211,5 +212,29 @@ describe('receiver', () => {
 		const r = new SampleReader();
 		const got = [[0x00], [0x40, 0x00], [0xc0], [], [0xff, 0x7f, 1]].flatMap((b) => Array.from(r.read(Uint8Array.from(b))));
 		expect(got).toEqual([0.5, -0.5, 32767 / 32768]);
+	});
+});
+
+describe('digital', () => {
+	test('ideal symbols have an average power of 1', () => {
+		for (const { points } of Object.values(MODULATIONS)) {
+			if (points) expect(points.reduce((sum, [i, q]) => sum + i * i + q * q, 0) / points.length).toBeCloseTo(1);
+		}
+		expect(MODULATIONS['64QAM'].points).toHaveLength(64);
+		expect(idealLevels('QPSK')).toEqual([-0.7071, 0.7071]);
+		expect(idealLevels('16QAM')).toHaveLength(4);
+		expect(idealLevels('BPSK')).toEqual([-1, 0, 1]);
+		expect(idealLevels('4FSK')).toHaveLength(4);
+	});
+	test('symbol rates', () => {
+		expect(['9600', '72k', '1.5 ksym/s', '4800 baud', '2 M', 'x', '-5', ''].map(parseRate)).toEqual([9600, 72e3, 1500, 4800, 2e6, null, null, null]);
+		expect(formatRate(38400.004)).toBe('38400 sym/s');
+	});
+	test('average', () => {
+		const one = { t: 0, listenHz: 1, modulation: 'QPSK' as const, locked: true, errorPct: 3, peakPct: 5, offsetHz: 10, symbolRate: 100, symbols: 1, eye: [] };
+		const got = average([one, { ...one, locked: false, errorPct: 90 }, { ...one, errorPct: 4, peakPct: 9, offsetHz: 20 }])!;
+		expect([got.errorPct, got.peakPct, got.offsetHz]).toEqual([Math.sqrt(12.5), 9, 15]);
+		expect(average([one, { ...one, locked: false }])).toBeNull();
+		expect(average([])).toBeNull();
 	});
 });

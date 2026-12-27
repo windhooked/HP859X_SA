@@ -67,6 +67,7 @@ type ReceiverSettings struct {
 	// analyzer's IF does. It applies to viaIF only.
 	Mirrored bool `json:"mirrored"`
 	PPM      int  `json:"ppm"`
+	DigitalSettings
 }
 
 // ReceiverChange holds settings to change; a nil field stays as it is.
@@ -83,6 +84,7 @@ type ReceiverChange struct {
 	GainDB      *float64  `json:"gainDb"`
 	Mirrored    *bool     `json:"mirrored"`
 	PPM         *int      `json:"ppm"`
+	DigitalChange
 }
 
 // Reception is a short piece of what the receiver gets.
@@ -99,7 +101,10 @@ type Reception struct {
 // overloaded is the part of the samples out of range from which to warn.
 const overloaded = 1e-3
 
-var errNoReceiver = errors.New("no receiver is set up: start saweb with -receiver")
+var (
+	errNoReceiver   = errors.New("no receiver is set up: start saweb with -receiver")
+	errNotReceiving = errors.New("the receiver is not on")
+)
 
 // Receiver runs an RTL-SDR.
 type Receiver struct {
@@ -116,6 +121,9 @@ type Receiver struct {
 	resume    bool               // it was sweeping
 	recorder  *iqRecorder
 	listeners map[*listener]bool
+	capture   *capture // for Identify
+
+	identifying sync.Mutex
 }
 
 func newReceiver(e *Engine) *Receiver {
@@ -125,6 +133,7 @@ func newReceiver(e *Engine) *Receiver {
 	usual := ReceiverSettings{
 		Path: viaIF, CenterHz: 100e6, ListenHz: 100e6, RateHz: sdr.Rates[0], Mode: sdr.WFM,
 		BandwidthHz: sdr.Bandwidths[sdr.WFM].Usual, SquelchDB: squelchOff, AutoGain: true, GainDB: 20, Mirrored: true,
+		DigitalSettings: DigitalSettings{Modulation: sdr.QPSK, SymbolRate: 18e3, RollOff: 0.35, WidthHz: 40e3},
 	}
 	r := &Receiver{engine: e, dial: e.cfg.Receiver, listeners: map[*listener]bool{},
 		state: ReceiverState{Link: e.cfg.ReceiverLink, ReceiverSettings: usual}}
@@ -192,7 +201,12 @@ func (s ReceiverSettings) apply(c ReceiverChange) (ReceiverSettings, error) {
 	case math.IsNaN(s.SquelchDB):
 		return s, errors.New("the squelch must be a number")
 	}
-	return s, s.channel().Check()
+	if err := s.channel().Check(); err != nil {
+		return s, err
+	}
+	var err error
+	s.DigitalSettings, err = s.DigitalSettings.apply(c.DigitalChange, s.RateHz)
+	return s, err
 }
 
 func set[T any](to, from *T) {
@@ -399,7 +413,11 @@ func (r *Receiver) session(ctx context.Context) error {
 		rx    *sdr.Receiver
 		iq    []byte
 		stale int
+		block int
 	)
+	pieces := make(chan piece, 2)
+	defer close(pieces)
+	go r.measure(pieces)
 	for {
 		want := r.follow()
 		hz := uint32(ifHz)
@@ -438,6 +456,12 @@ func (r *Receiver) session(ctx context.Context) error {
 		if want.Path == viaIF && want.Mirrored {
 			sdr.Mirror(iq)
 		}
+		if block++; want.Analyse {
+			select {
+			case pieces <- piece{block, want, slices.Clone(iq)}:
+			default: // the computer is too slow for all of them
+			}
+		}
 		r.deliver(want, iq, rx.Process(iq))
 	}
 }
@@ -459,6 +483,7 @@ func (r *Receiver) follow() ReceiverSettings {
 func (r *Receiver) deliver(s ReceiverSettings, iq []byte, b sdr.Block) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.collect(s, iq)
 	if r.recorder != nil {
 		before := r.recorder.info.Seconds
 		if err := r.recorder.add(iq, s.CenterHz); err != nil {
@@ -515,7 +540,7 @@ func (r *Receiver) StartRecording(label string) error {
 	case r.recorder != nil:
 		return errors.New("already recording")
 	case !r.state.Connected:
-		return errors.New("the receiver is not on")
+		return errNotReceiving
 	}
 	rec, err := newIQRecorder(r.engine.cfg.DataDir, label, r.state.RateHz, r.state.Tuner)
 	if err != nil {

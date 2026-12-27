@@ -51,6 +51,7 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 	mux.HandleFunc("DELETE /api/recording", action(func(context.Context, struct{}) error { return e.StopRecording() }))
 
 	mux.HandleFunc("POST /api/receiver", action(e.receiver.Change))
+	mux.HandleFunc("POST /api/receiver/identify", action(e.receiver.Identify))
 	mux.HandleFunc("GET /api/receiver/audio", e.receiver.audio)
 	mux.HandleFunc("POST /api/receiver/recording", action(func(_ context.Context, label string) error {
 		return e.receiver.StartRecording(label)
@@ -195,7 +196,7 @@ func (e *Engine) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-s.wake:
-			state, trace, parts, heard := s.take()
+			state, trace, parts, heard, found := s.take()
 			for _, p := range parts {
 				if send("scan", p) != nil {
 					return
@@ -208,6 +209,9 @@ func (e *Engine) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if heard != nil && send("receiver", heard) != nil {
+				return
+			}
+			if found != nil && send("digital", found) != nil {
 				return
 			}
 		}

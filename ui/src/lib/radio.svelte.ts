@@ -1,8 +1,10 @@
 import { AUDIO_RATE, fromReception, SampleReader } from './sa/reception';
 import type { Points } from './sa/spectrum';
-import type { Reception } from './sa/types';
+import type { DigitalResult, Reception } from './sa/types';
 
 const HISTORY = 400;
+/** measurements to average, about a second */
+const RESULTS = 5;
 /** seconds of sound kept ready, against gaps */
 const LEAD = 0.25;
 /** beyond this the sound would lag behind, so some is left out */
@@ -14,6 +16,8 @@ export class Radio {
 	/** the last spectra, newest last; replaced each time */
 	history = $state.raw<Points[]>([]);
 	hover = $state<number | null>(null);
+	/** the last measurements of one digital signal, newest last; replaced each time */
+	digital = $state.raw<DigitalResult[]>([]);
 
 	playing = $state(false);
 	volume = $state(0.7);
@@ -28,7 +32,13 @@ export class Radio {
 		this.history = [...this.history.slice(1 - HISTORY), fromReception(r)];
 	}
 
+	measured(d: DigitalResult) {
+		const same = this.digital.filter((o) => o.listenHz === d.listenHz && o.modulation === d.modulation);
+		this.digital = [...same.slice(1 - RESULTS), d];
+	}
+
 	clear() {
+		this.digital = [];
 		this.heard = null;
 		this.history = [];
 	}

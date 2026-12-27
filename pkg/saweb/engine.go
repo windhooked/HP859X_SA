@@ -389,6 +389,7 @@ type subscriber struct {
 	trace *Trace
 	parts []*ScanPart
 	heard *Reception
+	found *DigitalResult
 	wake  chan struct{}
 }
 
@@ -422,12 +423,21 @@ func (s *subscriber) putTrace(t *Trace)   { s.put(func() { s.trace = t }) }
 func (s *subscriber) putPart(p *ScanPart) { s.put(func() { s.parts = append(s.parts, p) }) }
 
 // take returns what is new, and forgets it.
-func (s *subscriber) take() (*State, *Trace, []*ScanPart, *Reception) {
+func (s *subscriber) take() (*State, *Trace, []*ScanPart, *Reception, *DigitalResult) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state, trace, parts, heard := s.state, s.trace, s.parts, s.heard
-	s.state, s.trace, s.parts, s.heard = nil, nil, nil, nil
-	return state, trace, parts, heard
+	state, trace, parts, heard, found := s.state, s.trace, s.parts, s.heard, s.found
+	s.state, s.trace, s.parts, s.heard, s.found = nil, nil, nil, nil, nil
+	return state, trace, parts, heard, found
+}
+
+// measured passes a measurement of a digital signal on.
+func (e *Engine) measured(v *DigitalResult) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for s := range e.subs {
+		s.put(func() { s.found = v })
+	}
 }
 
 // receive passes a piece of reception on.

@@ -3,7 +3,7 @@
 	import { Switch } from '#lib/components/ui/switch';
 	import { Label } from '#lib/components/ui/label';
 	import { lab } from '#lib/lab.svelte';
-	import { MODES } from '#lib/sa/reception';
+	import { tuningStep } from '#lib/sa/reception';
 	import type { ReceiverState } from '#lib/sa/types';
 	import { formatHz, parseDB, parseHz } from '#lib/sa/units';
 	import Field from './Field.svelte';
@@ -14,7 +14,7 @@
 
 	const viaIF = $derived(r.path === 'if');
 	const s = $derived(lab.server?.settings);
-	const step = $derived(MODES[r.mode].stepHz);
+	const step = $derived(tuningStep(r));
 	const dB = (v: number) => `${v} dB`.replace('-', '−');
 	const dBm = (v: number) => `${Number(v.toFixed(2))} dBm`.replace('-', '−');
 	const parsePPM = (text: string) => {

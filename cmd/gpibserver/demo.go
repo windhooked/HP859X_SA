@@ -16,9 +16,35 @@ const (
 	c5, d5, e5, g5     = 523.3, 587.3, 659.3, 784.0
 )
 
+// demoDigital are transmitters with random data. Their formats are like those of real
+// services in these bands.
+var demoDigital = []struct {
+	mhz, dBm float64
+	digital  radio.Digital
+}{
+	{137.1, -45, linear(sdr.QPSK, 72e3, 0.6)},
+	{392.5, -45, linear(sdr.Pi4PSK, 18e3, 0.35)},
+	{401.5, -45, linear(sdr.BPSK, 9600, 0.5)},
+	{433.9, -45, levels(sdr.OOK, 2000, 0)},
+	{446.1, -45, levels(sdr.FSK4, 4800, 1944)},
+	{855, -40, linear(sdr.QAM64, 200e3, 0.2)},
+	{860, -42, linear(sdr.QAM16, 100e3, 0.25)},
+	{868.3, -45, levels(sdr.FSK2, 38400, 20e3)},
+	{1545, -45, linear(sdr.PSK8, 50e3, 0.35)},
+}
+
+func linear(m sdr.Modulation, symbolRate, rollOff float64) radio.Digital {
+	return radio.Digital{Digital: sdr.Digital{Modulation: m, SymbolRate: symbolRate, RollOff: rollOff}}
+}
+
+func levels(m sdr.Modulation, symbolRate, deviationHz float64) radio.Digital {
+	return radio.Digital{Digital: sdr.Digital{Modulation: m, SymbolRate: symbolRate}, DeviationHz: deviationHz}
+}
+
 // demoTransmissions returns a lively input for trying programs: shortwave, broadcast
 // and aircraft stations that fade, a two-way radio that keys on and off with its
-// harmonics, and signals that drift and hop. All but the last few play a tune.
+// harmonics, digital transmitters, and signals that drift and hop. Most of the
+// others play a tune.
 func demoTransmissions(t time.Duration) []radio.Transmission {
 	s := t.Seconds()
 	wave := func(period, phase float64) float64 { return math.Sin(2*math.Pi*s/period + phase) }
@@ -46,6 +72,10 @@ func demoTransmissions(t time.Duration) []radio.Transmission {
 	}
 	for i, dBm := range []float64{-25, -58, -49, -70, -66} {
 		add(435e6*float64(i+1), dBm+keyed, sdr.NFM, e5, c5, g4)
+	}
+	for _, x := range demoDigital {
+		add(x.mhz*1e6, x.dBm, "")
+		out[len(out)-1].Digital = &x.digital
 	}
 	hop := math.Mod(math.Floor(s*4)*37, 79) // a new channel 4 times a second
 	add((2402+hop)*1e6, -40, "")

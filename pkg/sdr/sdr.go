@@ -166,6 +166,15 @@ func (r *Receiver) Process(iq []byte) Block {
 	return b
 }
 
+// Samples converts what a receiver sends.
+func Samples(iq []byte) []complex64 {
+	x := make([]complex64, len(iq)/2)
+	for i := range x {
+		x[i] = complex(toSample[iq[2*i]], toSample[iq[2*i+1]])
+	}
+	return x
+}
+
 // Mirror swaps the frequencies above and below the middle, in place.
 func Mirror(iq []byte) {
 	for i := 1; i < len(iq); i += 2 {

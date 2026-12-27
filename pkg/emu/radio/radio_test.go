@@ -39,7 +39,7 @@ func TestReceive(t *testing.T) {
 			}
 			r.Update(
 				device.IFOutput{BandwidthHz: 3e6, NoiseDBm: -70, Tones: []device.IFTone{{InputHz: at, Hz: ifHz + hz - at, DBm: -20}}},
-				[]Transmission{{"test", analog.Signal{Hz: at, DBm: -60}, mode, []float64{note}}})
+				[]Transmission{{Name: "test", Signal: analog.Signal{Hz: at, DBm: -60}, Mode: mode, Notes: []float64{note}}})
 			set := rtltcp.Settings{FrequencyHz: hz, RateHz: rate}
 			if viaIF {
 				set.FrequencyHz = ifHz

@@ -27,8 +27,12 @@ func (hz toneAt) Samples(iq []byte, s rtltcp.Settings) {
 const testToneHz = 24_000 // whole periods in every part that the receiver sends
 
 func newReceiverSite(t *testing.T) (*site, *rtltcp.Server) {
+	return newReceiverSiteWith(t, toneAt(testToneHz))
+}
+
+func newReceiverSiteWith(t *testing.T, source rtltcp.Source) (*site, *rtltcp.Server) {
 	t.Helper()
-	radio, err := rtltcp.Listen("127.0.0.1:0", toneAt(testToneHz))
+	radio, err := rtltcp.Listen("127.0.0.1:0", source)
 	if err != nil {
 		t.Fatal(err)
 	}

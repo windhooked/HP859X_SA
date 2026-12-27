@@ -49,6 +49,8 @@ export interface ServerState {
 
 export type Mode = 'AM' | 'NFM' | 'WFM' | 'USB' | 'LSB';
 
+export type Modulation = 'BPSK' | 'QPSK' | 'PI4' | '8PSK' | '16QAM' | '64QAM' | '2FSK' | '4FSK' | 'OOK';
+
 export interface ReceiverSettings {
 	/** the analyzer's IF output, or an antenna */
 	path: 'if' | 'antenna';
@@ -63,6 +65,12 @@ export interface ReceiverSettings {
 	gainDb: number;
 	mirrored: boolean;
 	ppm: number;
+	/** whether the digital signal is measured, and as what */
+	analyse: boolean;
+	modulation: Modulation;
+	symbolRate: number;
+	rollOff: number;
+	widthHz: number;
 }
 
 export type ReceiverChange = Partial<ReceiverSettings> & { on?: boolean };
@@ -86,6 +94,26 @@ export interface Reception {
 	levelDb: number;
 	open: boolean;
 	overload: boolean;
+}
+
+/** A measurement of a digital signal. Points and eyes are in thousandths. */
+export interface DigitalResult {
+	t: number;
+	listenHz: number;
+	modulation: Modulation;
+	/** the settings match the signal */
+	locked: boolean;
+	errorPct: number;
+	peakPct: number;
+	offsetHz: number;
+	symbolRate: number;
+	deviationHz?: number;
+	depthDb?: number;
+	symbols: number;
+	/** I and Q in turn */
+	points?: number[];
+	eye: number[][];
+	eyeQ?: number[][];
 }
 
 export interface Trace {
