@@ -52,4 +52,10 @@ func TestLOCounter(t *testing.T) {
 	if hz := float64(n) * 7.5e6 / (1000 * 256); math.Abs(hz-82.3e6) > 30 {
 		t.Errorf("fine count gives %.0f Hz, want 82300000", hz)
 	}
+
+	a.ifHz = func() float64 { return 21.4e6 }
+	n = countIF(&a, gate, a7CountIF)
+	if hz := float64(n) * 30e6 / (gate * 256); math.Abs(hz-21.4e6) > 10 {
+		t.Errorf("IF count gives %.0f Hz, want 21400000", hz)
+	}
 }

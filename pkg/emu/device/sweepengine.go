@@ -57,6 +57,10 @@ type SweepEngine struct {
 	// segment in progress. Nil means the segment is the whole trace.
 	Segment func() (first, points int)
 
+	// Monitor returns the height on the screen of the A7 board's monitor line at
+	// a sweep point.
+	Monitor func(point int) float64
+
 	// SweepTime returns the time for one sweep, in seconds.
 	SweepTime func() float64
 
@@ -216,6 +220,18 @@ func (s *SweepEngine) DetectADC() uint16 { return s.levelToADC(s.detect()) }
 
 // detect returns the detected level at the current sweep position.
 func (s *SweepEngine) detect() float64 {
+	p := s.point()
+	sig := s.bucketPeakDBm(p) // spectrum: signals + the model's true thermal floor
+	// Add the displayed grass: a random level around NoiseFloorDBm, power-summed
+	// with the spectrum so a real tone rises cleanly above the noise.
+	if s.rng != nil && s.NoiseAmpDB != 0 {
+		return s.video(p, sig, s.noiseDBm(s.rng.Float64()))
+	}
+	return s.video(p, sig, noSignalDBm)
+}
+
+// point returns the current sweep position.
+func (s *SweepEngine) point() int {
 	pts := s.Points
 	if pts <= 0 {
 		pts = 401
@@ -231,13 +247,7 @@ func (s *SweepEngine) detect() float64 {
 		p = s.pos % pts
 		s.pos++
 	}
-	sig := s.bucketPeakDBm(p) // spectrum: signals + the model's true thermal floor
-	// Add the displayed grass: a random level around NoiseFloorDBm, power-summed
-	// with the spectrum so a real tone rises cleanly above the noise.
-	if s.rng != nil && s.NoiseAmpDB != 0 {
-		return s.video(p, sig, s.noiseDBm(s.rng.Float64()))
-	}
-	return s.video(p, sig, noSignalDBm)
+	return p
 }
 
 // noiseRefHz is the bandwidth NoiseFloorDBm applies to.
@@ -317,9 +327,10 @@ func (s *SweepEngine) dwell() float64 {
 // input is the video signal. The firmware measures ground and the +2 V reference
 // to scale the trace: ground is the bottom of the screen and +2 V the top.
 const (
-	adcInputRef    = 0x001 // +2 V reference
-	adcInputGround = 0x100
-	adcInputMid    = 0x300 // halfway between them
+	adcInputRef     = 0x001 // +2 V reference
+	adcInputGround  = 0x100
+	adcInputMonitor = 0x200 // the A7 board's monitor line
+	adcInputMid     = 0x300 // halfway between them
 
 	adcDetector = 0x1C00 // detector select
 	adcPeak     = 0x1000 // positive peak
@@ -341,6 +352,9 @@ func (s *SweepEngine) ConvertADC() uint16 {
 		return adcGround
 	case s.adcInput&adcInputRef != 0:
 		return adcRef
+	case s.adcInput&adcInputMonitor != 0 && s.Monitor != nil:
+		h := min(max(s.Monitor(s.point()), 0), 1)
+		return uint16(math.Round(adcGround + h*(adcRef-adcGround)))
 	}
 	h := s.Detector.Height(s.detect())
 	if s.adcInput&adcDetector == adcPeak {

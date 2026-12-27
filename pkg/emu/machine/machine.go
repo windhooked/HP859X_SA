@@ -124,8 +124,6 @@ type Machine struct {
 	// default so BootToOperating (and the golden screen test) are unaffected;
 	// enabled by BootToOperatingWithSweep. See driveSweepCycle.
 	SweepDrive bool
-	// Sweep segment being captured: trace point indexes (see trackSegment).
-	segmentStart, segmentEnd, segmentPos int
 
 	sweepAccum float64 // cycles of sweep time not yet used up (see driveSweepCycle)
 	sweepSeen  uint64  // CPU.Cycles at the last driveSweepCycle
@@ -220,7 +218,7 @@ func New8593A(romImage []byte) (*Machine, error) {
 	// slides horizontally. See SweepEngine.PosFunc.
 	mmio.Sweep.PosFunc = func() (int, bool) { return m.traceBufIndex() }
 
-	mmio.Sweep.Segment = func() (first, points int) { return m.segmentStart, m.segmentEnd - m.segmentStart }
+	mmio.Sweep.Segment = m.segment
 
 	mmio.Sweep.SweepTime = func() float64 { return float64(b.Read(0xFFB0A2, bus.Long)) * 1e-6 }
 
@@ -245,18 +243,21 @@ func (m *Machine) tvTriggered() bool {
 // converter instead of taking the readings itself.
 func (m *Machine) fastSweep() bool { return m.Bus.Read(0xFFA9A0, bus.Word)&0x8000 == 0 }
 
+// sweepSegment is where the firmware keeps the number of the sweep segment in
+// progress.
+const sweepSegment = 0xFFB0C8
+
 // segmentTime returns the time for the sweep segment in progress, in seconds. A
 // span that crosses bands has more than one, each with its own time.
 func (m *Machine) segmentTime() float64 {
 	const (
 		segmented = 0xFFADC4 // negative if the span has several segments
-		segment   = 0xFFB0C8
 		times     = 0xFFAEA0 // microseconds
 	)
 	if m.Bus.Read(segmented, bus.Word)&0x8000 == 0 {
 		return m.MMIO.Sweep.SweepTime()
 	}
-	n := m.Bus.Read(segment, bus.Word)
+	n := m.Bus.Read(sweepSegment, bus.Word)
 	return float64(m.Bus.Read(times+4*n, bus.Long)) * 1e-6
 }
 
@@ -415,7 +416,6 @@ func (m *Machine) driveSweepCycle() {
 		m.sweepAccum = 0
 		return
 	}
-	m.trackSegment(m.Bus.Read(0xFFBF30, bus.Long))
 	// The fast converters fill their own memory, so the end of the ramp stops
 	// their sweeps: IRQ1 (ROM 0x2AB8).
 	if m.fastSweep() {
@@ -453,15 +453,18 @@ func (m *Machine) sweepElapsed() float64 {
 	return float64(elapsed)
 }
 
-// trackSegment notes which trace points the sweep segment in progress fills. A
-// segment starts where the capture pointer stands when the firmware moves the end
-// of the buffer or goes back to its start.
-func (m *Machine) trackSegment(end uint32) {
-	at := (int(m.CPU.Reg(cpu.A5)) - traceBufStart) / 2
-	if to := (int(end) - traceBufStart) / 2; to != m.segmentEnd || at < m.segmentPos {
-		m.segmentStart, m.segmentEnd = at, to
-	}
-	m.segmentPos = at
+// segment returns the first point and the number of points of the sweep segment in
+// progress, from the firmware's table of where each segment starts. The end of the
+// trace buffer does not show it, because the firmware also stops a sweep at the
+// marker to count the signal (ROM 0x1D33C).
+func (m *Machine) segment() (first, points int) {
+	const (
+		starts = 0xFFAE88
+		total  = 401 // points in a trace
+	)
+	at := starts + 4*m.Bus.Read(sweepSegment, bus.Word)
+	first = int(m.Bus.Read(at, bus.Long))
+	return first, min(int(m.Bus.Read(at+4, bus.Long)), total) - first
 }
 
 // EnterContinuousSpectrum puts the booted firmware into continuous-sweep

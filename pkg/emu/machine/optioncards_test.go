@@ -209,6 +209,7 @@ func TestTimeGateOption(t *testing.T) {
 
 func TestNarrowBandwidthOption(t *testing.T) {
 	b := newBench(t, nil)
+	b.send("FA 100MZ;FB 500MZ;")
 	for cmd, want := range map[string]float64{"300": 300, "100": 100, "30": 30, "10": 10} {
 		trace := b.sweep("RB " + cmd + "HZ;VB 3KHZ;ST 100MS;")
 		if hz, ok := b.MMIO.NBW.RBW(); !ok || hz != want {
@@ -228,13 +229,8 @@ func TestNarrowBandwidthOption(t *testing.T) {
 func TestQuasiPeakOption(t *testing.T) {
 	b := newBench(t, nil)
 	const after = 100 // points past the calibrator
-	sharp := b.sweep("RB 1MZ;ST 1SC;DET POS;")
-	at := 0
-	for i, v := range sharp {
-		if v > sharp[at] {
-			at = i
-		}
-	}
+	sharp := b.sweep("FA 150MZ;FB 2.9GZ;RB 1MZ;ST 1SC;DET POS;")
+	at := highest(sharp)
 	b.near("peak-detected level after the calibrator", sharp[at+after], -66, 2)
 	trace := b.sweep("DET QPD;")
 	// One 2.5 ms point against a 1 ms charge time falls 0.74 dB short.

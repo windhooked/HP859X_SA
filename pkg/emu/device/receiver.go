@@ -27,6 +27,8 @@ const (
 	ifLinear    = 0x8000 // linear detector instead of the log amplifier
 	ifLCFilters = 0x4000 // LC bandwidth filters instead of crystal
 	sweepLowRF  = 0x8000 // 0-2.9 GHz path
+	rampOn      = 0x0080 // clear to take the ramp back to its start
+	rampRange   = 0x0240 // speed ranges, see rampSeconds
 	fineToFM    = 0x8000 // in 0xFFF718
 	a7FMHigh    = 0x20   // A7 register 6
 )
@@ -44,6 +46,11 @@ const (
 // highMixLossDB is the extra mixer loss from the third LO harmonic up, which the
 // firmware makes good with a step of gain.
 const highMixLossDB = 10
+
+// feedthroughDBm is the level of the first LO that leaks through the mixer and
+// shows as a signal at 0 Hz. It is an estimate; CAL FREQ needs it to be stronger
+// than CAL OUT with 10 dB of attenuation (ROM 0x4602A).
+const feedthroughDBm = -20
 
 // The reference level is 0 dBm with 10 dB of input attenuation, no step gain and
 // the calibration attenuator at 10 dB.
@@ -99,6 +106,8 @@ func (m *HP8593AMMIO) updateReceiver() {
 	if s.Tune.Harmonic() >= 3 {
 		s.LossDB += highMixLossDB
 	}
+	// The leak is behind the attenuator, so attenuation makes it look stronger.
+	s.Spectrum.Internal = []analog.Signal{{Hz: 0, DBm: feedthroughDBm + s.LossDB}}
 	ref := s.LossDB - nominalAttenDB
 	for i, dB := range stepGainDB {
 		if gain>>(8+i)&1 != 0 {
@@ -136,6 +145,47 @@ func (m *HP8593AMMIO) tuning() analog.FrequencyModel {
 		PreselectorHz: analog.PreselectorHz(m.reg(regYTFCoarse)&0xFFF, m.reg(regYTFFine)&0xFFF),
 		Constants:     m.unit.Tuning,
 	}
+}
+
+// lastIFHz is the frequency of the last IF.
+const lastIFHz = 21.4e6
+
+// rampHz returns how far the ramp has moved the tuned input frequency from the
+// centre of the sweep. The firmware clears the span DAC to tune, and stops the
+// ramp at the marker, with a speed of 0, to count the signal there (ROM 0x40C2,
+// 0x23520).
+func (m *HP8593AMMIO) rampHz() float64 {
+	s, sweep := m.Sweep, m.reg(regSweep)
+	start, stop := s.window()
+	if start == stop {
+		return 0
+	}
+	point, _ := s.segment()
+	if sweep&rampOn != 0 && s.PosFunc != nil {
+		if next, ok := s.PosFunc(); ok {
+			point = max(point, next-1)
+		}
+	}
+	return s.freqAt(point) - (start+stop)/2
+}
+
+// loHz returns the first LO's frequency now.
+func (m *HP8593AMMIO) loHz() float64 {
+	t := m.tuning()
+	return t.YTOHz() + m.rampHz()/t.Harmonic()
+}
+
+// ifHz returns the frequency of the strongest signal in the last IF. Tuning above
+// a signal raises it. With no signal the noise averages to the middle.
+func (m *HP8593AMMIO) ifHz() float64 {
+	t := m.tuning()
+	tuned := t.TunedHz() + m.rampHz()
+	spectrum := m.Sweep.Spectrum
+	spectrum.RBWHz = m.Sweep.rbw()
+	if hz, ok := spectrum.Strongest(tuned); ok {
+		return lastIFHz + tuned - hz
+	}
+	return lastIFHz
 }
 
 // RFAttenDB returns the input attenuation. The control lines are active low.

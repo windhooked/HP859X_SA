@@ -19,8 +19,8 @@ func TestSpectrum_NoiseAndCal(t *testing.T) {
 	if !(on > off+40) {
 		t.Fatalf("CAL peak (%g) not above noise (%g)", on, off)
 	}
-	if !approx(on, calSignalDBm, 1.0) {
-		t.Fatalf("CAL peak = %g dBm, want ~%g", on, calSignalDBm)
+	if !approx(on, -20, 1) {
+		t.Fatalf("CAL peak = %g dBm, want about -20", on)
 	}
 	// CAL off → no peak.
 	s.CalSignalOn = false
@@ -67,5 +67,22 @@ func TestLogError(t *testing.T) {
 	d.Linear = true
 	if got := d.Height(-20); math.Abs(got-0.1) > 1e-9 {
 		t.Errorf("the log error changed the linear scale: %g", got)
+	}
+}
+
+func TestStrongest(t *testing.T) {
+	s := SpectrumModel{CalSignalOn: true, RBWHz: 100e3, Signals: []Signal{{300.1e6, -30}}}
+	for _, c := range []struct {
+		tuned, want float64
+		ok          bool
+	}{
+		{300.02e6, 300e6, true},
+		{300.1e6, 300.1e6, true},
+		{-300.02e6, -300e6, true}, // the image below 0 Hz
+		{350e6, 0, false},
+	} {
+		if hz, ok := s.Strongest(c.tuned); hz != c.want || ok != c.ok {
+			t.Errorf("tuned to %g Hz: %g, %v; want %g, %v", c.tuned, hz, ok, c.want, c.ok)
+		}
 	}
 }

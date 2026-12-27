@@ -132,6 +132,8 @@ registers.
 | `0x001–0x007`, odd bytes | 8254 timer on 7.3728 MHz | backing store | control at `0x007`; counter 0 (`0x001`) starts each reading | MODELED (counter 0) |
 | `0x634` | timer interrupt ack | backing store | write 1 to ack IRQ5 | STUB |
 | `0x700–0x718` | LO, span, bandwidth, gain and attenuator controls | backing store | set up the sweep model (§6.5) | MODELED |
+| `0x70A` | **sweep ramp speed**, 12-bit DAC | backing store | 0 holds the ramp where it is; range in bits 6 and 9 of `0x716` | MODELED for `DET SWPR` (`ramp.go`); sweeps are timed by their readings |
+| `0x716` | **sweep control** | backing store | bits 0–3 span range, 6 and 9 ramp range, 7 ramp on (clear = back to the start), 11–13 monitor line (§6.5), 15 low band | MODELED |
 
 ### 5.1a Front-panel keys and knob `0x400`, `0x300`
 
@@ -206,7 +208,7 @@ write → `abus.writeData`. Selects `0x95`–`0x97` = 24-bit word out, `0x9A` = 
 ### 5.5 A16→A7 analog-interface I/O bus `0x728` (select) / `0x72A` (data) — §6 a7IOBus
 
 Word-only. `0x728` write → `a7bus.writeSelect`; `0x72A` read → `a7bus.readData`; `0x72A`
-write → `a7bus.writeData`. 16-register file: regs 2, 3, 4 and part of 7 are the LO counter, the others
+write → `a7bus.writeData`. 16-register file: regs 2, 3, 4 and part of 7 are the frequency counter, the others
 are last-written latches.
 
 ### 5.6 A16 system-ID / strap registers — §6 SystemID
@@ -294,12 +296,13 @@ A message is the number of parameters, the parameters, and a function code. Seen
 ### 6.2 a7IOBus — A16→A7 analog I/O bus (`a7iobus.go`, embedded in MMIO)
 Programs the A7 assembly (YTO/LO tune, band switch, sweep ramp, ref-level DAC, BW companding)
 and reads A7/A25 status. Select word `(reg<<8 & 0x0FFF) | ($AD7C & 0xF000)`; reg = `(sel>>8)&0xF`.
-- **Regs 2–4, reg 7 bits 4–7:** the LO counter, an Intel 8254 (`locounter.go`). The firmware corrects
-  its tuning from it, and waits for its status at ROM `0x22818`. **MODELED.**
+- **Regs 2–4, reg 7 bits 4–7:** the frequency counter, an Intel 8254 (`locounter.go`). The firmware
+  corrects its tuning from it, and waits for its status at ROM `0x22818`. The marker counter
+  (`MKFC ON`) uses it too, on the LO and on the last IF. **MODELED.**
 - **Reg 7 bits 0–3:** bit 0 = locked to the 10 MHz reference (clear shows `REF UNLOCK`, ROM `0x22784`), bit 1 =
   sampling oscillator locked (clear shows `SMPLR UNLCK`, ROM `0x23DFC`), bit 2 clear = oven reference fitted, bit 3 =
   hardware variant. Both are locked. **MODELED.**
-- **Reg 0:** sampling oscillator for the counter. **Reg 6:** FM range and fine counting. **MODELED.**
+- **Reg 0:** sampling oscillator for the counter. **Reg 6:** FM range and what is counted. **MODELED.**
 - **Others:** last-written latches. **STUB.** Diagnostics: `A7ReadHist`/`A7WriteHist` when env `A7_LOG` set.
 - Full RE: [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md).
 
@@ -323,15 +326,23 @@ Full Set-2 table (`atSet2`) + `ATKey` enum (A-Z, 0-9, punctuation, F1-F12, arrow
 
 ### 6.5 SweepEngine — video-ADC sweep model (`sweepengine.go`, `NewSweepEngine()`)
 Feeds `0xFFF200` (when `SweepActive`). Readings are 12-bit. Writes to `0xFFF200` select the converter input: bit 8 = ground,
-bit 0 = +2 V reference, bits 8 and 9 = halfway, none = video. The firmware measures these at boot to
+bit 0 = +2 V reference, bits 8 and 9 = halfway, bit 9 = the A7 board's monitor line, none = video. The firmware measures these at boot to
 scale the trace, so they must be right for levels to read correctly. Faithful semi-physical analog via `pkg/emu/analog`
-(`SpectrumModel` = thermal noise + 300 MHz CAL + injected tones; `Detector` = dBm→count).
+(`SpectrumModel` = thermal noise + CAL OUT + LO feedthrough + injected tones; `Detector` = dBm→count).
+- **Signals always present.** CAL OUT is connected to the input: 300 MHz at −20 dBm with a square wave's
+  harmonics up to 2.7 GHz. The first LO leaks through the mixer and shows at 0 Hz, −10 dBm with 10 dB of
+  attenuation and more with more attenuation. Below 0 Hz every signal appears mirrored. `CAL FREQ` needs
+  all of these. The levels of the feedthrough and of the even harmonics are estimates.
+- **Monitor line** (`ramp.go`). Bits 11–13 of `0xFFF716` choose what it carries: 0 main coil drive, 1
+  preselector drive, 2 FM coil span, 3 main coil span, 4 sweep ramp (`DET SWPR`; −10 V at the bottom of the
+  screen, +10 V at the top). The last three are modelled; the others read half way.
 - **Settings come from the firmware's register writes** (`receiver.go`): frequency, span, bandwidth,
   reference level and log or linear detector. Registers and formulas:
   [A7_ANALOG_IO_BUS.md](A7_ANALOG_IO_BUS.md), "Receiver settings". The fields `StartHz`/`StopHz` apply
   only until the coarse tuning DAC is written.
 - In zero span all 401 points are at one frequency. A span that crosses bands is mapped segment by
-  segment (`Segment`).
+  segment (`Segment`), from the firmware's table of first points at `0xFFAE88` and the segment number
+  `b0c8`.
 - The converter's range is the height of the screen: 80 dB below the reference level on the log
   scale, 0 to the reference level on the linear one (`Detector.Height`).
 - Each point takes the highest level across its share of the span, so a narrow tone is not missed.
@@ -351,6 +362,11 @@ the timer, so a sweep takes the time it is set to. Up to 50 ms there is one read
 sweeps take `bf3c` readings per point, about 40 per second of sweep time. The handler ends the sweep
 itself: it clears bit 13, sets `befa` bit 13 and writes "stop" to `0xFFF300`. A span that crosses
 bands is swept in segments; the firmware moves `bf30` to the end of each one.
+
+**Marker counter.** With `MKFC ON` the firmware also moves `bf30` to the marker (ROM `0x1D38C`). The ramp
+stops there, and the firmware counts the LO, the signal in the 21.4 MHz IF and the LO again (ROM `0x2376C`–`0x23A5A`).
+The signal is at LO − 3921.4 MHz + 21.4 MHz − IF count in the low band. Then the sweep goes on. With
+no signal in the bandwidth the model's IF count is 21.4 MHz, so the result is the marker's own frequency.
 
 **Fast converter sweeps** (`a9a0` >= 0). The firmware leaves two kinds of sweep to a fast converter:
 zero span below 20 ms, and every span with `DET NEG`. It takes `a9a2` samples per point and keeps the
@@ -459,13 +475,17 @@ effect on the picture). Any un-allowlisted control register **panics**.
 | Area | Status | Note |
 |---|---|---|
 | Digital demodulator (151) | partial | Fast sweeps only; no demodulation (§6.1). |
+| `CAL AMP` | fails | Ends in `CAL: GAIN FAIL`; not yet looked into. `CAL FREQ` passes. |
+| 100 MHz comb generator, preselector response | GAP | `CAL YTF` needs both (`COMB SIGNAL NOT FOUND`). |
+| `DET NEG` with `MKFC ON` | GAP | A single sweep (`TS`) does not end: the firmware counts at the marker again and again, because a fast converter sweep of no points does not move its pointer. Whether a real unit does this is not known. |
+| Spans of 50 kHz and less without calibration data | as the firmware does | It starts with an FM coil span constant of 0 (`9F50`), so they show as zero span until `CAL FREQ` has run or data is loaded. |
 | `DRTS` card (`0x768`/`0x76A`) | not fitted | The only option marked absent; see [HPIB_9914.md](HPIB_9914.md). |
 | HP-IB serial and parallel poll | GAP | §5.3. |
 | RS-232 interface | GAP | Only the HP-IB descriptor is used. |
 | Demodulator and audio parts of the TV and quasi-peak cards | latched only | §6.7. |
 | Registers in §5.8, `0x310000` | STUB | Purpose not known. |
 
-The trace, the ADC and lock annunciators, the LO counter, HP-IB replies and the dotted grid, listed
+The trace, the ADC and lock annunciators, the frequency counter, HP-IB replies and the dotted grid, listed
 here before, are modelled. The ADC limits at preset: ground must read `0x005`–`0x08C` and +2 V
 `0xBA4`–`0xFDF`; `ADC-TIME FAIL` means a sweep overran its timeout (ROM `0x17484`).
 

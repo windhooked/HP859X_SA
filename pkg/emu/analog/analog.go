@@ -18,14 +18,39 @@
 //   - A7 tuning DACs: 12-bit (0..4095). REF_LVL_CAL: 8-bit (0..255), default 200.
 package analog
 
-import "math"
+import (
+	"iter"
+	"math"
+)
 
 // Constants from the service guide (8593E, band 0).
 const (
-	calSignalHz   = 300e6 // internal CAL OUT
-	calSignalDBm  = -20.0 // CAL OUT level
 	noiseFloorDBm = -90.0 // displayed thermal noise floor (band 0, ~RBW-dependent)
 )
+
+// calSignals are what the CAL OUT connector supplies: 300 MHz at -20 dBm and its
+// harmonics. CAL FREQ tunes to those at 1500 and 2700 MHz and looks for the one at
+// 600 MHz (ROM 0x463DC, 0x464FA, 0x46576).
+var calSignals = calHarmonics()
+
+// calHarmonics returns a square wave's odd harmonics. A square wave that is not
+// quite even adds the others; their level is an estimate.
+func calHarmonics() []Signal {
+	const (
+		hz, dBm = 300e6, -20
+		evenDB  = 20
+		highest = 9
+	)
+	var signals []Signal
+	for n := 1.0; n <= highest; n++ {
+		level := dBm - 20*math.Log10(n)
+		if math.Mod(n, 2) == 0 {
+			level -= evenDB
+		}
+		signals = append(signals, Signal{n * hz, level})
+	}
+	return signals
+}
 
 // SpectrumModel is the frequency-domain "input": the thermal noise floor plus
 // the internal 300 MHz CAL signal plus any injected signals. LevelDBm(f)
@@ -33,6 +58,8 @@ const (
 type SpectrumModel struct {
 	// Injected test signals (Hz → dBm), in addition to noise + CAL.
 	Signals []Signal
+	// Internal are signals that the instrument makes itself.
+	Internal []Signal
 	// CalSignalOn routes the internal 300 MHz CAL OUT to the input (as during
 	// CAL AMPTD / a boxed analyzer with the cal cable connected).
 	CalSignalOn bool
@@ -44,13 +71,28 @@ type SpectrumModel struct {
 // Tones returns the frequencies of every signal present.
 func (s *SpectrumModel) Tones() []float64 {
 	var f []float64
-	if s.CalSignalOn {
-		f = append(f, calSignalHz)
-	}
-	for _, sig := range s.Signals {
+	for sig := range s.all() {
 		f = append(f, sig.Hz)
 	}
 	return f
+}
+
+// all yields every signal present, and each one's image below 0 Hz: tuned there,
+// the first LO is below the IF and the mixer's sum product takes its place.
+func (s *SpectrumModel) all() iter.Seq[Signal] {
+	lists := [][]Signal{s.Internal, s.Signals}
+	if s.CalSignalOn {
+		lists = append(lists, calSignals)
+	}
+	return func(yield func(Signal) bool) {
+		for _, list := range lists {
+			for _, sig := range list {
+				if !yield(sig) || sig.Hz > 0 && !yield(Signal{-sig.Hz, sig.DBm}) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // Signal is an injected CW tone.
@@ -68,24 +110,32 @@ func (s *SpectrumModel) LevelDBm(f float64) float64 {
 		rbw = 1e6
 	}
 	// noise floor lowers ~10 dB per decade of RBW reduction from 1 MHz.
-	noise := noiseFloorDBm + 10*math.Log10(rbw/1e6)
-	powmW := dbmToMW(noise)
-	add := func(sigHz, sigDBm float64) {
-		// resolution-filter shape: -3 dB at ±RBW/2, rolls off beyond.
-		df := (f - sigHz) / (rbw / 2)
-		atten := -3.0 * df * df // dB; ≈Gaussian skirt near the peak
-		if atten < -120 {
-			return
+	powmW := dbmToMW(noiseFloorDBm + 10*math.Log10(rbw/1e6))
+	for sig := range s.all() {
+		if atten := filterDB(f-sig.Hz, rbw); atten >= -120 {
+			powmW += dbmToMW(sig.DBm + atten)
 		}
-		powmW += dbmToMW(sigDBm + atten)
-	}
-	if s.CalSignalOn {
-		add(calSignalHz, calSignalDBm)
-	}
-	for _, sig := range s.Signals {
-		add(sig.Hz, sig.DBm)
 	}
 	return mwToDBm(powmW)
+}
+
+// filterDB is the resolution filter's response off its centre: -3 dB at half the
+// bandwidth, then a Gaussian skirt.
+func filterDB(offsetHz, rbw float64) float64 {
+	df := offsetHz / (rbw / 2)
+	return -3 * df * df
+}
+
+// Strongest returns the frequency of the signal that the resolution filter passes
+// at the highest level when tuned to f. ok is false if all are below the noise.
+func (s *SpectrumModel) Strongest(f float64) (hz float64, ok bool) {
+	best := noiseFloorDBm + 10*math.Log10(s.RBWHz/1e6)
+	for sig := range s.all() {
+		if level := sig.DBm + filterDB(f-sig.Hz, s.RBWHz); level > best {
+			best, hz, ok = level, sig.Hz, true
+		}
+	}
+	return hz, ok
 }
 
 // logRangeDB is the height of the screen on the 10 dB per division scale.

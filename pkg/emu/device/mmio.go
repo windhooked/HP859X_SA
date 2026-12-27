@@ -382,8 +382,9 @@ func NewHP8593AMMIO() *HP8593AMMIO {
 	m.Sweep.gate, m.Sweep.qp, m.Sweep.nbw, m.Sweep.tg = m.Gate, m.QP, m.NBW, m.TG
 	m.FastADC.Video = m.Sweep.FastVideo
 	m.abus.demod.Video = m.Sweep.FastVideo
+	m.Sweep.Monitor = m.monitorHeight
 	m.unit = DefaultUnit()
-	m.a7bus.loHz = func() float64 { t := m.tuning(); return t.YTOHz() }
+	m.a7bus.loHz, m.a7bus.ifHz = m.loHz, m.ifHz
 
 	// SCI/display controller: pre-assert all ready bits so every firmware
 	// polling pattern (bits 0, 1, and 2) returns immediately.

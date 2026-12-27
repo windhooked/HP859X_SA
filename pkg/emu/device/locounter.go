@@ -80,25 +80,29 @@ func (c *timer8254) read(addr int) uint8 {
 	return uint8(ch.count >> 8)
 }
 
-// The gate lasts one period of gateHz for each count. In fine mode every pulse
-// is counted, the low four bits separately; otherwise a prescaler divides by 10.
+// The gate lasts one period of gateHz for each count.
+const gateHz = 7.5e6 / 256
+
+// What a prescaler divides the counted signal by. In fine mode every pulse is
+// counted, the low four bits separately.
 const (
-	gateHz         = 7.5e6 / 256
+	fineCount      = 0
+	ifPrescale     = 4
 	coarsePrescale = 10
 )
 
 // gate counts a signal of hz for as long as counter 0 is set to.
-func (c *loCounter) gate(hz float64, fine bool) {
+func (c *loCounter) gate(hz, prescale float64) {
 	gate := &c.counters[0]
 	gate.notReady = false
 	pulses := hz * float64(gate.reload) / gateHz
 	c.residue = 0
 	var n uint32
-	if fine {
+	if prescale == fineCount {
 		total := uint32(math.Round(pulses))
 		n, c.residue = total>>4, uint16(total&0xF)
 	} else {
-		n = uint32(math.Round(pulses / coarsePrescale))
+		n = uint32(math.Round(pulses / prescale))
 	}
 	if n == 0 {
 		return

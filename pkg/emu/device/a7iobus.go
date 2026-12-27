@@ -77,10 +77,10 @@ type a7IOBus struct {
 	// by the variant divisor (÷3 or ÷40) — see fcn.223b6.
 	chain [3]uint16
 
-	// counter is the LO counter behind registers 2 to 4. loHz returns the first
-	// LO's frequency.
-	counter loCounter
-	loHz    func() float64
+	// counter is the frequency counter behind registers 2 to 4. loHz returns the
+	// first LO's frequency now, and ifHz that of the signal in the last IF.
+	counter    loCounter
+	loHz, ifHz func() float64
 
 	// settleStrobes counts reg-2 ← 0xE2 writes (the settle strobe the firmware
 	// issues before polling the reg-3 gate). Diagnostic/test telemetry.
@@ -90,8 +90,13 @@ type a7IOBus struct {
 // reg returns the currently-addressed A7 register index (select bits [11:8]).
 func (a *a7IOBus) reg() int { return int((a.sel >> 8) & 0x0F) }
 
-// a7FineCount are the bits of register 6 that select the counter's fine mode.
-const a7FineCount = 0x11
+// Bits 0-2 and 4 of register 6 select what the counter counts, and how (ROM
+// 0x22BAA, 0x22BE0, 0x238CA). Every other setting counts the LO coarsely.
+const (
+	a7CountMask = 0x17
+	a7FineCount = 0x11 // the LO, every pulse
+	a7CountIF   = 0x07 // the signal in the 21.4 MHz IF
+)
 
 // Status bits in register 7. The firmware shows REF UNLOCK (ROM 0x22784) or SMPLR
 // UNLCK (ROM 0x23DFC) when one is clear. Two more bits are 0 here: bit 2 says that
@@ -142,10 +147,7 @@ func (a *a7IOBus) writeData(v uint16) {
 		}
 		a.counter.write(a.timerAddr(), uint8(v))
 	case 4:
-		if a.loHz != nil {
-			fine := a.regs[6]&a7FineCount == a7FineCount
-			a.counter.gate(samplerIFHz(a.loHz(), a.chain[0], a.chain[1]), fine)
-		}
+		a.count()
 	}
 	if a7LogOn {
 		r := a.reg()
@@ -162,6 +164,25 @@ func (a *a7IOBus) writeData(v uint16) {
 		h[0]++
 		A7WriteHist[r] = h
 	}
+}
+
+// count makes the count that register 6 selects.
+func (a *a7IOBus) count() {
+	mode := a.regs[6] & a7CountMask
+	if mode == a7CountIF {
+		if a.ifHz != nil {
+			a.counter.gate(a.ifHz(), ifPrescale)
+		}
+		return
+	}
+	if a.loHz == nil {
+		return
+	}
+	prescale := float64(coarsePrescale)
+	if mode == a7FineCount {
+		prescale = fineCount
+	}
+	a.counter.gate(samplerIFHz(a.loHz(), a.chain[0], a.chain[1]), prescale)
 }
 
 // readData returns the selected register's value: the counter for register 3, the

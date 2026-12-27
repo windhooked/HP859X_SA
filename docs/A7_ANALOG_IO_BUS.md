@@ -126,13 +126,13 @@ control in the top nibble (refined by the reg-2/gain-map RE 2026-07-12, below).
 | `0xF702` | `B1A6` | **YTO fine-tune DAC** (12-bit) | `fcn.7ac8`: `31f8 b1a6 f702`; computed `0x24200` | [V] |
 | `0xF704` | `B1A8` | **YTO coarse DAC [0:11]**; bits 12–15 are packed by the 8593E path but the 8593A attenuator is in `F714` (see the 2026-12-27 section) | `0x24094` (DAC), `fcn.7ac8` `0x7b02–0x7b20` (pack) | [V] |
 | `0xF708` | `B1AE` | **span DAC** (12-bit; cleared while tuning, `0x23f7e`) | `0x1F6AC` | [V] |
-| `0xF70A` | — | sweep re-arm (known from DRIVETICK RE) | docs/DRIVETICK_BLOCKER.md | [V] |
+| `0xF70A` | `B202` | **sweep ramp speed** (12-bit; 0 holds the ramp), range in `F716` bits 6 and 9 | computed at `0x9304`, written `0x17264` | [V] |
 | `0xF70C` | `B1AC` | **preselector (YTF) DAC, coarse** (above 2.9 GHz) | `fcn.7ac8` `0x7b3c` | [V] |
 | `0xF70E` | `B1AA` | **preselector (YTF) DAC, fine** | `fcn.7ac8` `0x7b42` | [V] |
 | `0xF710` | — | **bandwidth DACs**: LC filters [8:15], crystal filters [0:7] | cal table `0xFF9EF8` | [V] |
 | `0xF712` | `B204` | **3rd-conv DAC [0:7] + IF step/lin gain code [8:13] + LC filters [14] + linear detector [15]** | `fcn.080a0` `0x8290–0x82ae`; CAL AMPTD `fcn.48344` `0x48432` | [V] mech / [M] which-gain |
 | `0xF714` | `B1B2` | **input attenuator [12:14]**, (7−code)·10 dB | `fcn.7ac8` `0x7b50–0x7b72` | [V] |
-| `0xF716` | `B1B4` | **span range [0:3]**, 0–2.9 GHz path [15] | `0x23f8c`; DRIVETICK | [V] |
+| `0xF716` | `B1B4` | **span range [0:3]**, ramp range [6] and [9], ramp on [7], monitor line [11:13], 0–2.9 GHz path [15] | `0x23f8c`, `0x93E8`–`0x9444`, `0x229FA`, `0x21E88` | [V] |
 | `0xF718` | `AF34` | **cal-attenuator [8:12] (5-bit, code == dB) + fine DAC drives the FM coil [15]** | `fcn.080a0` `0x8326`; assemble `0x23864`; setter `fcn.4515c` | [V] |
 | `0xF728/F72A` | `AD7C` | A7 serial sub-bus select/data (Level 2) | driver module | [V] |
 
@@ -318,9 +318,41 @@ old one.
 "strobes" above are its read-back commands. Counter 0 sets the gate time, a write
 to register 4 starts it, and counters 1 and 2 count the difference between the LO
 and a harmonic of the sampling oscillator, 300 MHz − 150 kHz·(3·g1 + g0) from the
-register 0 chain. Register 6 bits 0 and 4 select fine counting, with the low four
-bits in register 7. The firmware corrects its tuning from the count (`0x23E56`).
+register 0 chain. The firmware corrects its tuning from the count (`0x23E56`).
+
+Register 6 selects what is counted, in bits 0–2 and 4 (`0x224C0`):
+
+| Value | Counts | Divided by |
+|---|---|---|
+| `0x00` | the LO against the sampling oscillator | 10 |
+| `0x11` | the same, every pulse; the low four bits are in register 7 | 1 |
+| `0x07` | the signal in the 21.4 MHz IF, for the marker counter (`0x238CA`) | 4 |
+| `0x02` (written as `0x82`) | the narrow-bandwidth card's oscillator (`0x23892`); not modelled, counts the LO | — |
+| `0x04`, `0x41` | nothing; written after each count | — |
+
 Model: [locounter.go](../pkg/emu/device/locounter.go).
+
+**Sweep ramp.** The ramp runs from −10 V to +10 V. DAC setting × sweep time is a constant in each range,
+which the first step of `CAL FREQ` corrects by digitizing the ramp (`DET SWPR`, `0x46232`):
+
+| Sweep time | `F716` bits 9, 6 | Constant | Default |
+|---|---|---|---|
+| under 0.3 s | 1, 1 | `9EC0` | 51.9 s |
+| 0.3 to 6 s | 1, 0 | `9F54` | 1032 s |
+| from 6 s | 0, 0 | `9EC4` | 20725 s |
+
+**`CAL FREQ`** (`0x46156`) measures the constants of the first LO. It looks at the LO feedthrough at 0 Hz and
+the CAL OUT signal and its harmonics:
+
+1. Check: CF 0 Hz, span 1 GHz, the marker on the highest signal (0 Hz), another one 100–140 points away.
+2. The ramp, as above.
+3. LO offset `9F5C` and slope `9F44`, from 0 Hz and 1500 MHz, then a check at 2700 MHz.
+4. Main coil span `9F40`, from the peaks at 0, 300 and 600 MHz in a 750 MHz span. There must be three.
+5. Sweep delays `9EB6` and `9EB8`.
+6. FM coil gain `9F48`, `9F4C`, and span `9F3C`, `9F50`.
+7. The poles of the narrow-bandwidth card, if fitted.
+
+`TestCalFreq` gives the emulated hardware other constants than the firmware assumes, and `CAL FREQ` finds them.
 
 ## Still open (ordered by value)
 

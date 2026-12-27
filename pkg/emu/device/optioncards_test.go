@@ -362,6 +362,7 @@ func TestOptionCardsShapeVideo(t *testing.T) {
 	qp, _ := port(m, 0x762, 0x760)
 	qp(0xFFFE, 0x080D)
 	qp(0xFFFB, 0x8000)
+	s.Spectrum = analog.SpectrumModel{RBWHz: 1e6, Signals: []analog.Signal{{Hz: 300e6, DBm: -20}}}
 	var trace [401]uint16
 	for p := range trace {
 		trace[p] = reading(p)
