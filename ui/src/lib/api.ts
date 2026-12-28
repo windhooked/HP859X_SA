@@ -1,4 +1,4 @@
-import type { Scan, StoredFile } from './sa/types';
+import type { SatelliteList, SatellitePass, Scan, StoredFile } from './sa/types';
 
 async function call(method: string, path: string, body?: string): Promise<Response> {
 	let r: Response;
@@ -30,6 +30,10 @@ export const api = {
 		await call('DELETE', path);
 	},
 	lastScan: async (): Promise<Scan | null> => (await call('GET', 'scan')).json(),
+	satellites: async (): Promise<SatelliteList> => (await call('GET', 'satellites')).json(),
+	passes: async (): Promise<SatellitePass[]> => (await call('GET', 'satellites/passes')).json(),
+	/** The satellite's pass that is under way or comes next, with its path. */
+	nextPass: async (number: number): Promise<SatellitePass | null> => (await call('GET', `satellites/${number}/pass`)).json(),
 	list: async (kind: SavedKind | 'recordings' | 'iq'): Promise<StoredFile[]> => (await call('GET', `files/${kind}`)).json(),
 	load: async <T>(kind: SavedKind, name: string): Promise<T> => (await call('GET', file(kind, name))).json(),
 	save: async (kind: SavedKind, name: string, item: unknown) => {

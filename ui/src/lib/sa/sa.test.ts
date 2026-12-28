@@ -10,6 +10,7 @@ import { bandwidthAt, channelPower, distortion, harmonics, noiseDensity, occupie
 import { findPeaks } from './peaks';
 import { channel, fromReception, inUse, roundTo, SampleReader } from './reception';
 import { readRecording } from './recording';
+import { compass, follow, formatAge, formatDegrees, formatSpan, onSky, parseDegrees, reaches, receives } from './satellites';
 import { fromTrace, resample, toDBm, toMilliwatts, type Spectrum } from './spectrum';
 import type { Decoded, Settings } from './types';
 import { formatHz, formatLevel, formatSeconds, parseHz, parseSeconds, step125, step13, ticks } from './units';
@@ -260,5 +261,32 @@ describe('decoded messages', () => {
 		expect(inUse(set, 'Digital')).toEqual([992500, 1007500]);
 		expect(inUse(set, 'Data')).toEqual([992e3, 1008e3]);
 		expect(inUse({ ...(set as object), decode: 'sensors' } as never, 'Data')).toBeNull();
+	});
+});
+
+describe('satellites', () => {
+	const signal = (hz: number, mode: string) => ({ hz, mode, text: '' });
+	test('following', () => {
+		expect(follow(5, signal(145.8e6, 'FM'))).toEqual({ track: 5, centerHz: 145.8e6, listenHz: 145.8e6, mode: 'NFM' });
+		expect(follow(5, signal(435.605e6, 'CW'))).toEqual({ track: 5, centerHz: 435604300, listenHz: 435604300, mode: 'USB' });
+		expect(follow(5, signal(137.9e6, 'LRPT'))).toEqual({ track: 5, centerHz: 137.9e6, listenHz: 137.9e6 });
+		const r = { track: 5, listenHz: 435604300, mode: 'USB' } as never;
+		expect([receives(r, 5, signal(435.605e6, 'CW')), receives(r, 6, signal(435.605e6, 'CW')), receives(r, 5, signal(435.605e6, 'FM'))]).toEqual([true, false, false]);
+		expect([reaches('antenna', 2.4e9), reaches('if', 2.4e9), reaches('antenna', 137e6)]).toEqual([false, true, true]);
+	});
+	test('positions', () => {
+		expect(['-22.5', '22.5 S', "22° 30' S", '48,1', '48.1N', `10°30'36"N`].map((t) => parseDegrees(t, 'NS'))).toEqual([-22.5, -22.5, -22.5, 48.1, 48.1, 10.51]);
+		expect(['91', '10 E', '-10 S', "10 70'", 'north', ''].map((t) => parseDegrees(t, 'NS'))).toEqual([null, null, null, null, null, null]);
+		expect([parseDegrees('170 W', 'EW'), parseDegrees('−74', 'EW')]).toEqual([-170, -74]);
+		expect([formatDegrees(-22.5, 'NS'), formatDegrees(17.08333, 'EW'), formatDegrees(0, 'NS')]).toEqual(['22.5° S', '17.0833° E', '0°']);
+	});
+	test('sky and times', () => {
+		expect([0, 44, 180, 359].map(compass)).toEqual(['N', 'NE', 'S', 'N']);
+		const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(v).toBeCloseTo(want[i]));
+		near(onSky(0, 0), [0, -1]);
+		near(onSky(90, 45), [0.5, 0]);
+		near(onSky(123, 90), [0, 0]);
+		expect([formatSpan(-5), formatSpan(59_400), formatSpan(61_000), formatSpan(3_700_000)]).toEqual(['0 s', '59 s', '1 min 1 s', '1 h 1 min']);
+		expect([formatAge(10), formatAge(47 * 3.6e6), formatAge(73 * 3.6e6)]).toEqual(['less than an hour', '47 h', '3 days']);
 	});
 });

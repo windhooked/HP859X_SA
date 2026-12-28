@@ -26,9 +26,10 @@ This starts the emulator with test signals on its input.
 [docs/WEB_UI.md](docs/WEB_UI.md) describes everything the page can do. With an RTL-SDR
 radio receiver on the analyzer's IF output it can also
 [play and record signals](docs/WEB_UI.md#listen-to-a-signal) and
-[measure digital modulation](docs/WEB_UI.md#measure-a-digital-signal), and
-[decode sensors, aircraft and pagers](docs/WEB_UI.md#decode-data); the emulator
-simulates all of these.
+[measure digital modulation](docs/WEB_UI.md#measure-a-digital-signal),
+[decode sensors, aircraft and pagers](docs/WEB_UI.md#decode-data) and
+[follow satellites](docs/WEB_UI.md#follow-satellites); the emulator simulates all of
+these.
 
 To see the instrument's own screen in a window and press its keys, run `make gui`
 (no Bun needed). To run the older firmware 94.08.22 instead of 98.06.15, add

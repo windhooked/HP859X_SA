@@ -183,6 +183,11 @@ func (f files) save(kind, name string, r io.Reader) error {
 	if !json.Valid(b) {
 		return errors.New("the item is not valid JSON")
 	}
+	return replaceFile(path, b)
+}
+
+// replaceFile writes a file in a single step.
+func replaceFile(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

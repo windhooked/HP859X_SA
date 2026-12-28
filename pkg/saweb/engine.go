@@ -29,6 +29,9 @@ type Config struct {
 	// the connection to the user.
 	Receiver     func() (*rtltcp.Client, error)
 	ReceiverLink string
+
+	// SatelliteSources is where satellite data comes from; empty for the usual places.
+	SatelliteSources SatelliteSources
 }
 
 // State is what the interface shows about the instrument.
@@ -75,9 +78,10 @@ type request struct {
 
 // Engine runs the instrument.
 type Engine struct {
-	cfg      Config
-	requests chan request
-	receiver *Receiver // nil if there is none
+	cfg        Config
+	requests   chan request
+	receiver   *Receiver // nil if there is none
+	satellites *satellites
 
 	mu        sync.Mutex
 	state     State
@@ -102,6 +106,7 @@ func NewEngine(cfg Config) *Engine {
 		state: State{Link: cfg.Link, Emulator: cfg.Emulator, MinAttenDB: cfg.MinAttenDB,
 			Running: true, Error: "connecting"},
 	}
+	e.satellites = newSatellites(cfg)
 	e.receiver = newReceiver(e)
 	return e
 }

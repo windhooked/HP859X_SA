@@ -138,18 +138,13 @@ var toSample = func() (t [256]float32) {
 func (r *Receiver) Process(iq []byte) Block {
 	var b Block
 	r.samples = r.samples[:0]
-	clipped := 0
 	for i := 0; i+1 < len(iq); i += 2 {
-		p, q := iq[i], iq[i+1]
-		if p == 0 || p == 255 || q == 0 || q == 255 {
-			clipped++
-		}
-		r.samples = append(r.samples, complex(toSample[p], toSample[q]))
+		r.samples = append(r.samples, complex(toSample[iq[i]], toSample[iq[i+1]]))
 	}
 	if len(r.samples) == 0 {
 		return b
 	}
-	b.Clipped = float64(clipped) / float64(len(r.samples))
+	b.Clipped = Clipped(iq)
 	b.Spectrum = r.analyse.levels(r.samples)
 
 	x := r.samples

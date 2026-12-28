@@ -24,6 +24,10 @@ export class Radio {
 	decoded = $state.raw<Decoded[]>([]);
 	/** what the page shows of them */
 	kind = $state<DecodeKind>('sensors');
+	/** the satellite that the page shows, if not the one that is followed */
+	satellite = $state<number | null>(null);
+	/** which passes to list */
+	passSearch = $state('');
 
 	playing = $state(false);
 	volume = $state(0.7);

@@ -73,6 +73,10 @@ export interface ReceiverSettings {
 	widthHz: number;
 	/** what is decoded; empty for nothing */
 	decode: DecodeKind | '';
+	/** the satellite that is followed, 0 for none */
+	track: number;
+	/** its pass is recorded, once */
+	recordPass: boolean;
 }
 
 export type ReceiverChange = Partial<ReceiverSettings> & { on?: boolean };
@@ -87,6 +91,50 @@ export interface ReceiverState extends ReceiverSettings {
 	/** what each kind needs, and whether it is there */
 	decoders: { kind: DecodeKind; name?: string; found: boolean }[];
 	decodeError?: string;
+	trackError?: string;
+}
+
+/** A place on the ground; north and east are positive. */
+export interface Station {
+	lat: number;
+	lon: number;
+	heightM: number;
+}
+
+export interface Transmitter {
+	hz: number;
+	mode: string;
+	baud?: number;
+	text: string;
+}
+
+export interface Satellite {
+	number: number;
+	name: string;
+	transmitters: Transmitter[];
+}
+
+export interface SatelliteList {
+	station: Station | null;
+	minElevation: number;
+	/** when the orbits were fetched; 0 for never */
+	updated: number;
+	satellites: Satellite[];
+}
+
+/** Where a satellite is at a time, in degrees from north over east, and above the horizon. */
+export interface SkyPoint {
+	t: number;
+	azimuth: number;
+	elevation: number;
+}
+
+export interface SatellitePass {
+	number: number;
+	rise: SkyPoint;
+	top: SkyPoint;
+	set: SkyPoint;
+	path?: SkyPoint[];
 }
 
 export type DecodeKind = 'sensors' | 'aircraft' | 'pagers';
@@ -110,6 +158,8 @@ export interface Reception {
 	levelDb: number;
 	open: boolean;
 	overload: boolean;
+	/** the satellite that is followed */
+	tracked?: { azimuth: number; elevation: number; rangeKm: number; dopplerHz: number };
 }
 
 /** A measurement of a digital signal. Points and eyes are in thousandths. */

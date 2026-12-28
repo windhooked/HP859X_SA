@@ -11,13 +11,15 @@
 	import ReceiverControls from './ReceiverControls.svelte';
 	import ReceiverData from './ReceiverData.svelte';
 	import ReceiverDigital from './ReceiverDigital.svelte';
+	import ReceiverSatellites from './ReceiverSatellites.svelte';
 	import ReceiverSound from './ReceiverSound.svelte';
+	import SatelliteView from './SatelliteView.svelte';
 
 	const r = $derived(lab.server?.receiver);
 	const radio = lab.radio;
-	let tab = $state<Use>('Sound');
+	let tab = $state<Use | 'Satellites'>('Sound');
 	/** what the plots show */
-	const use = $derived(tab === 'Digital' && !r?.analyse ? 'Sound' : tab);
+	const use = $derived<Use>(tab === 'Satellites' || (tab === 'Digital' && !r?.analyse) ? 'Sound' : tab);
 	const USES = { Sound: 'What you hear', Digital: 'What is measured', Data: 'What is decoded' };
 
 	/** What keeps the analyzer from feeding the receiver, if anything does. */
@@ -71,7 +73,9 @@
 				</div>
 				<div class="flex min-h-0 flex-1"><ReceiverPlot receiver={r} {use} /></div>
 				<div class="flex min-h-0 flex-1 border-t">
-					{#if use === 'Digital'}
+					{#if tab === 'Satellites'}
+						<SatelliteView receiver={r} />
+					{:else if use === 'Digital'}
 						<DigitalPlots result={radio.digital.at(-1)} />
 					{:else if use === 'Data'}
 						<DecodedView receiver={r} />
@@ -80,20 +84,22 @@
 					{/if}
 				</div>
 			{:else}
-				<div class="grid flex-1 place-items-center text-muted-foreground">
+				<div class="grid flex-1 place-items-center text-muted-foreground {tab === 'Satellites' ? 'max-h-24' : ''}">
 					{r.on ? (r.error ? 'Trying again' : 'Waiting for the receiver') : 'The receiver is off'}
 				</div>
+				{#if tab === 'Satellites'}<div class="flex min-h-0 flex-1 border-t"><SatelliteView receiver={r} /></div>{/if}
 			{/if}
 		</main>
-		<aside class="flex w-80 shrink-0 flex-col border-l bg-card" aria-label="Sound, recording, digital signals and data">
+		<aside class="flex w-80 shrink-0 flex-col border-l bg-card" aria-label="Sound, recording, digital signals, data and satellites">
 			<Tabs.Root bind:value={tab} class="min-h-0 flex-1 gap-0">
 				<Tabs.List variant="line" class="w-full shrink-0 border-b px-1">
-					{#each Object.keys(USES) as t (t)}<Tabs.Trigger value={t} class="px-1 text-xs">{t}</Tabs.Trigger>{/each}
+					{#each [...Object.keys(USES), 'Satellites'] as t (t)}<Tabs.Trigger value={t} class="px-1 text-xs">{t}</Tabs.Trigger>{/each}
 				</Tabs.List>
 				<div class="min-h-0 flex-1 overflow-y-auto">
 					<Tabs.Content value="Sound"><ReceiverSound receiver={r} /></Tabs.Content>
 					<Tabs.Content value="Digital"><ReceiverDigital receiver={r} /></Tabs.Content>
 					<Tabs.Content value="Data"><ReceiverData receiver={r} /></Tabs.Content>
+					<Tabs.Content value="Satellites"><ReceiverSatellites receiver={r} /></Tabs.Content>
 				</div>
 			</Tabs.Root>
 		</aside>

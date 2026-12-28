@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +53,8 @@ type ReceiverState struct {
 	// is wrong with it.
 	Decoders    []decode.Program `json:"decoders"`
 	DecodeError string           `json:"decodeError,omitempty"`
+	// TrackError says what is wrong with following a satellite.
+	TrackError string `json:"trackError,omitempty"`
 }
 
 // ReceiverSettings are the user's choices.
@@ -75,6 +78,7 @@ type ReceiverSettings struct {
 	DigitalSettings
 	// Decode is what is decoded, empty for nothing.
 	Decode decode.Kind `json:"decode"`
+	TrackSettings
 }
 
 // ReceiverChange holds settings to change; a nil field stays as it is.
@@ -92,7 +96,9 @@ type ReceiverChange struct {
 	Mirrored    *bool     `json:"mirrored"`
 	PPM         *int      `json:"ppm"`
 	DigitalChange
-	Decode *decode.Kind `json:"decode"`
+	Decode     *decode.Kind `json:"decode"`
+	Track      *int         `json:"track"`
+	RecordPass *bool        `json:"recordPass"`
 }
 
 // Reception is a short piece of what the receiver gets.
@@ -104,6 +110,8 @@ type Reception struct {
 	LevelDB  float64 `json:"levelDb"`
 	Open     bool    `json:"open"`
 	Overload bool    `json:"overload"`
+	// Tracked is the satellite that is followed; nil if there is none.
+	Tracked *Tracked `json:"tracked,omitempty"`
 }
 
 // overloaded is the part of the samples out of range from which to warn.
@@ -216,6 +224,12 @@ func (s ReceiverSettings) apply(c ReceiverChange) (ReceiverSettings, error) {
 	if s.DigitalSettings, err = s.DigitalSettings.apply(c.DigitalChange, s.RateHz); err != nil {
 		return s, err
 	}
+	if c.Track != nil && *c.Track != s.Track {
+		s.TrackSettings = TrackSettings{Track: *c.Track}
+	}
+	if set(&s.RecordPass, c.RecordPass); s.Track == 0 {
+		s.RecordPass = false
+	}
 	if set(&s.Decode, c.Decode); s.Decode != "" {
 		err = s.decoding().Check()
 	}
@@ -245,6 +259,11 @@ func (r *Receiver) Change(ctx context.Context, c ReceiverChange) error {
 	now, err := was.apply(c)
 	if err != nil {
 		return err
+	}
+	if c.Track != nil && *c.Track != 0 {
+		if _, _, err := r.engine.satellites.find(*c.Track); err != nil {
+			return err
+		}
 	}
 	if recording && now.RateHz != was.RateHz {
 		return errors.New("the width cannot change during a recording")
@@ -431,6 +450,7 @@ func (r *Receiver) session(ctx context.Context) error {
 		stale int
 		block int
 	)
+	track := tracker{r: r, now: time.Now}
 	pieces := make(chan piece, 2)
 	defer close(pieces)
 	go r.measure(pieces)
@@ -481,6 +501,8 @@ func (r *Receiver) session(ctx context.Context) error {
 		if want.Path == viaIF && want.Mirrored {
 			sdr.Mirror(iq)
 		}
+		clipped := sdr.Clipped(iq) // before the correction, which can hide it
+		tracked := track.follow(want, iq)
 		block++
 		p := piece{number: block, set: want}
 		if want.Analyse || want.Decode != "" {
@@ -497,7 +519,9 @@ func (r *Receiver) session(ctx context.Context) error {
 		default:
 			r.decodeProblem("this computer is too slow to decode all of the signal")
 		}
-		r.deliver(want, iq, rx.Process(iq))
+		b := rx.Process(iq)
+		b.Clipped = clipped
+		r.deliver(want, iq, b, tracked)
 	}
 }
 
@@ -515,7 +539,7 @@ func (r *Receiver) follow() ReceiverSettings {
 }
 
 // deliver passes on a block that was received with settings s.
-func (r *Receiver) deliver(s ReceiverSettings, iq []byte, b sdr.Block) {
+func (r *Receiver) deliver(s ReceiverSettings, iq []byte, b sdr.Block, tracked *Tracked) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.collect(s, iq)
@@ -544,6 +568,7 @@ func (r *Receiver) deliver(s ReceiverSettings, iq []byte, b sdr.Block) {
 	r.engine.receive(&Reception{
 		TimeMs: time.Now().UnixMilli(), CenterHz: s.CenterHz, RateHz: s.RateHz, Spectrum: b.Spectrum,
 		LevelDB: math.Round(b.LevelDB*10) / 10, Open: b.Open, Overload: b.Clipped > overloaded,
+		Tracked: tracked,
 	})
 }
 
@@ -580,6 +605,10 @@ func (r *Receiver) StartRecording(label string) error {
 	rec, err := newIQRecorder(r.engine.cfg.DataDir, label, r.state.RateHz, r.state.Tuner)
 	if err != nil {
 		return err
+	}
+	if x, _, err := r.engine.satellites.find(r.state.Track); err == nil {
+		rec.meta.Global.Description = strings.TrimSpace(fmt.Sprintf("%s (without the Doppler shift of %s at %g MHz)",
+			label, x.Name, r.state.ListenHz/1e6))
 	}
 	r.recorder, r.state.Error = rec, ""
 	r.publish()

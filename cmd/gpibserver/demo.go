@@ -7,6 +7,7 @@ import (
 
 	"github.com/windhooked/HP859X_SA/pkg/emu/analog"
 	"github.com/windhooked/HP859X_SA/pkg/emu/radio"
+	"github.com/windhooked/HP859X_SA/pkg/orbit"
 	"github.com/windhooked/HP859X_SA/pkg/sdr"
 )
 
@@ -109,5 +110,48 @@ func demoTransmissions(t time.Duration) []radio.Transmission {
 	hop := math.Mod(math.Floor(s*4)*37, 79) // a new channel 4 times a second
 	add((2402+hop)*1e6, -40, "")
 	add(942e6+8e6*wave(20, 0), -50, "")
+	return append(out, demoSatellites(time.Now())...)
+}
+
+type satellite struct {
+	orbit.Satellite
+	*orbit.Orbit
+}
+
+var satellites = func() (list []satellite) {
+	for _, s := range orbit.TestSatellites() {
+		o, err := orbit.New(s.Elements)
+		if err != nil {
+			panic(err)
+		}
+		list = append(list, satellite{s, o})
+	}
+	return list
+}()
+
+// demoSatellites returns what arrives from the test satellites that are up. Their
+// motion moves the frequencies, and the level follows the distance.
+func demoSatellites(now time.Time) (out []radio.Transmission) {
+	const nearKm, nearDBm = 800, -45
+	for _, s := range satellites {
+		look, err := s.Look(orbit.TestStation, now)
+		if err != nil || look.Elevation <= 0 {
+			continue
+		}
+		for _, t := range s.Transmitters {
+			x := radio.Transmission{Name: s.Satellite.Name, Signal: analog.Signal{
+				Hz: t.Hz + look.Doppler(t.Hz), DBm: nearDBm - 20*math.Log10(look.RangeKm/nearKm)}}
+			switch t.Mode {
+			case "FM":
+				x.Mode, x.Notes = sdr.NFM, []float64{g4, c5, e5, c5}
+			case "USB":
+				x.Mode, x.Notes = sdr.USB, []float64{e5, g5, e5, c5}
+			default:
+				d := linear(sdr.Modulation(t.Mode), t.Baud, 0.5)
+				x.Digital = &d
+			}
+			out = append(out, x)
+		}
+	}
 	return out
 }

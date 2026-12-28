@@ -64,6 +64,8 @@ func Handler(e *Engine, ui fs.FS) http.Handler {
 		return e.receiver.StopRecording()
 	}))
 
+	e.satellites.handle(mux)
+
 	mux.HandleFunc("GET /api/files/{kind}", func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.list(r.PathValue("kind"))
 		if err != nil {

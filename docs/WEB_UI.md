@@ -194,6 +194,53 @@ Good to know:
 - Pager messages can be private, and in many countries you may not listen to, keep or
   pass on messages for others. The laws about aircraft and sensors differ too.
 
+### Follow satellites
+
+Satellites in low orbits are above the horizon for about 5 to 20 minutes at a time, and
+their speed moves their frequency: by up to 3 kHz at 137 MHz and 10 kHz at 435 MHz. The
+"Satellites" tab on the right shows when they pass and takes that shift away.
+
+![A pass of a test satellite](../screens/web_satellites.png)
+
+1. Enter the position of your antenna. A tenth of a degree is close enough.
+2. Press "Get them" for the orbits and frequencies. `saweb` fetches them from
+   [CelesTrak](https://celestrak.org) and [SatNOGS DB](https://db.satnogs.org), only
+   when you press that; it takes about half a minute. Your position stays on your computer. Get new ones every few
+   days, because orbits change.
+3. Choose a pass in the list below the spectrum. The search box takes a name, a kind of
+   signal or a frequency, such as `iss` or `lrpt 137.9`. The circle shows the way of the
+   satellite over the sky, with straight up in the middle.
+4. With the receiver on, press one of the signals. The receiver tunes there and follows.
+   Sound, digital measurements, decoders and recordings all get the corrected signal.
+5. "Record this pass" waits for the satellite to rise, records until it sets, and then
+   switches itself off.
+
+Good to know:
+
+- Use the antenna input with a suitable antenna. The analyzer is too noisy for most
+  satellites; its IF output is for strong signals and for frequencies above 1766 MHz.
+- The clock of the computer that runs `saweb` must be right to about a second. The page
+  warns if it differs from yours. A Raspberry Pi has no clock of its own without a
+  network, except for a model 5 with a battery.
+- Choose a width of 240 kHz for a recording: a pass of 15 minutes then takes 430 MB. At
+  2.4 MHz it reaches the limit of 3 GB after 10 minutes.
+- The list has the satellites in CelesTrak's groups for space stations, weather and
+  amateur radio that have a known frequency. SatNOGS DB is made by volunteers, so some
+  signals in it are no longer sent.
+- Satellites that need more than 225 minutes for a turn, such as the geostationary ones,
+  are not listed. Those stand nearly still: tune to them as to any other signal.
+- The analog weather pictures of NOAA-15, 18 and 19 at 137 MHz ended in 2025. The
+  METEOR-M satellites send digital ones (LRPT). `saweb` does not make pictures of them;
+  [SatDump](https://www.satdump.org) should do that from a recording (not tried yet):
+
+  ```bash
+  satdump meteor_m2-x_lrpt baseband sadata/iq/NAME.sigmf-data pictures --samplerate 240000 --baseband_format cu8
+  ```
+
+The emulator has eight satellites of its own, TEST-1 to TEST-8, one of which is always
+up. They send a tune or data, and are received at 0° N, 0° E, which is the emulator's
+position until you enter another.
+
 ### Connect it
 
 You need an RTL-SDR; this was made for the RTL-SDR Blog V4. For the IF output also:
@@ -218,7 +265,8 @@ it when you switch it off. For a receiver on another computer, start `rtl_tcp` t
 give its address, such as `-receiver 192.168.1.51:1234`.
 
 **What has been tried:** the simulated receiver only, on both inputs, in all modes and with
-all digital modulations, and with simulated sensors, aircraft and pagers. No
+all digital modulations, and with simulated sensors, aircraft, pagers and satellites.
+The passes of 160 real satellites agree with another program within 0.2 seconds. No
 RTL-SDR has been connected yet, and `saweb` has not run on a Raspberry Pi. That the IF of
 a real analyzer is mirrored follows from its frequency plan and still needs a check. On
 an Apple M3 Pro `saweb` takes 5 to 8% of one processor core for the receiver at the full
@@ -263,6 +311,9 @@ A recording from the receiver is in the folder `iq`: the samples in a `.sigmf-da
 (a byte for I and one for Q, 127.5 being zero) and their description in a `.sigmf-meta`
 file. The page downloads both as one `.sigmf` archive.
 
+The folder `satellites` has the position of the antenna and the last orbits and
+frequencies. To use `saweb` where there is no internet, copy `satellites.json` there.
+
 ## How it is made
 
 | Part | Job |
@@ -272,6 +323,7 @@ file. The page downloads both as one `.sigmf` archive.
 | [pkg/rtltcp](../pkg/rtltcp/rtltcp.go) | Starts and controls the RTL-SDR; also a simulated one |
 | [pkg/sdr](../pkg/sdr/sdr.go) | Turns the receiver's samples into spectra and sound; [measures](../pkg/sdr/digital.go) and [identifies](../pkg/sdr/identify.go) digital signals |
 | [pkg/decode](../pkg/decode/decode.go) | Decodes pagers, and runs `rtl_433` and `dump1090` for sensors and aircraft |
+| [pkg/orbit](../pkg/orbit/sgp4.go) | Predicts where satellites are and when they pass |
 | [pkg/saweb](../pkg/saweb/engine.go) | Sweeps continuously, sends each trace to the page, records, scans |
 | [ui](../ui/src/routes/+page.svelte) | The page. All calculations are in [ui/src/lib/sa](../ui/src/lib/sa/) and have tests |
 
